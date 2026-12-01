@@ -891,11 +891,12 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 }
 
 /* ============ карточка рекорда ============ */
+/* [UX-T57] пилюли рекордов −20% (решение владельца 01.12) */
 .reccard {
-    border-radius: 20px;
-    padding: 14px;
-    margin-top: 8px;
-    margin-bottom: 10px; /* как у .card: без него следующая карточка (серия/группы/тренировки) прилипает — #65 */
+    border-radius: 16px;
+    padding: 11px;
+    margin-top: 6px;
+    margin-bottom: 8px; /* как у .card: без него следующая карточка (серия/группы/тренировки) прилипает — #65 */
     position: relative;
     overflow: hidden;
     background: var(--glass);
@@ -909,17 +910,17 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     position: absolute;
     right: -40px;
     bottom: -40px;
-    width: 170px;
-    height: 170px;
+    width: 140px;
+    height: 140px;
     border-radius: 50%;
     background: radial-gradient(circle, var(--glow), transparent 70%);
     pointer-events: none;
 }
-.rec-l { font-size: 12px; font-weight: 600; letter-spacing: .4px; color: var(--muted); }
-.rec-ex { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.rec-ex .en { font-size: 14.5px; font-weight: 700; color: var(--text); }
+.rec-l { font-size: 11px; font-weight: 600; letter-spacing: .4px; color: var(--muted); }
+.rec-ex { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.rec-ex .en { font-size: 12.5px; font-weight: 700; color: var(--text); }
 .rec-num {
-    font-size: 44px;
+    font-size: 35px;
     font-weight: 800;
     color: var(--accent);
     line-height: 1.1;
@@ -927,10 +928,10 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     font-variant-numeric: tabular-nums;
     letter-spacing: .5px;
 }
-.rec-num small { font-size: 18px; font-weight: 700; color: var(--muted); }
-.rec-bar { height: 8px; border-radius: 999px; background: var(--btn); margin-top: 14px; overflow: hidden; }
+.rec-num small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.rec-bar { height: 6px; border-radius: 999px; background: var(--btn); margin-top: 11px; overflow: hidden; }
 .rec-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
-.rec-sub { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.rec-sub { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10.5px; color: var(--muted); font-weight: 600; }
 
 /* ============ нижняя панель действий карточки ============ */
 .backbar {
@@ -1468,14 +1469,15 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .hr { border-top: 1px solid var(--nested-brd); margin: 13px 0 12px; }
 
 /* [UX-S4] тогл-компонент: тема / полноэкранный / звук */
+/* [UX-T57] тоглы −20% (решение владельца 01.12) */
 .switch {
-    width: 66px; height: 44px; padding: 0; border: none; background: none;
+    width: 53px; height: 35px; padding: 0; border: none; background: none;
     display: inline-flex; align-items: center; justify-content: flex-end;
     cursor: pointer; flex: none; font-family: inherit;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .sw-track {
-    position: relative; width: 56px; height: 32px; border-radius: 999px;
+    position: relative; width: 45px; height: 26px; border-radius: 999px;
     box-sizing: border-box;
     background: var(--sw-track-off); border: 1px solid var(--sw-track-brd);
     transition: background .2s ease, border-color .2s ease;
@@ -1485,7 +1487,7 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     border-color: transparent;
 }
 .sw-knob {
-    position: absolute; top: 2px; left: 2px; width: 26px; height: 26px;
+    position: absolute; top: 1px; left: 2px; width: 21px; height: 21px; /* top 1: padding-box трека 24 − 23 ручка = ровно, без наезда на нижнюю границу [UX-T57] */
     border-radius: 50%; background: var(--sw-knob);
     border: 1px solid var(--sw-knob-brd);
     box-shadow: 0 2px 8px var(--card-shadow), inset 0 1px 0 var(--blik);
@@ -1494,15 +1496,15 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     transition: transform .22s cubic-bezier(.2,.8,.25,1), background .2s ease;
 }
 .switch.on .sw-knob {
-    transform: translateX(24px);
+    transform: translateX(18px); /* вплотную: 45 − 2 границы трека − 2 left − 23 ручка(21+рамки) [UX-T57] */
     background: #fff; /* одинаковый в обеих темах: читается на янтарном треке */
     border-color: transparent;
     color: var(--accent-deep);
 }
-.sw-knob svg { width: 15px; height: 15px; pointer-events: none; }
-.sw-ico { position: absolute; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--muted); opacity: .55; pointer-events: none; }
-.sw-ico.l { left: 6px; } .sw-ico.r { right: 6px; }
-.sw-ico svg { width: 14px; height: 14px; display: block; }
+.sw-knob svg { width: 12px; height: 12px; pointer-events: none; }
+.sw-ico { position: absolute; top: 50%; transform: translateY(-50%); width: 11px; height: 11px; color: var(--muted); opacity: .55; pointer-events: none; }
+.sw-ico.l { left: 5px; } .sw-ico.r { right: 5px; }
+.sw-ico svg { width: 11px; height: 11px; display: block; }
 .switch.on .sw-ico { color: rgba(20,18,10,.45); opacity: 1; } /* призрак на янтарном */
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
 
@@ -2159,7 +2161,7 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
 @media (max-width: 379px) {
     .keyrow { gap: 4px; }
     .keyrow .k { font-size: 12px; padding: 7px 0; border-radius: 9px; }
-    .rec-num { font-size: 38px; }
+    .rec-num { font-size: 30px; } /* [UX-T57] узкие экраны: −20% от прежних 38, ниже базовых 35 */
     .ico { width: 36px; height: 36px; }
     .ico svg { width: 21px; height: 21px; }
     .exthumb { width: 36px; height: 36px; }

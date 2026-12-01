@@ -837,6 +837,49 @@ test.describe('GymHelper e2e', function () {
         await expect(page.locator('.card', { hasText: 'Оценка 1ПМ · Эпли' })).toBeVisible();
     });
 
+    /* ===== [UX-T57] порядок блоков Статистики: «🎯 Цели» — первый контентный блок ===== */
+    test('[UX-T57] Статистика: пикер → «🎯 Цели» → рекорды; виджет первый и в пустом периоде', async ({ page, request }) => {
+        /* сид 40 дней назад: всегда в прошлом календарном месяце → «Месяц» (дефолт) пуст,
+           «Всё время» непустой — обе ветки рендера проверяются одной датой */
+        const oldDay = isoDate(new Date(Date.now() - 40 * 86400000));
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [],
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, oldDay, EX, '100', 3)]
+        } } });
+        await openApp(page);
+        await page.locator('.nav button', { hasText: 'Статистика' }).click();
+        await expect(page.locator('.perpicker')).toBeVisible({ timeout: 5000 });
+        /* пустой период (дефолт «Месяц»): заглушка на месте, «🎯 Цели» — сразу после пикера */
+        await expect(page.locator('.card.hero')).toContainText('тренировок нет');
+        await expect(page.locator('.goalsw')).toBeVisible();
+        const emptyFirst = await page.evaluate(function () {
+            const picker = document.querySelector('.perpicker');
+            const goals = document.querySelector('.goalsw');
+            return !!picker && !!goals && picker.nextElementSibling === goals;
+        });
+        if (!emptyFirst) throw new Error('в пустом периоде «🎯 Цели» — не первый блок после пикера');
+        /* непустой период «Всё время»: DOM-порядок (не пиксели) пикер → Цели → рекорды */
+        await page.locator('.perpicker .chip', { hasText: 'Всё время' }).click();
+        await expect(page.locator('.reccard')).toBeVisible({ timeout: 5000 });
+        const order = await page.evaluate(function () {
+            const after = function (a, b) {
+                return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+            };
+            const picker = document.querySelector('.perpicker');
+            const goals = document.querySelector('.goalsw');
+            const rec = document.querySelector('.reccard');
+            return {
+                present: !!picker && !!goals && !!rec,
+                seq: after(picker, goals) && after(goals, rec),
+                first: picker.nextElementSibling === goals
+            };
+        });
+        if (!order.present) throw new Error('не найдены пикер / «🎯 Цели» / карточка рекорда');
+        if (!order.seq) throw new Error('порядок блоков нарушен: ожидалось пикер → Цели → рекорды');
+        if (!order.first) throw new Error('«🎯 Цели» — не первый контентный блок после пикера');
+    });
+
     test('запись не теряется, если сохранение на сервер не ушло', async ({ page }) => {
         let failSave = true;
         await page.route('**/api/save', function (route) {
@@ -7049,7 +7092,9 @@ test.describe('[UX-T49] scroll restoration', function () {
         const now = new Date();
         const wos = [];
         for (let i = 1; i <= 24; i++) {
-            const day = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
+            /* окно «сегодня…сегодня−23»: (i−1) включает сегодня — иначе на 1-х числах
+               месяца все сиды уходят в прошлый месяц и «Месяц» (дефолт) пуст [UX-T57] */
+            const day = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (i - 1)));
             wos.push(doneWorkout(i, day, EX, '100', 3));
         }
         await request.post('/api/save', { data: { initData: '', rev: 1, data: {
@@ -7171,7 +7216,9 @@ test.describe('[UX-T49] scroll restoration', function () {
         await page.locator('.nav .nbtn[data-act="switchTab"][data-a="stats"]').click();
         await expect(page.locator('.statgrid')).toBeVisible({ timeout: 5000 });
         await pageScrollTo(page, 300);
-        await page.locator('[data-act="openGoals"]').click();
+        /* [UX-T57] виджет «Цели» теперь вверху вкладки (выше фолда при y=300) — клик
+           через jsClick: автоскролл Playwright сдвинул бы позицию ухода ДО снимка */
+        await jsClick(page.locator('[data-act="openGoals"]'));
         await expect(page.locator('[data-act="goalNew"]').first()).toBeVisible({ timeout: 5000 });
         await expectScrollNear(page, 0, 1); /* подэкран «Цели» — верх, не скролл Статистики */
         await page.locator('[data-act="goalNew"]').first().click();
