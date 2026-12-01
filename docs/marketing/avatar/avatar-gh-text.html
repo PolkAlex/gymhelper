@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  /* [PRO-T4] аватар «Gym Helper» — текстовый локап. Amber Glass */
+  html, body { margin: 0; padding: 0; }
+  body { width: 512px; height: 512px; overflow: hidden; }
+  .avatar {
+    width: 512px; height: 512px; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 84% 6%, rgba(245,185,66,0.32) 0%, rgba(245,185,66,0.08) 24%, rgba(245,185,66,0) 44%),
+      linear-gradient(160deg, #14100c 0%, #241a10 100%);
+  }
+  .vignette { position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 52%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.32) 100%); }
+  svg { position: absolute; inset: 0; }
+  text { font-family: 'Segoe UI', 'Inter', 'Arial Black', Arial, sans-serif; font-weight: 900; }
+</style>
+</head>
+<body>
+  <div class="avatar">
+    <svg width="512" height="512" viewBox="0 0 512 512">
+      <text x="256" y="238" text-anchor="middle" font-size="112" fill="#f2eadd"
+            textLength="324" lengthAdjust="spacingAndGlyphs">GYM</text>
+      <text x="256" y="330" text-anchor="middle" font-size="56" fill="#f5b942"
+            textLength="324" lengthAdjust="spacingAndGlyphs">HELPER</text>
+      <!-- мини-гриф: перекладина с блинами -->
+      <rect x="181" y="358" width="150" height="10" rx="5" fill="#f5b942"/>
+      <rect x="168" y="348" width="18" height="30" rx="6" fill="#e0a92e"/>
+      <rect x="326" y="348" width="18" height="30" rx="6" fill="#e0a92e"/>
+    </svg>
+    <div class="vignette"></div>
+  </div>
+</body>
+</html>
