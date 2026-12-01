@@ -60,14 +60,16 @@
     --sw-knob: rgba(255,255,255,.92);
     --sw-knob-brd: rgba(255,255,255,.25);
     --sw-knob-ico: #565b64;   /* иконка на белой ручке в OFF */
-    /* карта мышц [FIT-S2]: тело/зоны (значения макета fit-s2-muscle-map v3);
-       янтарные уровни --lvl1..3 общие для обеих тем */
+    /* карта мышц [FIT-S2]: тело/зоны, тёмная тема (§6.8 — без изменений);
+       обводки уровней выведены в --lvlN-bd (в светлой теме они тёмные) */
     --sil: rgba(255,255,255,.11);
     --sil-bd: rgba(255,255,255,.16);
     --mz-idle: rgba(255,255,255,.05);
     --mz-bd: rgba(255,255,255,.11);
     --lvl1: rgba(255,194,32,.26);
+    --lvl1-bd: rgba(255,194,32,.30);
     --lvl2: rgba(255,194,32,.52);
+    --lvl2-bd: rgba(255,194,32,.45);
     --lvl3: rgba(255,194,32,.80);
     --lvl3-bd: rgba(255,194,32,.65);
 }
@@ -114,11 +116,19 @@
     --sw-knob: #ffffff;
     --sw-knob-brd: rgba(22,24,27,.12);
     --sw-knob-ico: #8a9099;
-    /* карта мышц [FIT-S2]: светлые тело/зоны; уровни янтаря общие (§В.3) */
-    --sil: rgba(22,24,27,.13);
-    --sil-bd: rgba(22,24,27,.22);
-    --mz-idle: rgba(22,24,27,.05);
-    --mz-bd: rgba(22,24,27,.14);
+    /* карта мышц [FIT-S2]: светлая палитра §6.8 (раунд 2, точные значения) —
+       база нейтрально-серая без желтизны, подсветка — плотная охра/жжёный
+       янтарь с тонкой тёмной обводкой (ступени различаются светлотой и насыщенностью) */
+    --sil: rgba(22,24,27,.14);
+    --sil-bd: rgba(22,24,27,.28);
+    --mz-idle: rgba(22,24,27,.04);
+    --mz-bd: rgba(22,24,27,.12);
+    --lvl1: rgba(226,146,6,.30);
+    --lvl1-bd: rgba(122,68,0,.45);
+    --lvl2: rgba(206,116,0,.58);
+    --lvl2-bd: rgba(112,58,0,.60);
+    --lvl3: rgba(168,84,0,.84);
+    --lvl3-bd: rgba(88,42,0,.80);
 }
 
 /* ============ база ============ */
@@ -1031,7 +1041,10 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .statgrid .sg span { font-size: 11px; color: var(--muted); font-weight: 600; }
 
 /* ============ [FIT-S2] блок карты мышц в карточке тренировки ============ */
-/* макет docs/mockups/fit-s2-muscle-map.html v3; геометрия — web/bodymap.js (MIT) */
+/* макет docs/mockups/fit-s2-muscle-map.html v7; геометрия — web/bodymap.js (MIT).
+   Раскладка А (≥380px): фигуры в ряд слева, справа легенда, метрики рядом внизу;
+   fallback Б (<380px): фигуры столбиком, легенда напротив «Спереди», метрики
+   парами напротив «Сзади» (§6.1а/б ред. 8) */
 .mapcard {
     background: var(--nested);
     border: 1px solid var(--nested-brd);
@@ -1042,35 +1055,59 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .maphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .maphead .mt { font-size: 12px; font-weight: 600; letter-spacing: .4px; color: var(--muted); text-transform: uppercase; }
 .maphead .msum { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-/* сегмент м/ж — компактный вариант .seg (паттерн профиля [UX-T18]); выбор не сохраняется */
-.mapsexrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
-.mapseg { margin-top: 0; }
-.mapseg .seg-btn { flex: 0 0 auto; height: 28px; padding: 0 11px; font-size: 11px; }
-.mapsexnote { font-size: 10.5px; color: var(--muted); }
-.bodies { display: flex; gap: 10px; justify-content: center; margin-top: 6px; }
-.bodywrap { flex: 1 1 0; min-width: 0; max-width: 172px; }
-/* фиксированная высота фигур: viewBox видов различаются (1448/1538) — width:auto,
-   иначе подписи съезжают (§6.6); обводки — non-scaling-stroke, экранные px */
-.bodywrap svg { display: block; height: 330px; width: auto; max-width: 100%; margin: 0 auto; }
-.bodywrap .bname { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+/* тела слева, инфо-колонка справа; mapempty-состояние центрирует тела (Э4) */
+.mapflex { display: flex; gap: 8px; margin-top: 8px; align-items: flex-start; justify-content: center; }
+.bodiesrow { display: flex; gap: 8px; justify-content: center; flex: none; }
+.bodywrap { min-width: 0; max-width: 120px; }
+/* фиксированная высота фигур 230px (−30%, §6.2): viewBox видов различаются (1448/1538) —
+   width:auto; обводки — non-scaling-stroke, экранные px */
+.bodywrap svg { display: block; height: 230px; width: auto; max-width: 120px; margin: 0 auto; }
+/* инфо-колонка: легенда «точка-ступень + группа» / «N подх.» второй строкой (§6.1а) */
+.infocol { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 2px; }
+.lgi .ln { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.3; }
+.lgi .lv { font-size: 11.5px; color: var(--muted); font-weight: 600; margin: 1px 0 0 16px; font-variant-numeric: tabular-nums; }
+/* fallback-колонка метрик: в А скрыта (работает ряд .statgrid.map3 внизу) */
+.mcol-stats { display: none; }
+/* fallback-пары «лейбл — значение» (space-between; wrap — страховка от переполнения) */
+.ms { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ms span { font-size: 11px; color: var(--muted); font-weight: 600; }
+.ms b { font-size: 12.5px; color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* зоны ассета: idle-рельеф «мышечного атласа» + янтарные уровни; обводки уровней —
+   var(--lvlN-bd) (светлая тема — тёмные, §6.8) */
 .msil { fill: var(--sil); stroke: var(--sil-bd); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .mz { fill: var(--mz-idle); stroke: var(--mz-bd); stroke-width: .9; vector-effect: non-scaling-stroke; }
-.mz.lvl1 { fill: var(--lvl1); stroke: rgba(255,194,32,.30); stroke-width: 1; }
-.mz.lvl2 { fill: var(--lvl2); stroke: rgba(255,194,32,.45); stroke-width: 1.1; }
+.mz.lvl1 { fill: var(--lvl1); stroke: var(--lvl1-bd); stroke-width: 1; }
+.mz.lvl2 { fill: var(--lvl2); stroke: var(--lvl2-bd); stroke-width: 1.1; }
 .mz.lvl3 { fill: var(--lvl3); stroke: var(--lvl3-bd); stroke-width: 1.3; }
 .mz.act { cursor: pointer; }
 .mz.act:active { opacity: .85; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding: 0 2px; }
-.lg { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
-.lg b { color: var(--text); font-weight: 700; }
-.lg .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+/* точка уровня в легенде */
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .dot.lvl1 { background: var(--lvl1); box-shadow: inset 0 0 0 1px rgba(255,194,32,.25); }
 .dot.lvl2 { background: var(--lvl2); }
 .dot.lvl3 { background: var(--lvl3); }
-/* плитки «Продолжительность / Объём / Калории» — как .statgrid, три колонки */
+/* плитки «Время / Объём / Калории» — как .statgrid, три колонки (лейбл «Время» —
+   выбор владельца, раунд 2: короткое, не обрезается, §6.1б) */
 .statgrid.map3 { grid-template-columns: 1fr 1fr 1fr; margin-top: 12px; }
 .statgrid.map3 .sg b { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .statgrid.map3 .sg span { font-size: 10.5px; }
+/* fallback <380px (раскладка Б): тела столбиком; колонка разбита по видам —
+   легенда напротив «Спереди» (min-height = фигура 230px + gap 12px), метрики-пары
+   напротив «Сзади» (margin-top центрирует блок относительно неё, §6.1б ред. 8);
+   нижнего ряда нет — кроме пустого состояния (.map3-solo, Э4: метрики остаются) */
+@media (max-width: 379px) {
+    .mapcard .bodiesrow { flex-direction: column; gap: 12px; align-items: center; }
+    .mapcard .col-front { min-height: 242px; }
+    .mapcard .mcol-stats {
+        display: flex; flex-direction: column; gap: 6px;
+        border-top: 1px solid var(--nested-brd); margin-top: 68px; padding-top: 8px;
+    }
+    .mapcard .infocol .lgi { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .mapcard .infocol .lgi .ln { flex: none; }
+    .mapcard .infocol .lgi .lv { margin: 0; font-size: 12px; }
+    .mapcard .statgrid.map3 { display: none; }
+    .mapcard .statgrid.map3.map3-solo { display: grid; }
+}
 /* плашка «не указаны группы» — тихая, .hint-семантика (неполнота данных, не аларм) */
 .untag {
     display: flex; align-items: center; gap: 8px;

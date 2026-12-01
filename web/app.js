@@ -1406,18 +1406,6 @@ const ACTIONS = {
     /* [FIT-T2] плашка «У N упражнений не указаны группы» → редактор групп первого
        исправимого «своего» из тренировки (томстоны — без кнопки, чинить нечем) */
     mapUntagFix: function (a) { customEditModal(a); },
-    /* [FIT-S2] сегмент м/ж: перерисовка обеих фигур без полного рендера карточки;
-       уровни подсветки не меняются — меняется только тело (§6.6); выбор не сохраняем */
-    mapSex: function (a) {
-        if (!MAPVIEW || (a !== 'м' && a !== 'ж')) return;
-        MAPVIEW.sex = a;
-        const f = document.getElementById('bmF'), b = document.getElementById('bmB');
-        if (f) f.innerHTML = bodySvg(true, bmSex(a), MAPVIEW.map.lvl, true);
-        if (b) b.innerHTML = bodySvg(false, bmSex(a), MAPVIEW.map.lvl, true);
-        document.querySelectorAll('.mapseg .seg-btn').forEach(function (btn) {
-            btn.classList.toggle('on', btn.getAttribute('data-a') === a);
-        });
-    },
     /* [FIT-S2] тап по зоне тела → шит группы; не подсвеченная зона — ничего (§6.5):
        шит только для групп из легенды */
     mapZone: function (a) {
@@ -2814,7 +2802,12 @@ function workoutCard(w) {
     if (G.profile && G.profile.weight > 0 && exs.length) {
         h += '<details><summary>🔥 Ккал по упражнениям <span class="wip">(в разработке)</span></summary>' + kcalBreakdown(w) + '</details>';
     }
-    h += '<details><summary>📈 Прогресс <span class="wip">(в разработке)</span></summary>' + progressHtml(w) + '</details>';
+    /* [FIT-T4 §6.1в] «📈 Прогресс (в разработке)» удалён из карточки ЗАВЕРШЁННОЙ без
+       замены — к карте мышц отношения не имел (вернуться можно позже отдельным
+       тикетом); у активной остаётся, как было */
+    if (!w.finished) {
+        h += '<details><summary>📈 Прогресс <span class="wip">(в разработке)</span></summary>' + progressHtml(w) + '</details>';
+    }
     /* [UX-T18] красная «Удалить тренировку» из потока карточки убрана: удаление —
        в backbar (у активной и у завершённой [UX-T23]); ACTION и бота не трогали */
     h += '</div>';
@@ -3122,6 +3115,8 @@ function kcalBreakdown(w) {
     h += '\n\n🔥 Итого: ≈' + res.total + ' ккал';
     return '<div class="hl">' + esc(h) + '</div>';
 }
+/* «📈 Прогресс»: остался только у АКТИВНОЙ карточки — из завершённой удалён без
+   замены (§6.1в, решение владельца 01.12: к карте мышц отношения не имел) */
 function progressHtml(w) {
     const prev = prevOf(w);
     if (!prev) return '<p class="muted">Это первая тренировка — сравнивать не с чем.</p>';
@@ -3646,17 +3641,28 @@ function untagExWord(n) {
     n = Math.abs(+n || 0);
     return (n % 10 === 1 && n % 100 !== 11) ? 'упражнения' : 'упражнений';
 }
-/* временный вид карты открытой карточки: тело м/ж — дефолт из профиля (§6.6),
-   ручной выбор НЕ сохраняется; пересоздаётся при каждом рендере карточки.
-   Пол хранится как «м»/«ж» (GymData), наборы ассета — латинские 'm'/'f' */
+/* вид карты открытой карточки: тело — только пол профиля (GymData.profile.sex,
+   §6.6 ред. 5 — сегмента м/ж нет и ручной выбор не предусмотрен); пересоздаётся
+   при каждом рендере карточки. Пол хранится как «м»/«ж» (GymData), наборы
+   ассета — латинские 'm'/'f' */
 let MAPVIEW = null;
 function mapSexDefault() { return (G.profile && G.profile.sex === 'ж') ? 'ж' : 'м'; }
 function bmSex(s) { return s === 'ж' ? 'f' : 'm'; }
-/* блок «💪 Задействованные мышцы» (Э1): фигуры front/back + сегмент м/ж + легенда +
-   плитки «Продолжительность / Объём / Калории» (замещают wcpill у завершённой) + плашка untagged */
+/* блок «💪 Задействованные мышцы» (Э1-А, макет v7): фигуры front/back в ряд слева,
+   справа узкая инфо-колонка с легендой (точка-ступень + группа + «N подх.»);
+   метрики «Время / Объём / Калории» — рядом внизу блока (на <380px CSS перестраивает
+   блок в fallback-Б: метрики парами в колонке, §6.1а/б); тело — пол профиля;
+   плашка untagged — при наличии. Замещает wcpill у завершённой */
 function mapBlockHtml(w) {
     const map = workoutMuscleMap(w);
     MAPVIEW = { wid: w.id, sex: mapSexDefault(), map: map };
+    /* значения метрик общие для обоих видов раскладки (§6.1б) */
+    const mins = durationMin(w);
+    const vol = workoutVolume(w);
+    const kcal = (G.profile && G.profile.weight > 0) ? calcWorkoutKcal(G.profile, w) : null;
+    const tTime = mins != null ? durationText(mins) : '—';
+    const tVol = vol > 0 ? '≈' + fmtW(Math.round(vol)) + ' кг' : '—';
+    const tKcal = kcal && kcal.total > 0 ? '≈' + kcal.total + ' ккал' : '—';
     let h = '<div class="mapcard">' +
         '<div class="maphead"><span class="mt">💪 Задействованные мышцы</span>' +
         (map.legend.length
@@ -3664,36 +3670,31 @@ function mapBlockHtml(w) {
               ' · ' + map.legend.reduce((a, g) => a + g.sets, 0) + ' подх.</span>'
             : '') +
         '</div>';
-    h += '<div class="mapsexrow">' +
-        '<div class="seg mapseg" role="group" aria-label="Вариант тела">' +
-        '<button class="seg-btn' + (MAPVIEW.sex === 'м' ? ' on' : '') + '" data-act="mapSex" data-a="м">Мужское</button>' +
-        '<button class="seg-btn' + (MAPVIEW.sex === 'ж' ? ' on' : '') + '" data-act="mapSex" data-a="ж">Женское</button>' +
-        '</div>' +
-        '<span class="mapsexnote">' + (G.profile && G.profile.sex
-            ? 'пол профиля: ' + esc(G.profile.sex)
-            : 'по умолчанию — пол из профиля') + '</span>' +
-        '</div>';
-    /* фигуры фиксированной высоты 330px (viewBox видов различаются, §6.6); лейблы под фигурами */
-    h += '<div class="bodies">' +
-        '<div class="bodywrap"><div id="bmF">' + bodySvg(true, bmSex(MAPVIEW.sex), map.lvl, true) + '</div><div class="bname">Спереди</div></div>' +
-        '<div class="bodywrap"><div id="bmB">' + bodySvg(false, bmSex(MAPVIEW.sex), map.lvl, true) + '</div><div class="bname">Сзади</div></div>' +
-        '</div>';
+    /* фигуры фиксированной высоты 230px (−30%, §6.2: viewBox видов различаются) */
+    const bodies =
+        '<div class="bodywrap"><div id="bmF">' + bodySvg(true, bmSex(MAPVIEW.sex), map.lvl, true) + '</div></div>' +
+        '<div class="bodywrap"><div id="bmB">' + bodySvg(false, bmSex(MAPVIEW.sex), map.lvl, true) + '</div></div>';
     if (map.legend.length) {
-        h += '<div class="legend">';
+        h += '<div class="mapflex"><div class="bodiesrow">' + bodies + '</div>' +
+            '<div class="infocol"><div class="col-front">';
         for (const g of map.legend) {
-            h += '<span class="lg"><i class="dot lvl' + map.lvl[g.g] + '"></i>' + esc(g.n) + ' <b>' + g.sets + ' подх.</b></span>';
+            h += '<div class="lgi"><span class="ln"><i class="dot lvl' + map.lvl[g.g] + '"></i>' + esc(g.n) + '</span><span class="lv">' + g.sets + ' подх.</span></div>';
         }
-        h += '</div>';
+        /* fallback <380px: пары «лейбл — значение» в колонке под легендой (§6.1б);
+           в раскладке А колонка скрыта — работает ряд .statgrid.map3 внизу */
+        h += '</div><div class="mcol-stats">' +
+            '<div class="ms"><span>Время</span><b>' + tTime + '</b></div>' +
+            '<div class="ms"><span>Объём</span><b>' + tVol + '</b></div>' +
+            '<div class="ms"><span>Калории</span><b>' + tKcal + '</b></div>' +
+            '</div></div></div>';
     } else {
-        h += '<div class="mapempty">Нет силовых упражнений —<br>подсвечивать нечего 🏃</div>';
+        h += '<div class="mapempty">Нет силовых упражнений —<br>подсвечивать нечего 🏃</div>' +
+            '<div class="mapflex"><div class="bodiesrow">' + bodies + '</div></div>';
     }
-    const mins = durationMin(w);
-    const vol = workoutVolume(w);
-    const kcal = (G.profile && G.profile.weight > 0) ? calcWorkoutKcal(G.profile, w) : null;
-    h += '<div class="statgrid map3">' +
-        '<div class="sg"><b>' + (mins != null ? durationText(mins) : '—') + '</b><span>Продолжительность</span></div>' +
-        '<div class="sg"><b>' + (vol > 0 ? '≈' + fmtW(Math.round(vol)) + ' кг' : '—') + '</b><span>Объём</span></div>' +
-        '<div class="sg"><b>' + (kcal && kcal.total > 0 ? '≈' + kcal.total + ' ккал' : '—') + '</b><span>Калории</span></div>' +
+    h += '<div class="statgrid map3' + (map.legend.length ? '' : ' map3-solo') + '">' +
+        '<div class="sg"><b>' + tTime + '</b><span>Время</span></div>' +
+        '<div class="sg"><b>' + tVol + '</b><span>Объём</span></div>' +
+        '<div class="sg"><b>' + tKcal + '</b><span>Калории</span></div>' +
         '</div>';
     if (map.untagged.length) {
         let fixName = '';
