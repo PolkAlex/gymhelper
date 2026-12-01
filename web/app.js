@@ -3819,6 +3819,11 @@ function renderStatsTab() {
     }
     const namesP = Object.keys(byExP).sort((a, b) => byExP[b].sessions - byExP[a].sessions);
     let h = statsPickerHtml();
+    /* [GOA-S1] виджет «🎯 Цели» — В САМЫЙ ВЕРХ вкладки, первым контентным блоком
+       (решение владельца 01.12, отмена «сразу после Оценки 1ПМ» §7/вариант А от 12.11;
+       иконки 🎯 в topbar нет); стоит после пикера периода, виден и при пустом периоде;
+       вход на подэкран «Цели» */
+    h += goalsWidgetHtml();
     if (!finP.length) {
         /* пустой период (§6): пикер остаётся — им же пользователь уходит из пустоты;
            периодные блоки скрыты, Эпли и Цели остаются (вне периода) */
@@ -3826,7 +3831,6 @@ function renderStatsTab() {
             '<p class="muted">Выбери другой период — вся история на месте.</p></div>';
         h += e1rmCardHtml(byEx);
         h += goalHintCardHtml();
-        h += goalsWidgetHtml();
         return h;
     }
     /* периодные блоки: рекорды периода — топ-3 по макс. весу подхода; шкала % и подпись
@@ -3835,9 +3839,6 @@ function renderStatsTab() {
     h += e1rmCardHtml(byEx);
     /* [GOA-S1] подсказка цели по истории (§5) — сразу под карточкой Эпли (макет GOA-1) */
     h += goalHintCardHtml();
-    /* [GOA-S1] виджет «🎯 Цели» — сразу ПОСЛЕ «Оценка 1ПМ · Эпли» (§7, решение 12.11 —
-       вариант А; иконки 🎯 в topbar нет); вход на подэкран «Цели» */
-    h += goalsWidgetHtml();
     const st = monthStreak(range.from);
     if (st && st.days.length >= 2) h += streakCardHtml(st, per.streak);
     const groups = weekMuscleGroups(range.from);
