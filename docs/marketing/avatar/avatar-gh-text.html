@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <style>
-  /* [PRO-T4] аватар «Gym Helper» — текстовый локап. Amber Glass */
+  /* [PRO-T4] аватар «Gym Helper» — текстовый локап, гриф-разделитель между словами. Amber Glass */
   html, body { margin: 0; padding: 0; }
   body { width: 512px; height: 512px; overflow: hidden; }
   .avatar {
@@ -21,14 +21,14 @@
 <body>
   <div class="avatar">
     <svg width="512" height="512" viewBox="0 0 512 512">
-      <text x="256" y="238" text-anchor="middle" font-size="112" fill="#f2eadd"
+      <text x="256" y="240" text-anchor="middle" font-size="112" fill="#f2eadd"
             textLength="324" lengthAdjust="spacingAndGlyphs">GYM</text>
-      <text x="256" y="330" text-anchor="middle" font-size="56" fill="#f5b942"
+      <!-- мини-гриф: разделитель между словами -->
+      <rect x="181" y="267" width="150" height="10" rx="5" fill="#f5b942"/>
+      <rect x="168" y="257" width="18" height="30" rx="6" fill="#e0a92e"/>
+      <rect x="326" y="257" width="18" height="30" rx="6" fill="#e0a92e"/>
+      <text x="256" y="368" text-anchor="middle" font-size="56" fill="#f5b942"
             textLength="324" lengthAdjust="spacingAndGlyphs">HELPER</text>
-      <!-- мини-гриф: перекладина с блинами -->
-      <rect x="181" y="358" width="150" height="10" rx="5" fill="#f5b942"/>
-      <rect x="168" y="348" width="18" height="30" rx="6" fill="#e0a92e"/>
-      <rect x="326" y="348" width="18" height="30" rx="6" fill="#e0a92e"/>
     </svg>
     <div class="vignette"></div>
   </div>
