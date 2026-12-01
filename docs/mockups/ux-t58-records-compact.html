@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[UX-T58] #425 · Рекорды периода — компакт · Amber Glass · варианты для владельца</title>
+<style>
+/* ============ страница-презентация ============ */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body.page {
+    background: #08090b;
+    font-family: -apple-system, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+    color: #c9ccd2;
+    padding: 28px 12px 90px;
+}
+.stage { max-width: 460px; margin: 0 auto; }
+.h1 { max-width: 520px; margin: 0 auto 10px; font-size: 21px; font-weight: 800; color: #f2f3f5; letter-spacing: .2px; }
+.h1 span { color: #ffc220; }
+.intro { max-width: 520px; margin: 0 auto 18px; font-size: 13.5px; color: #7d838e; line-height: 1.65; }
+.intro b { color: #a9aeb8; }
+.intro code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 1px 4px; }
+
+/* мини-легенда «что сравниваем» */
+.legend { max-width: 520px; margin: 0 auto 26px; border: 1px solid #23262c; border-radius: 14px; background: rgba(255,255,255,.03); padding: 12px 14px; }
+.legend .lt { font-size: 13px; font-weight: 700; color: #f2f3f5; margin-bottom: 8px; }
+.legend .li { display: flex; gap: 10px; padding: 4px 0; font-size: 12.5px; color: #8f95a0; line-height: 1.5; }
+.legend .li b { flex: none; width: 18px; height: 18px; border-radius: 6px; background: rgba(255,194,32,.12); border: 1px solid rgba(255,194,32,.28); color: #ffc220; font-size: 11px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.legend .li b.rec { background: transparent; border-color: #2a2d34; color: #8f95a0; }
+
+/* переключатели темы и ширины */
+.controls { max-width: 520px; margin: 0 auto 30px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.controls .lbl { font-size: 12.5px; color: #7d838e; margin-right: 2px; }
+.cbtn {
+    padding: 7px 16px; border-radius: 999px; border: 1px solid #2a2d34; cursor: pointer;
+    background: rgba(255,255,255,.04); color: #c9ccd2; font-size: 13px; font-weight: 600;
+    font-family: inherit;
+}
+.cbtn.on { background: #ffc220; border-color: #ffc220; color: #14120a; }
+body.w390 .phone { max-width: 390px; }
+body.w360 .phone { max-width: 360px; }
+
+.caption { margin: 46px auto 12px; max-width: 460px; font-size: 15px; font-weight: 700; color: #f2f3f5; }
+.caption span.cap { color: #ffc220; font-weight: 600; font-size: 12px; margin-left: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.hbadge {
+    display: inline-block; margin-left: 10px; padding: 2px 9px; border-radius: 999px; vertical-align: 2px;
+    background: rgba(255,194,32,.10); border: 1px solid rgba(255,194,32,.28);
+    font-size: 11.5px; font-weight: 700; color: #ffc220; white-space: nowrap;
+}
+.note { margin: -4px auto 14px; max-width: 460px; font-size: 12.5px; color: #7d838e; line-height: 1.6; }
+.note b { color: #a9aeb8; font-weight: 600; }
+.note code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+
+/* ============ телефон (Amber Glass, значения из web/style.css) ============ */
+.phone {
+    position: relative; width: 100%; margin: 0 auto;
+    height: 830px; border-radius: 36px; border: 1px solid #23262c;
+    overflow: hidden; background: #101114; box-shadow: 0 24px 70px rgba(0,0,0,.55);
+    transition: max-width .25s ease;
+}
+.p {
+    /* тёмная тема (базовая) — значения из web/style.css :root */
+    --bg: #101114; --text: #f2f3f5; --muted: #9aa0aa;
+    --accent: #ffc220; --accent-deep: #ffb000; --on-accent: #14120a;
+    --glass: rgba(255,255,255,.055); --glass-brd: rgba(255,255,255,.10);
+    --glow-brd: rgba(255,194,32,.28);
+    --blik: rgba(255,255,255,.06);
+    --card-shadow: rgba(0,0,0,.28);
+    --glow: rgba(255,194,32,.08);
+    --nested: rgba(0,0,0,.18); --nested-brd: rgba(255,255,255,.05);
+    --btn: rgba(255,255,255,.07); --btn-brd: rgba(255,255,255,.08);
+    position: relative;
+    height: 100%; overflow-y: auto; overflow-x: hidden; background: var(--bg); color: var(--text);
+    font-size: 15px; line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    scrollbar-width: none;
+    padding: 12px 12px 24px;
+}
+.p::-webkit-scrollbar { display: none; }
+.p::before {
+    content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+        radial-gradient(420px 300px at 85% -40px, rgba(255,178,32,.15), transparent 70%),
+        radial-gradient(380px 320px at -60px 30%, rgba(255,138,60,.09), transparent 70%),
+        radial-gradient(460px 360px at 110% 80%, rgba(150,92,25,.18), transparent 72%);
+}
+.p > * { position: relative; z-index: 1; }
+/* светлая тема — значения из web/style.css [data-theme="light"] */
+body[data-theme="light"] .p {
+    --bg: #f6f6f4; --text: #16181b; --muted: #8a9099;
+    --accent: #ffb000; --accent-deep: #e09000; --on-accent: #14120a;
+    --glass: rgba(255,255,255,.6); --glass-brd: rgba(22,24,27,.08);
+    --glow-brd: rgba(255,176,0,.40);
+    --blik: rgba(255,255,255,.60);
+    --card-shadow: rgba(22,24,27,.10);
+    --glow: rgba(255,176,0,.10);
+    --nested: rgba(22,24,27,.05); --nested-brd: rgba(22,24,27,.05);
+    --btn: rgba(255,255,255,.70); --btn-brd: rgba(22,24,27,.08);
+}
+body[data-theme="light"] .p::before {
+    background:
+        radial-gradient(420px 300px at 85% -40px, rgba(255,176,0,.10), transparent 70%),
+        radial-gradient(380px 320px at -60px 30%, rgba(255,138,60,.06), transparent 70%),
+        radial-gradient(460px 360px at 110% 80%, rgba(150,92,25,.08), transparent 72%);
+}
+
+/* ---- topbar ---- */
+.topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: linear-gradient(180deg, rgba(16,17,20,.96) 62%, rgba(16,17,20,.8));
+    border: 1px solid var(--glass-brd); border-radius: 16px;
+    padding: 10px 12px; margin: 0 0 12px;
+}
+body[data-theme="light"] .topbar {
+    background: linear-gradient(180deg, rgba(246,246,244,.96) 62%, rgba(246,246,244,.8));
+}
+.tb-title { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+.tb-ic { width: 32px; height: 32px; border-radius: 9px; background: var(--btn); border: 1px solid var(--btn-brd);
+    display: flex; align-items: center; justify-content: center; font-size: 15px; color: var(--muted); }
+
+/* ---- пикер периода (существует, [ANA-T7]; на всех экранах «3 месяца») ---- */
+.perpicker { display: flex; flex-wrap: nowrap; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 8px; margin: 0 -2px 4px; }
+.perpicker::-webkit-scrollbar { display: none; }
+.pchip {
+    flex: none; padding: 8px 14px; border-radius: 999px;
+    background: var(--btn); border: 1px solid var(--btn-brd);
+    font-size: 13.5px; font-weight: 600; color: var(--text); white-space: nowrap;
+}
+.pchip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* ---- карточки (общий стиль приложения) ---- */
+.card {
+    background: var(--glass); border: 1px solid var(--glass-brd); border-radius: 16px;
+    padding: 14px 16px; margin: 0 0 12px;
+    box-shadow: 0 8px 22px var(--card-shadow), inset 0 1px 0 var(--blik);
+}
+.card.glow, .reccard.glow { border-color: var(--glow-brd); box-shadow: 0 8px 22px var(--card-shadow), inset 0 1px 0 var(--blik), 0 0 26px var(--glow); }
+
+/* ---- СЕЙЧАС: карточка рекорда (прод, после −20% [UX-T57]) ---- */
+.reczone > .reccard:last-child { margin-bottom: 0; }
+.reccard {
+    border-radius: 16px; padding: 11px; margin-top: 6px; margin-bottom: 8px;
+    position: relative; overflow: hidden;
+    background: var(--glass); border: 1px solid var(--glass-brd);
+    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow);
+}
+.reccard::before {
+    content: ''; position: absolute; right: -40px; bottom: -40px;
+    width: 140px; height: 140px; border-radius: 50%;
+    background: radial-gradient(circle, var(--glow), transparent 70%);
+    pointer-events: none;
+}
+.rec-l { font-size: 11px; font-weight: 600; letter-spacing: .4px; color: var(--muted); }
+.rec-num { font-size: 35px; font-weight: 800; color: var(--accent); line-height: 1.1; margin-top: 8px; letter-spacing: .5px; }
+.rec-num small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.rec-bar { height: 6px; border-radius: 999px; background: var(--btn); margin-top: 11px; overflow: hidden; }
+.rec-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
+.rec-sub { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+
+/* ---- бейджи (общие для вариантов) ---- */
+/* «🏆 личный» — стиль существующего чипа .prtag [UX-T2] из карточки тренировки */
+.rtagp {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 9px;
+    background: rgba(255,194,32,.12); border: 1px solid var(--glow-brd); color: var(--accent);
+    font-size: 11.5px; font-weight: 700; white-space: nowrap;
+}
+/* нейтральный процент */
+.rtagm {
+    display: inline-flex; align-items: center;
+    padding: 2px 8px; border-radius: 9px;
+    background: var(--btn); border: 1px solid var(--btn-brd); color: var(--muted);
+    font-size: 11.5px; font-weight: 700; white-space: nowrap;
+}
+
+/* ---- ВАРИАНТ A: карточка-список (язык Эпли) ---- */
+.rrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.rrow:first-of-type { margin-top: 10px; }
+.ric {
+    width: 38px; height: 38px; border-radius: 12px; flex: none;
+    background: var(--nested); border: 1px solid var(--nested-brd);
+    display: flex; align-items: center; justify-content: center; font-size: 17px;
+}
+.rwho { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.rwho b { font-size: 14px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rval { font-size: 20px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.rval small { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+/* ---- ВАРИАНТ B: чипы ---- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rchip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 12px; border-radius: 999px; max-width: 100%;
+    background: var(--btn); border: 1px solid var(--btn-brd);
+    font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap;
+    overflow: hidden;
+}
+.rchip .nm { overflow: hidden; text-overflow: ellipsis; }
+.rchip b { color: var(--accent); font-weight: 800; white-space: nowrap; }
+.rchip .pc { color: var(--muted); font-weight: 700; white-space: nowrap; }
+
+/* ---- Эпли (существует; контекст-сосед + база варианта C) ---- */
+.prmrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.prmrow:first-of-type { margin-top: 10px; }
+.pr-ic {
+    width: 38px; height: 38px; border-radius: 12px; flex: none;
+    background: var(--nested); border: 1px solid var(--nested-brd);
+    display: flex; align-items: center; justify-content: center; font-size: 17px;
+}
+.prmwho { flex: 1; min-width: 0; }
+.prmwho b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prmwho .tn { font-size: 11.5px; color: var(--muted); }
+.prmval { font-size: 20px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.prmval small { font-size: 12px; color: var(--muted); font-weight: 700; }
+.formula { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--nested-brd); font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+/* ---- ВАРИАНТ C: бейдж рекорда периода под ≈значением ---- */
+.cval { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.cbadge {
+    padding: 2px 8px; border-radius: 9px;
+    background: rgba(255,194,32,.12); border: 1px solid var(--glow-brd); color: var(--accent);
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+
+/* ---- ВАРИАНТ D: крупная цифра + чип на месте полосы ---- */
+.numrow { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+
+.footblock {
+    margin: 46px auto 0; max-width: 460px; padding: 14px 16px; border: 1px solid #23262c; border-radius: 14px;
+    background: rgba(255,255,255,.03); font-size: 12.5px; color: #8f95a0; line-height: 1.65;
+}
+.footblock b { color: #c9ccd2; }
+.footblock .t { font-size: 13px; font-weight: 700; color: #f2f3f5; margin-bottom: 6px; }
+</style>
+</head>
+<body class="page w390" data-theme="dark">
+<div class="stage">
+
+    <div class="h1">[UX-T58] #425 · <span>Рекорды периода — компакт</span></div>
+    <p class="intro">
+        Редизайн пилюль рекордов периода на вкладке «Статистика»: сейчас три полноширинные карточки
+        <b>≈400px подряд</b> (на телефоне — до ~510px, замер владельца ~170px/карточка), и когда рекорд
+        периода = личному, полоса (100%) и футер просто дублируют
+        цифру. Данные — как на вашем скрине 01.12: <b>Жим ногами 300 кг</b> (личный 300 → 100%),
+        <b>Жим штанги лёжа 120 кг</b> (личный ≈132 → 91%), <b>Тяга верт шир хв 100 кг</b>
+        (личный ≈123 → 81%). Эмодзи в квадратах = фото каталога в проде. Высоты блоков измеряются
+        живьём (янтарные бейджи у заголовков). Спецификация: <code>docs/spec-ux-t58-records-compact.md</code>.
+        Черновик, не прод.
+    </p>
+
+    <div class="legend">
+        <div class="lt">Что сравниваем</div>
+        <div class="li"><b class="rec">0</b><span>Сейчас на проде — три карточки <code>.reccard</code> (после −20% [UX-T57]): база для сравнения.</span></div>
+        <div class="li"><b>A</b><span><b>Рекомендация.</b> Одна карточка-список в языке Эпли: фото + имя + бейдж статуса («🏆 личный» / «91%»), значение справа. −170px (−44%), одно янтарное пятно вместо трёх.</span></div>
+        <div class="li"><b>B</b><span>Компактные чипы с переносом: −200px (−52%), но ряды рвутся уже на 390px, длинные имена страдают.</span></div>
+        <div class="li"><b>C</b><span>Слияние с «Оценка 1ПМ» в одну карточку «Прогресс»: рекорд — бейджем в строке Эпли. Нетто −280px на два блока, но смешивает периодную и вневременную семантику.</span></div>
+        <div class="li"><b>D</b><span>Минимальный: карточки остаются, полоса и футер скрываются при 100% (вместо них чип «🏆 личный»). Ступеньки высоты, выигрыш лишь −10%.</span></div>
+    </div>
+
+    <div class="controls">
+        <span class="lbl">Тема:</span>
+        <button class="cbtn on" id="btd" onclick="setTheme('dark')">Тёмная</button>
+        <button class="cbtn" id="btl" onclick="setTheme('light')">Светлая</button>
+        <span class="lbl" style="margin-left:10px">Ширина:</span>
+        <button class="cbtn on" id="bw390" onclick="setW('390')">390px</button>
+        <button class="cbtn" id="bw360" onclick="setW('360')">360px</button>
+    </div>
+
+    <!-- ============ 0 · СЕЙЧАС НА ПРОДЕ ============ -->
+    <div class="caption">0 · Сейчас на проде <span class="cap">база · −20% уже сделано в [UX-T57]</span><span class="hbadge" id="h-zoneNow">…</span></div>
+    <p class="note">Три полноширинные карточки подряд (высота блока — в янтарном бейдже у заголовка).
+        Жим ногами — случай «рекорд периода = личному»:
+        полоса 100% и футер «личный рекорд: 300 кг · 100%» <b>дублируют цифру 300 кг</b> —
+        ~80% карточки пустые. У Жима лёжа и Тяги полоса информативна (91% / 81%), но карточки всё равно
+        крупные. Ниже для контекста — Эпли, те же упражнения втрое плотнее.</p>
+
+    <div class="phone"><div class="p">
+
+        <div class="topbar">
+            <div class="tb-title">Статистика</div>
+            <div class="tb-ic">⚙</div>
+        </div>
+
+        <div class="perpicker">
+            <div class="pchip">Неделя</div>
+            <div class="pchip">Месяц</div>
+            <div class="pchip on">3 месяца</div>
+            <div class="pchip">Полгода</div>
+            <div class="pchip">Год</div>
+            <div class="pchip">Всё время</div>
+        </div>
+
+        <div class="reczone" id="zoneNow">
+            <div class="reccard glow">
+                <div class="rec-l">Рекорды 3 месяцев · Жим ногами</div>
+                <div class="rec-num">300 <small>кг</small></div>
+                <div class="rec-bar"><i style="width:100%"></i></div>
+                <div class="rec-sub"><span>личный рекорд: 300 кг</span><span>100%</span></div>
+            </div>
+            <div class="reccard glow">
+                <div class="rec-l">Рекорды 3 месяцев · Жим штанги лёжа</div>
+                <div class="rec-num">120 <small>кг</small></div>
+                <div class="rec-bar"><i style="width:91%"></i></div>
+                <div class="rec-sub"><span>личный рекорд: 132 кг</span><span>91%</span></div>
+            </div>
+            <div class="reccard glow">
+                <div class="rec-l">Рекорды 3 месяцев · Тяга верт шир хв</div>
+                <div class="rec-num">100 <small>кг</small></div>
+                <div class="rec-bar"><i style="width:81%"></i></div>
+                <div class="rec-sub"><span>личный рекорд: 123 кг</span><span>81%</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="rec-l">Оценка 1ПМ · Эпли</div>
+            <div class="prmrow"><div class="pr-ic">🦵</div><div class="prmwho"><b>Жим ногами</b><span class="tn">лучший подход: 300 кг × 5</span></div><div class="prmval">≈ 350 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">🏋️</div><div class="prmwho"><b>Жим штанги лёжа</b><span class="tn">лучший подход: 120 кг × 3</span></div><div class="prmval">≈ 132 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">↩️</div><div class="prmwho"><b>Тяга верт шир хв</b><span class="tn">лучший подход: 100 кг × 7</span></div><div class="prmval">≈ 123 <small>кг</small></div></div>
+            <div class="formula">e1RM = вес × (1 + повторения ÷ 30) — оценка, а не цель для разовых попыток</div>
+        </div>
+
+    </div></div>
+
+    <!-- ============ A · КАРТОЧКА-СПИСОК (РЕКОМЕНДАЦИЯ) ============ -->
+    <div class="caption">A · Карточка-список «Рекорды 3 месяцев» <span class="cap">рекомендация дизайнера</span><span class="hbadge" id="h-zoneA">…</span></div>
+    <p class="note">Одна карточка вместо трёх, язык Эпли: фото + имя, значение справа. Статус — бейджем
+        в слоте подзаголовка: <b>«🏆 личный»</b> — существующий янтарный чип <code>.prtag</code> из карточки
+        тренировки [UX-T2]; при рекорде &lt; личного — нейтральный <b>«91%»</b>. Полосы нет — процент
+        несёт то же в сжатой форме. Заголовок без перечисления упражнений. Личный рекорд в кг виден
+        в Эпли ниже (опция «91% от 132» — вопрос §9.4 спеки).</p>
+
+    <div class="phone"><div class="p">
+
+        <div class="topbar">
+            <div class="tb-title">Статистика</div>
+            <div class="tb-ic">⚙</div>
+        </div>
+
+        <div class="perpicker">
+            <div class="pchip">Неделя</div>
+            <div class="pchip">Месяц</div>
+            <div class="pchip on">3 месяца</div>
+            <div class="pchip">Полгода</div>
+            <div class="pchip">Год</div>
+            <div class="pchip">Всё время</div>
+        </div>
+
+        <div class="reczone" id="zoneA">
+            <div class="card glow">
+                <div class="rec-l">Рекорды 3 месяцев</div>
+                <div class="rrow">
+                    <div class="ric">🦵</div>
+                    <div class="rwho"><b>Жим ногами</b><span class="rtagp">🏆 личный</span></div>
+                    <div class="rval">300 <small>кг</small></div>
+                </div>
+                <div class="rrow">
+                    <div class="ric">🏋️</div>
+                    <div class="rwho"><b>Жим штанги лёжа</b><span class="rtagm">91%</span></div>
+                    <div class="rval">120 <small>кг</small></div>
+                </div>
+                <div class="rrow">
+                    <div class="ric">↩️</div>
+                    <div class="rwho"><b>Тяга верт шир хв</b><span class="rtagm">81%</span></div>
+                    <div class="rval">100 <small>кг</small></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="rec-l">Оценка 1ПМ · Эпли</div>
+            <div class="prmrow"><div class="pr-ic">🦵</div><div class="prmwho"><b>Жим ногами</b><span class="tn">лучший подход: 300 кг × 5</span></div><div class="prmval">≈ 350 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">🏋️</div><div class="prmwho"><b>Жим штанги лёжа</b><span class="tn">лучший подход: 120 кг × 3</span></div><div class="prmval">≈ 132 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">↩️</div><div class="prmwho"><b>Тяга верт шир хв</b><span class="tn">лучший подход: 100 кг × 7</span></div><div class="prmval">≈ 123 <small>кг</small></div></div>
+            <div class="formula">e1RM = вес × (1 + повторения ÷ 30) — оценка, а не цель для разовых попыток</div>
+        </div>
+
+    </div></div>
+
+    <!-- ============ B · ЧИПЫ ============ -->
+    <div class="caption">B · Чипы-пилюли с переносом <span class="cap">самый компактный</span><span class="hbadge" id="h-zoneB">…</span></div>
+    <p class="note">Заголовок + переносимый ряд чипов: имя, значение, статус. Чипы рвутся в перенос
+        уже на 390px (в ряду помещается один чип с реальными именами), на 360px — те же 3 ряда рваной
+        ширины; против варианта A экономия всего ~30px. Сортировка «топ-3» не читается; чипы в
+        приложении семантически = фильтры и кнопки, а не данные. Показан для полноты картины.</p>
+
+    <div class="phone"><div class="p">
+
+        <div class="topbar">
+            <div class="tb-title">Статистика</div>
+            <div class="tb-ic">⚙</div>
+        </div>
+
+        <div class="perpicker">
+            <div class="pchip">Неделя</div>
+            <div class="pchip">Месяц</div>
+            <div class="pchip on">3 месяца</div>
+            <div class="pchip">Полгода</div>
+            <div class="pchip">Год</div>
+            <div class="pchip">Всё время</div>
+        </div>
+
+        <div class="reczone" id="zoneB">
+            <div class="card glow">
+                <div class="rec-l">Рекорды 3 месяцев</div>
+                <div class="chips">
+                    <span class="rchip"><span class="nm">Жим ногами</span><b>300 кг</b><span class="rtagp">🏆</span></span>
+                    <span class="rchip"><span class="nm">Жим штанги лёжа</span><b>120 кг</b><span class="pc">· 91%</span></span>
+                    <span class="rchip"><span class="nm">Тяга верт шир хв</span><b>100 кг</b><span class="pc">· 81%</span></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="rec-l">Оценка 1ПМ · Эпли</div>
+            <div class="prmrow"><div class="pr-ic">🦵</div><div class="prmwho"><b>Жим ногами</b><span class="tn">лучший подход: 300 кг × 5</span></div><div class="prmval">≈ 350 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">🏋️</div><div class="prmwho"><b>Жим штанги лёжа</b><span class="tn">лучший подход: 120 кг × 3</span></div><div class="prmval">≈ 132 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">↩️</div><div class="prmwho"><b>Тяга верт шир хв</b><span class="tn">лучший подход: 100 кг × 7</span></div><div class="prmval">≈ 123 <small>кг</small></div></div>
+            <div class="formula">e1RM = вес × (1 + повторения ÷ 30) — оценка, а не цель для разовых попыток</div>
+        </div>
+
+    </div></div>
+
+    <!-- ============ C · СЛИЯНИЕ С ЭПЛИ ============ -->
+    <div class="caption">C · Слияние с «Оценка 1ПМ» в одну карточку <span class="cap">плотнее всех · семантический риск</span><span class="hbadge" id="h-zoneC">…</span></div>
+    <p class="note">Отдельных карточек рекордов нет вовсе: строка Эпли получает янтарный бейдж
+        «3 мес · N кг». Нетто-выигрыш максимален: карточка «Прогресс» ≈378px против ≈660px
+        (рекорды ≈390 + Эпли ≈270 отдельно), <b>но:</b> Эпли — вне периода ([ANA-T7] §5.2), рекорды —
+        периодные: при смене пикера бейджи
+        пересчитаются, а сами строки и «≈» — нет; списки топов не совпадают (Подтягивания — в Эпли,
+        рекорда нет; упражнение с рекордом может не войти в топ-5 Эпли). Янтарная граница убрана —
+        карточка больше не «достижение».</p>
+
+    <div class="phone"><div class="p">
+
+        <div class="topbar">
+            <div class="tb-title">Статистика</div>
+            <div class="tb-ic">⚙</div>
+        </div>
+
+        <div class="perpicker">
+            <div class="pchip">Неделя</div>
+            <div class="pchip">Месяц</div>
+            <div class="pchip on">3 месяца</div>
+            <div class="pchip">Полгода</div>
+            <div class="pchip">Год</div>
+            <div class="pchip">Всё время</div>
+        </div>
+
+        <div class="reczone" id="zoneC">
+            <div class="card">
+                <div class="rec-l">Прогресс · сила</div>
+                <div class="prmrow">
+                    <div class="pr-ic">🦵</div>
+                    <div class="prmwho"><b>Жим ногами</b><span class="tn">лучший подход: 300 кг × 5</span></div>
+                    <div class="cval"><span class="prmval">≈ 350 <small>кг</small></span><span class="cbadge">3 мес · 300 кг</span></div>
+                </div>
+                <div class="prmrow">
+                    <div class="pr-ic">🏋️</div>
+                    <div class="prmwho"><b>Жим штанги лёжа</b><span class="tn">лучший подход: 120 кг × 3</span></div>
+                    <div class="cval"><span class="prmval">≈ 132 <small>кг</small></span><span class="cbadge">3 мес · 120 кг</span></div>
+                </div>
+                <div class="prmrow">
+                    <div class="pr-ic">↩️</div>
+                    <div class="prmwho"><b>Тяга верт шир хв</b><span class="tn">лучший подход: 100 кг × 7</span></div>
+                    <div class="cval"><span class="prmval">≈ 123 <small>кг</small></span><span class="cbadge">3 мес · 100 кг</span></div>
+                </div>
+                <div class="prmrow">
+                    <div class="pr-ic">💪</div>
+                    <div class="prmwho"><b>Подтягивания</b><span class="tn">лучший подход: 20 кг × 8</span></div>
+                    <div class="cval"><span class="prmval">≈ 25 <small>кг</small></span></div>
+                </div>
+                <div class="formula">e1RM = вес × (1 + повторения ÷ 30) — оценка, а не цель для разовых попыток · бейдж «3 мес» — рекорд периода, пересчитывается пикером</div>
+            </div>
+        </div>
+
+    </div></div>
+
+    <!-- ============ D · СКРЫТИЕ ПРИ 100% ============ -->
+    <div class="caption">D · Карточки остаются, лишнее скрывается при 100% <span class="cap">минимальный дифф</span><span class="hbadge" id="h-zoneD">…</span></div>
+    <p class="note">Форма не меняется. Рекорд = личному: полоса и футер не рендерятся, на их месте —
+        чип «🏆 личный» рядом с цифрой (карточка почти вдвое короче). Рекорд &lt; личного: карточка
+        прежняя, полоса информативна (91% / 81%). Минусы: <b>ступеньки высоты</b> между соседними
+        карточками и скромный выигрыш — в этом миксе всего −38px (−10%).</p>
+
+    <div class="phone"><div class="p">
+
+        <div class="topbar">
+            <div class="tb-title">Статистика</div>
+            <div class="tb-ic">⚙</div>
+        </div>
+
+        <div class="perpicker">
+            <div class="pchip">Неделя</div>
+            <div class="pchip">Месяц</div>
+            <div class="pchip on">3 месяца</div>
+            <div class="pchip">Полгода</div>
+            <div class="pchip">Год</div>
+            <div class="pchip">Всё время</div>
+        </div>
+
+        <div class="reczone" id="zoneD">
+            <div class="reccard glow">
+                <div class="rec-l">Рекорды 3 месяцев · Жим ногами</div>
+                <div class="numrow">
+                    <div class="rec-num" style="margin-top:0">300 <small>кг</small></div>
+                    <span class="rtagp">🏆 личный</span>
+                </div>
+            </div>
+            <div class="reccard glow">
+                <div class="rec-l">Рекорды 3 месяцев · Жим штанги лёжа</div>
+                <div class="rec-num">120 <small>кг</small></div>
+                <div class="rec-bar"><i style="width:91%"></i></div>
+                <div class="rec-sub"><span>личный рекорд: 132 кг</span><span>91%</span></div>
+            </div>
+            <div class="reccard glow">
+                <div class="rec-l">Рекорды 3 месяцев · Тяга верт шир хв</div>
+                <div class="rec-num">100 <small>кг</small></div>
+                <div class="rec-bar"><i style="width:81%"></i></div>
+                <div class="rec-sub"><span>личный рекорд: 123 кг</span><span>81%</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="rec-l">Оценка 1ПМ · Эпли</div>
+            <div class="prmrow"><div class="pr-ic">🦵</div><div class="prmwho"><b>Жим ногами</b><span class="tn">лучший подход: 300 кг × 5</span></div><div class="prmval">≈ 350 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">🏋️</div><div class="prmwho"><b>Жим штанги лёжа</b><span class="tn">лучший подход: 120 кг × 3</span></div><div class="prmval">≈ 132 <small>кг</small></div></div>
+            <div class="prmrow"><div class="pr-ic">↩️</div><div class="prmwho"><b>Тяга верт шир хв</b><span class="tn">лучший подход: 100 кг × 7</span></div><div class="prmval">≈ 123 <small>кг</small></div></div>
+            <div class="formula">e1RM = вес × (1 + повторения ÷ 30) — оценка, а не цель для разовых попыток</div>
+        </div>
+
+    </div></div>
+
+    <div class="footblock">
+        <div class="t">Как смотреть и что дальше</div>
+        Переключите <b>тему</b> (Тёмная/Светлая) и <b>ширину</b> (390/360) сверху — все пять экранов
+        перерисуются. Янтарные бейджи у заголовков показывают фактическую высоту блока рекордов
+        (без пикера и Эпли). Замечание владельца с прода: «на проде всё ок» в 1.38 не отменяет
+        претензию по плотности — этот тикет её закрывает.
+        <br><br>
+        <b>Рекомендация дизайнера — вариант A</b> (карточка-список): 220px против 390px (−44%),
+        все данные, язык Эпли + чипа 🏆, чистая семантика периодов. D — запасной при любви к крупным
+        цифрам (−10%); B — отсечь (экономия против A всего ~30px, данные теряются); C — отдельная идея
+        «Прогресс» с переработкой правил периодов, не этот тикет. Вопросы по решениям — §9 спеки
+        <code>docs/spec-ux-t58-records-compact.md</code>. <b>Код не пишется до вашего «ок».</b>
+    </div>
+
+</div>
+
+<script>
+function setTheme(t) {
+    document.body.setAttribute('data-theme', t);
+    document.getElementById('btd').classList.toggle('on', t === 'dark');
+    document.getElementById('btl').classList.toggle('on', t === 'light');
+}
+function setW(w) {
+    document.body.classList.remove('w390', 'w360');
+    document.body.classList.add('w' + w);
+    document.getElementById('bw390').classList.toggle('on', w === '390');
+    document.getElementById('bw360').classList.toggle('on', w === '360');
+    requestAnimationFrame(measure);
+}
+/* живые замеры высоты блоков рекордов — в бейджи у заголовков */
+function measure() {
+    document.querySelectorAll('.reczone').forEach(function (z) {
+        var b = document.getElementById('h-' + z.id);
+        if (b) b.textContent = z.offsetHeight + 'px';
+    });
+}
+window.addEventListener('load', measure);
+window.addEventListener('resize', measure);
+</script>
+</body>
+</html>
