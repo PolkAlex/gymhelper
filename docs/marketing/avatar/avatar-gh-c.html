@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  /* [PRO-T4] аватар «GH» v2 — Amber Glass, геометрия по сетке.
+     Высота букв 200, толщина элементов 44-48, центры по средней линии y=256. */
+  html, body { margin: 0; padding: 0; }
+  body { width: 512px; height: 512px; overflow: hidden; }
+  .avatar {
+    width: 512px; height: 512px; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 84% 6%, rgba(245,185,66,0.32) 0%, rgba(245,185,66,0.08) 24%, rgba(245,185,66,0) 44%),
+      linear-gradient(160deg, #14100c 0%, #241a10 100%);
+  }
+  .vignette { position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 52%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.32) 100%); }
+  svg { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+  <div class="avatar">
+    <svg width="512" height="512" viewBox="0 0 512 512">
+      <defs>
+        <filter id="ds" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000000" flood-opacity="0.5"/>
+        </filter>
+        <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f7c25a"/>
+          <stop offset="1" stop-color="#eeae2e"/>
+        </linearGradient>
+        <linearGradient id="amberDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e0a92e"/>
+          <stop offset="1" stop-color="#c9951f"/>
+        </linearGradient>
+      </defs>
+
+      <g filter="url(#ds)">
+        <!-- G: полное кольцо-блин, перекладина поверх правой стороны, тёмная прорезь над ней -->
+        <circle cx="140" cy="256" r="92" fill="none" stroke="url(#amber)" stroke-width="44"/>
+        <rect x="214" y="222" width="52" height="10" rx="5" fill="#181209"/>
+        <rect x="196" y="234" width="76" height="44" rx="14" fill="url(#amber)"/>
+
+        <!-- H: гриф сквозь плиты (плиты сверху перекрывают гриф) -->
+        <rect x="300" y="234" width="196" height="44" rx="16" fill="url(#amber)"/>
+        <g>
+          <rect x="368" y="240" width="60" height="32" fill="url(#amberDark)" opacity="0.55"/>
+        </g>
+        <!-- плита левая -->
+        <rect x="300" y="156" width="62" height="200" rx="18" fill="url(#amber)"/>
+        <rect x="316" y="172" width="30" height="168" rx="10" fill="url(#amberDark)" opacity="0.7"/>
+        <!-- плита правая -->
+        <rect x="434" y="156" width="62" height="200" rx="18" fill="url(#amber)"/>
+        <rect x="450" y="172" width="30" height="168" rx="10" fill="url(#amberDark)" opacity="0.7"/>
+      </g>
+    </svg>
+    <div class="vignette"></div>
+  </div>
+</body>
+</html>
