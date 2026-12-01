@@ -7741,6 +7741,9 @@ test.describe('[FIT-S2] карта мышц', function () {
 
     test('карта рендерится на завершённой: фигуры, легенда, msum, плитки; ступени по доле подходов', async ({ page, request }) => {
         await seedMapWorkout(request, 'м');
+        /* тест проверяет раскладку А — фиксируем 390px (media <380px прячет ряд .statgrid.map3);
+           вьюпорт на тест не протекает: у каждого теста свой контекст */
+        await page.setViewportSize({ width: 390, height: 844 });
         await openApp(page);
         await page.locator('.pcard').first().click();
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
