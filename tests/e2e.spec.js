@@ -625,9 +625,10 @@ test.describe('GymHelper e2e', function () {
         if (mapBox.y + mapBox.height > firstEx.y) throw new Error('блок карты провалился ниже карточки упражнения');
     });
 
-    test('статистика: карточка рекорда периода со шкалой', async ({ page, request }) => {
+    test('статистика: карточка рекордов периода — список с бейджами [UX-T58]', async ({ page, request }) => {
         /* тренировка этого месяца (жим 100) и старая тренировка прошлого месяца
-           (личный рекорд 120): [ANA-T8] дефолт пикера «Месяц», шкала % — по всей истории */
+           (личный рекорд 120): [ANA-T8] дефолт пикера «Месяц», бейдж % — от личного
+           за всю историю [UX-T58] */
         const now = new Date();
         const weekDay = isoDate(now);
         const oldDay = isoDate(new Date(now.getFullYear(), now.getMonth() - 1, 15));
@@ -638,15 +639,20 @@ test.describe('GymHelper e2e', function () {
         } } });
         await openApp(page);
         await page.locator('.nav button', { hasText: 'Статистика' }).click();
-        const card = page.locator('.reccard', { hasText: 'Рекорды месяца · ' + EX });
+        /* одна карточка-список вместо отдельных пилюль, заголовок без упражнения */
+        const card = page.locator('.card.glow', { hasText: 'Рекорды месяца' });
         await expect(card).toHaveCount(1, { timeout: 5000 });
-        await expect(card.locator('.rec-num')).toContainText('100');
-        await expect(card.locator('.rec-num')).toContainText('кг');
-        /* шкала = % от личного рекорда за ВСЮ историю: 100 из 120 = 83% */
-        await expect(card.locator('.rec-bar i')).toHaveAttribute('style', /width:\s*83%/);
-        const sub = card.locator('.rec-sub');
-        await expect(sub).toContainText('личный рекорд: 120 кг');
-        await expect(sub).toContainText('83%');
+        await expect(card.locator('.rec-l')).toHaveText('Рекорды месяца');
+        const row = card.locator('.prmrow', { hasText: EX });
+        await expect(row).toHaveCount(1);
+        await expect(row.locator('.prmval')).toContainText('100');
+        await expect(row.locator('.prmval')).toContainText('кг');
+        /* бейдж = % от личного рекорда за ВСЮ историю: 100 из 120 = 83%; чипа «личный» нет */
+        await expect(row.locator('.pcttag')).toHaveText('83%');
+        await expect(row.locator('.prtag')).toHaveCount(0);
+        /* полоса прогресса упразднена [UX-T58]: не рендерится ни в каком состоянии */
+        await expect(card.locator('.rec-bar')).toHaveCount(0);
+        await expect(page.locator('.reccard')).toHaveCount(0);
         /* тренировки не подряд: карточка серии (даже из одного дня) не показывается */
         await expect(page.locator('.strow')).toHaveCount(0);
         /* мышечные группы периода: жим = грудь, 3 подхода */
@@ -662,8 +668,85 @@ test.describe('GymHelper e2e', function () {
            а в Истории больше не рендерится */
         await expect(card).toBeVisible();
         await page.locator('.nav button', { hasText: 'История' }).click();
-        await expect(page.locator('.reccard')).toHaveCount(0);
+        await expect(page.locator('.card.glow', { hasText: 'Рекорды' })).toHaveCount(0);
         await expect(page.locator('.pcard').first()).toBeVisible();
+    });
+
+    test('[UX-T58] рекорды периода: одна карточка-список из 3 строк, компактная высота', async ({ page, request }) => {
+        /* три упражнения периода: топ-3 в ОДНОЙ карточке (вариант A макета); жим 100
+           при старом личном 120 → бейдж «83%», присед/тяга = личные → чип «🏆 личный» */
+        const now = new Date();
+        const weekDay = isoDate(now);
+        const oldDay = isoDate(new Date(now.getFullYear(), now.getMonth() - 1, 15));
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 5, del: [],
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [
+                doneWorkout(1, oldDay, EX, '120', 3),
+                doneWorkout(2, weekDay, EX, '100', 3),
+                doneWorkout(3, weekDay, 'Приседания', '200', 3),
+                doneWorkout(4, weekDay, 'Становая тяга', '150', 3)
+            ]
+        } } });
+        await openApp(page);
+        await page.locator('.nav button', { hasText: 'Статистика' }).click();
+        const card = page.locator('.card.glow', { hasText: 'Рекорды месяца' });
+        await expect(card).toHaveCount(1, { timeout: 5000 });
+        /* 3 строки в одной карточке, сортировка по весу сверху вниз */
+        await expect(card.locator('.prmrow')).toHaveCount(3);
+        await expect(card.locator('.prmrow').first()).toContainText('Приседания');
+        /* микс бейджей: «🏆 личный» у достигнутых, «83%» у жима (100 из 120) */
+        await expect(card.locator('.prtag')).toHaveCount(2);
+        await expect(card.locator('.prmrow', { hasText: EX }).locator('.pcttag')).toHaveText('83%');
+        /* полоса прогресса упразднена [UX-T58]: не рендерится ни в каком состоянии */
+        await expect(page.locator('.rec-bar')).toHaveCount(0);
+        /* компактность (спека §7 п.6): 3 записи ≤ 240px — было ≈390px тремя пилюлями */
+        const box = await card.boundingBox();
+        if (!box || box.height > 240) {
+            throw new Error('карточка рекордов из 3 записей выше 240px: ' + (box ? box.height : 'нет'));
+        }
+    });
+
+    test('[UX-T58] длинное имя упражнения: ellipsis в строке, вёрстку не ломает', async ({ page, request }) => {
+        /* спека §2 п.1 и §7 п.5: самое длинное имя каталога (74 символа) не переносится
+           и не разносит строку; значение справа — одна строка; бейдж не выдавливается;
+           горизонтального скролла документа нет (#app max-width 560px — имя обрезается
+           на ЛЮБОЙ ширине вьюпорта, ассерт детерминирован на всех 4 проектах) */
+        const now = new Date();
+        const weekDay = isoDate(now);
+        const LONG = 'Растяжка икроножных мышц и ахиллова сухожилия (упор в стену или платформу)';
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 3, del: [],
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [
+                doneWorkout(1, weekDay, LONG, '50', 3),
+                doneWorkout(2, weekDay, EX, '100', 3)
+            ]
+        } } });
+        await openApp(page);
+        await page.locator('.nav button', { hasText: 'Статистика' }).click();
+        const card = page.locator('.card.glow', { hasText: 'Рекорды месяца' });
+        await expect(card).toHaveCount(1, { timeout: 5000 });
+        const row = card.locator('.prmrow', { hasText: 'ахиллова' });
+        await expect(row).toHaveCount(1);
+        await expect(row.locator('.prmval')).toContainText('50');
+        /* ellipsis реально задействован (контент шире строки), переносов и скролла нет */
+        const m = await row.evaluate(function (r) {
+            const b = r.querySelector('.prmwho b');
+            const v = r.querySelector('.prmval');
+            return {
+                truncating: b.scrollWidth > b.clientWidth,
+                bH: b.clientHeight,
+                vH: v.clientHeight,
+                docOv: document.documentElement.scrollWidth > document.documentElement.clientWidth
+            };
+        });
+        if (!m.truncating) throw new Error('имя 74 символа не обрезалось — ellipsis не задействован');
+        if (m.bH > 30) throw new Error('длинное имя перенеслось на 2 строки: высота ' + m.bH);
+        if (m.vH > 40) throw new Error('значение перенеслось: высота ' + m.vH);
+        if (m.docOv) throw new Error('длинное имя даёт горизонтальный скролл документа');
+        /* бейдж «🏆 личный» выживает рядом с обрезанным именем (не выдавлен за край) */
+        await expect(row.locator('.prtag')).toHaveText('🏆 личный');
     });
 
     test('статистика: серия из двух дней подряд и группы периода', async ({ page, request }) => {
@@ -743,10 +826,13 @@ test.describe('GymHelper e2e', function () {
         await expect(gridAll.locator('.sg', { hasText: 'средняя' }).locator('b')).toHaveText('≈ 1 ч');
         await expect(gridAll.locator('.sg', { hasText: 'общее время' }).locator('b')).toHaveText('3 ч');
         await expect(gridAll.locator('.sg', { hasText: 'подходов' }).locator('b')).toHaveText('3');
-        /* «Рекорды» теряют слово периода, топ-подход периода = 120 кг, шкала 100% */
-        const recAll = page.locator('.reccard', { hasText: 'Рекорды · ' + EX });
-        await expect(recAll.locator('.rec-num')).toContainText('120');
-        await expect(recAll.locator('.rec-sub')).toContainText('100%');
+        /* «Рекорды» — заголовок без слова периода, топ-подход = 120 кг; бейджей нет
+           вовсе: в «Всё время» все строки «личный» (решение владельца 01.12, [UX-T58]) */
+        const recAll = page.locator('.card.glow', { hasText: 'Рекорды' });
+        await expect(recAll.locator('.rec-l')).toHaveText('Рекорды');
+        await expect(recAll.locator('.prmrow', { hasText: EX }).locator('.prmval')).toContainText('120');
+        await expect(recAll.locator('.prtag')).toHaveCount(0);
+        await expect(recAll.locator('.pcttag')).toHaveCount(0);
         /* мышечные группы за всё время */
         await expect(page.locator('.card', { hasText: 'Мышечные группы · за всё время' })).toBeVisible();
         /* Эпли — вне периода: карточка не изменилась от смены пикера */
@@ -756,7 +842,9 @@ test.describe('GymHelper e2e', function () {
         await picker.locator('.chip', { hasText: '3 месяца' }).click();
         const gridQ = page.locator('.statgrid');
         await expect(gridQ.locator('.sg', { hasText: 'за 3 месяца' }).locator('b')).toHaveText('2', { timeout: 5000 });
-        await expect(page.locator('.reccard', { hasText: 'Рекорды 3 месяцев · ' + EX })).toBeVisible();
+        const recQ = page.locator('.card.glow', { hasText: 'Рекорды 3 месяцев' });
+        await expect(recQ).toBeVisible();
+        await expect(recQ.locator('.prmrow', { hasText: EX })).toBeVisible();
         await expect(page.locator('.card', { hasText: 'Мышечные группы · эти 3 месяца' })).toBeVisible();
     });
 
@@ -795,7 +883,8 @@ test.describe('GymHelper e2e', function () {
         await expect(page.locator('.card.hero')).toContainText('За эту неделю тренировок нет');
         await expect(page.locator('.card.hero')).toContainText('Выбери другой период — вся история на месте.');
         await expect(page.locator('.perpicker .chip.on')).toHaveText('Неделя');
-        await expect(page.locator('.reccard')).toHaveCount(0);
+        /* периодные блоки скрыты — карточки рекордов нет [UX-T58] */
+        await expect(page.locator('.card', { hasText: 'Рекорды' })).toHaveCount(0);
         await expect(page.locator('.statgrid')).toHaveCount(0);
         /* Эпли — вне периода: остаётся при пустом периоде */
         await expect(page.locator('.card', { hasText: 'Оценка 1ПМ · Эпли' })).toBeVisible();
@@ -861,14 +950,18 @@ test.describe('GymHelper e2e', function () {
         if (!emptyFirst) throw new Error('в пустом периоде «🎯 Цели» — не первый блок после пикера');
         /* непустой период «Всё время»: DOM-порядок (не пиксели) пикер → Цели → рекорды */
         await page.locator('.perpicker .chip', { hasText: 'Всё время' }).click();
-        await expect(page.locator('.reccard')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.card.glow', { hasText: 'Рекорды' })).toBeVisible({ timeout: 5000 });
         const order = await page.evaluate(function () {
             const after = function (a, b) {
                 return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
             };
             const picker = document.querySelector('.perpicker');
             const goals = document.querySelector('.goalsw');
-            const rec = document.querySelector('.reccard');
+            /* [UX-T58] карточка рекордов — единственная .card с .rec-l на «Рекорды…» */
+            const rec = Array.prototype.filter.call(document.querySelectorAll('.card'), function (c) {
+                const l = c.querySelector('.rec-l');
+                return l && l.textContent.indexOf('Рекорды') === 0;
+            })[0] || null;
             return {
                 present: !!picker && !!goals && !!rec,
                 seq: after(picker, goals) && after(goals, rec),

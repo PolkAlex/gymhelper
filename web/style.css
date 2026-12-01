@@ -269,7 +269,7 @@ button { font-family: inherit; }
     -webkit-backdrop-filter: blur(18px);
     box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow);
 }
-.card.glow, .pcard.glow, .reccard.glow {
+.card.glow, .pcard.glow {
     border-color: var(--glow-brd);
     box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow), 0 0 26px var(--glow);
 }
@@ -890,48 +890,14 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     grid-row: 2;
 }
 
-/* ============ карточка рекорда ============ */
-/* [UX-T57] пилюли рекордов −20% (решение владельца 01.12) */
-.reccard {
-    border-radius: 16px;
-    padding: 11px;
-    margin-top: 6px;
-    margin-bottom: 8px; /* как у .card: без него следующая карточка (серия/группы/тренировки) прилипает — #65 */
-    position: relative;
-    overflow: hidden;
-    background: var(--glass);
-    border: 1px solid var(--glass-brd);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow);
-}
-.reccard::before {
-    content: '';
-    position: absolute;
-    right: -40px;
-    bottom: -40px;
-    width: 140px;
-    height: 140px;
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--glow), transparent 70%);
-    pointer-events: none;
-}
+/* ============ карточка рекордов ============ */
+/* [UX-T58 01.12] до 3 пилюль .reccard заменены ОДНОЙ карточкой-списком в языке Эпли
+   (макет docs/mockups/ux-t58-records-compact.html, вариант A — утверждён владельцем;
+   рендер — recordsCardHtml в app.js): строки — общие .prmrow с «Оценка 1ПМ», бейджи
+   .prtag/.pcttag — в разделе «живые рекорды» ниже. Мёртвые классы .reccard/.rec-num/
+   .rec-bar/.rec-sub/.rec-ex удалены (usages проверены — только прежний рендер пилюль);
+   .rec-l остался: им пользуются «Тренировки», «Мышечные группы», Эпли, «🎯 Цели» и др. */
 .rec-l { font-size: 11px; font-weight: 600; letter-spacing: .4px; color: var(--muted); }
-.rec-ex { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-.rec-ex .en { font-size: 12.5px; font-weight: 700; color: var(--text); }
-.rec-num {
-    font-size: 35px;
-    font-weight: 800;
-    color: var(--accent);
-    line-height: 1.1;
-    margin-top: 8px;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: .5px;
-}
-.rec-num small { font-size: 14px; font-weight: 700; color: var(--muted); }
-.rec-bar { height: 6px; border-radius: 999px; background: var(--btn); margin-top: 11px; overflow: hidden; }
-.rec-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
-.rec-sub { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10.5px; color: var(--muted); font-weight: 600; }
 
 /* ============ нижняя панель действий карточки ============ */
 .backbar {
@@ -1094,13 +1060,32 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .grrow .gv small { font-size: 11px; color: var(--muted); font-weight: 600; }
 
 /* ============ живые рекорды и оценка 1ПМ [UX-T2] ============ */
-/* чип 🏆 у подхода-рекордсмена в карточке тренировки */
-.entry .prtag {
+/* чип 🏆 у подхода-рекордсмена в карточке тренировки и в строках карточки
+   рекордов периода [UX-T58] */
+.entry .prtag, .prmwho .prtag {
     flex: none;
     margin-left: auto;
     background: rgba(255,194,32,.12);
     border: 1px solid var(--glow-brd);
     color: var(--accent);
+    border-radius: 9px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+/* [UX-T58 01.12] тот же чип в колонке строки рекордов (.prmwho): без прижатия вправо
+   (margin-left:auto — специфика .entry) и без растяжения на всю строку */
+.prmwho .prtag { margin-left: 0; align-self: flex-start; margin-top: 2px; }
+/* [UX-T58 01.12] нейтральный бейдж «N%» (рекорд периода < личного): форма .prtag,
+   приглушённые цвета (макет варианта A, .rtagm) */
+.prmwho .pcttag {
+    align-self: flex-start;
+    margin: 2px 0 0;
+    background: var(--btn);
+    border: 1px solid var(--btn-brd);
+    color: var(--muted);
     border-radius: 9px;
     padding: 2px 8px;
     font-size: 11.5px;
@@ -2161,7 +2146,6 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
 @media (max-width: 379px) {
     .keyrow { gap: 4px; }
     .keyrow .k { font-size: 12px; padding: 7px 0; border-radius: 9px; }
-    .rec-num { font-size: 30px; } /* [UX-T57] узкие экраны: −20% от прежних 38, ниже базовых 35 */
     .ico { width: 36px; height: 36px; }
     .ico svg { width: 21px; height: 21px; }
     .exthumb { width: 36px; height: 36px; }
@@ -2578,7 +2562,7 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
     color: var(--accent);
     white-space: nowrap;
 }
-/* бар прогресса силовой цели — стиль .rec-bar */
+/* бар прогресса силовой цели — .gb (ранее дублировал стиль .rec-bar, удалённый в [UX-T58]) */
 .gb { height: 8px; border-radius: 999px; background: var(--btn); margin-top: 12px; overflow: hidden; }
 .gb i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
 .gmeta {
