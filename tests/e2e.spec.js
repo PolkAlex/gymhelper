@@ -5835,6 +5835,103 @@ test.describe('GOA-S1 цели', function () {
         await expect(page.locator('.modal.open')).not.toBeVisible();
         await expect(page.locator('.garow', { hasText: EXG })).toHaveCount(0);
     });
+
+    /* [GOA-T7 #266] виджет активной цели в Профиле: тот же компонент, что в Статистике
+       (goalsWidgetHtml), вся карточка тапабельна → экран «Цели», «← Назад» — в Профиль */
+    test('Профиль: виджет активной цели; тап по карточке → «Цели»; «Назад» — в Профиль', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            rev: 1, nextId: 2,
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, day, EXG, '100', 1)],
+            goals: [{ id: 1, type: 1, ex: EXG, target: 140, start: day, end: '2030-01-07', status: 1, doneDate: '', doneValue: 0 }]
+        } } });
+        await openApp(page);
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
+        /* тот же компонент, что в Статистике: заголовок «🎯 Цели», строка цели, кнопка «Все цели →»;
+           стоит в Профиле — рядом с данными (после карточки даты рождения/роста/веса) */
+        const w = page.locator('.prof .goalsw');
+        await expect(w).toBeVisible({ timeout: 5000 });
+        await expect(w.locator('.rec-l')).toHaveText('🎯 Цели');
+        await expect(w.locator('.wrow', { hasText: EXG })).toContainText('140 кг');
+        /* тап-цель: атрибут на самой карточке + внутри жива штатная кнопка «Все цели →» */
+        await expect(w).toHaveAttribute('data-act', 'openGoals');
+        await expect(w.locator('.allbtn')).toHaveCount(1);
+        /* тап по САМОЙ карточке (не по кнопке) открывает «Цели» — один переход */
+        await w.locator('.rec-l').click();
+        await expect(page.locator('.gcard', { hasText: EXG })).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('#app')).toContainText('Активные · 1 из 5');
+        /* «← Назад» — на вкладку-источник, т.е. в Профиль (goalsFromTab) */
+        await page.locator('[data-act="closeGoals"]').first().click();
+        await expect(page.locator('#pfWeight')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.prof .goalsw')).toBeVisible();
+    });
+
+    /* пустые состояния виджета в Профиле (GOA-T7): Профиль — данные и настройки,
+       поэтому без активных целей блока нет вовсе («ничего» — тише подсказки §7);
+       «Ккал»/данные Профиля при этом не задеты */
+    test('Профиль: без цели виджета нет, данные Профиля на месте', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            rev: 1, nextId: 2,
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, day, EXG, '100', 1)]
+        } } });
+        await openApp(page);
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
+        await expect(page.locator('.prof .goalsw')).toHaveCount(0);
+        /* Профиль не сломан: рост/вес на месте со своими значениями */
+        await expect(page.locator('#pfHeight')).toHaveValue('180');
+        await expect(page.locator('#pfWeight')).toHaveValue('90');
+    });
+
+    test('Профиль: достигнутая цель (в архиве) — виджета нет', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            rev: 1, nextId: 2,
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, day, EXG, '100', 1)],
+            goals: [{ id: 1, type: 1, ex: EXG, target: 90, start: day, end: '2030-01-07', status: 2, doneDate: day, doneValue: 96 }]
+        } } });
+        await openApp(page);
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
+        await expect(page.locator('.prof .goalsw')).toHaveCount(0);
+        /* архивная строка цели живёт на экране «Цели», не в Профиле; вход — через
+           виджет Статистики (на Профиле виджета нет — это и проверено выше) */
+        await page.locator('[data-act="switchTab"][data-a="stats"]').click();
+        await page.locator('[data-act="openGoals"]').click();
+        await expect(page.locator('.garow', { hasText: EXG })).toBeVisible({ timeout: 5000 });
+    });
+
+    test('Профиль: виджет цели на 320px без overflow; тёмная тема — рендер жив', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            rev: 1, nextId: 2,
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, day, EXG, '100', 1)],
+            goals: [{ id: 1, type: 1, ex: EXG, target: 140, start: day, end: '2030-01-07', status: 1, doneDate: '', doneValue: 0 }]
+        } } });
+        await page.setViewportSize({ width: 320, height: 640 });
+        await openApp(page);
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
+        await expect(page.locator('.prof .goalsw')).toBeVisible({ timeout: 5000 });
+        const ov = await page.evaluate(function () {
+            const vw = window.innerWidth, goalsw = document.querySelector('.prof .goalsw');
+            const r = goalsw.getBoundingClientRect();
+            return { sw: document.documentElement.scrollWidth, vw: vw, right: Math.round(r.right) };
+        });
+        expect(ov.sw).toBeLessThanOrEqual(ov.vw + 1);
+        expect(ov.right).toBeLessThanOrEqual(ov.vw);
+        /* тёмная тема (gymTheme при старте): виджет и строки рендерятся после reload */
+        await page.addInitScript(function () {
+            try { localStorage.setItem('gymTheme', 'dark'); } catch (e) { /* noop */ }
+        });
+        await page.reload();
+        await openApp(page);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
+        await expect(page.locator('.prof .goalsw .wrow', { hasText: EXG })).toBeVisible({ timeout: 5000 });
+    });
 });
 
 /* ============ [UX-I16] шейринг тренировки по ссылке ============ */
