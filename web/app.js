@@ -4078,10 +4078,11 @@ function goalArchNudge() {
 }
 
 /* виджет в Статистике (§7): до 3 активных целей компактными строками (название + % +
-   мини-бар; частотная — той же строкой с баром: 24px-кольцо в строке нечитаемо) */
-function goalsWidgetHtml() {
+   мини-бар; частотная — той же строкой с баром: 24px-кольцо в строке нечитаемо).
+   [GOA-T7 #266] whole=true — виджет в Профиле: вся карточка тапабельна → экран «Цели» */
+function goalsWidgetHtml(whole) {
     const active = goalActiveList();
-    let h = '<div class="card goalsw"><div class="rec-l">🎯 Цели</div>';
+    let h = '<div class="card goalsw"' + (whole ? ' data-act="openGoals" role="button" aria-label="Открыть цели"' : '') + '><div class="rec-l">🎯 Цели</div>';
     if (!active.length) {
         h += '<p class="tn gw-none">Цели не заданы — поставить первую можно в разделе «Цели».</p>';
     }
@@ -4696,6 +4697,12 @@ function renderProfileTab() {
         '<div class="pf"><label for="pfWeight">Вес, кг</label><input id="pfWeight" type="number" inputmode="decimal" step="0.1" value="' + p.weight + '"></div>' +
         '<button class="btn pfsave" data-act="saveProfile">💾 Сохранить</button>' +
         '</div></div>';
+    /* [GOA-T7 #266] виджет активной цели — ТОТ ЖЕ компонент, что в Статистике (§7,
+       goalsWidgetHtml); вся карточка ведёт на экран «Цели» («← Назад» вернёт в Профиль,
+       goalsFromTab). Без активных целей виджета в Профиле нет — Профиль остаётся
+       данными и настройками (тише «подсказки»: вход в Цели не дублируется пустотой);
+       достигнутая цель уходит в архив → блок исчезает сам */
+    if (goalActiveList().length) h += goalsWidgetHtml(true);
     /* [UX-T17] любимые упражнения: «Техника» с активным фильтром «★ Любимые» (gymFavs);
         [EXR-T15] свои тоже входят в Любимые */
     h += '<div class="card"><p class="t1">⭐ Любимые упражнения</p>' +
