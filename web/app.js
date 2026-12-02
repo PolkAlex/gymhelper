@@ -422,10 +422,6 @@ function bmr(p) {
 }
 function activeW() { return G.workouts.find(w => !w.finished) || null; }
 function findW(id) { return G.workouts.find(w => w.id === id) || null; }
-function prevOf(w) {
-    const i = G.workouts.indexOf(w);
-    return i > 0 ? G.workouts[i - 1] : null;
-}
 function findEx(w, name) {
     if (!w || name == null) return null;
     return w.exercises.find(e => e.name.toLowerCase() === String(name).toLowerCase()) || null;
@@ -2821,12 +2817,9 @@ function workoutCard(w) {
     if (G.profile && G.profile.weight > 0 && exs.length) {
         h += '<details><summary>🔥 Ккал по упражнениям <span class="wip">(в разработке)</span></summary>' + kcalBreakdown(w) + '</details>';
     }
-    /* [FIT-T4 §6.1в] «📈 Прогресс (в разработке)» удалён из карточки ЗАВЕРШЁННОЙ без
-       замены — к карте мышц отношения не имел (вернуться можно позже отдельным
-       тикетом); у активной остаётся, как было */
-    if (!w.finished) {
-        h += '<details><summary>📈 Прогресс <span class="wip">(в разработке)</span></summary>' + progressHtml(w) + '</details>';
-    }
+    /* [UX-T59 #429] «📈 Прогресс (в разработке)» удалён из карточки ЦЕЛИКОМ:
+       из завершённой — FIT-T4 (§6.1в), из активной — этим тикетом (без замены);
+       ккал-разворот выше остаётся (при весе в профиле) */
     /* [UX-T18] красная «Удалить тренировку» из потока карточки убрана: удаление —
        в backbar (у активной и у завершённой [UX-T23]); ACTION и бота не трогали */
     h += '</div>';
@@ -3133,53 +3126,6 @@ function kcalBreakdown(w) {
     }
     h += '\n\n🔥 Итого: ≈' + res.total + ' ккал';
     return '<div class="hl">' + esc(h) + '</div>';
-}
-/* «📈 Прогресс»: остался только у АКТИВНОЙ карточки — из завершённой удалён без
-   замены (§6.1в, решение владельца 01.12: к карте мышц отношения не имел) */
-function progressHtml(w) {
-    const prev = prevOf(w);
-    if (!prev) return '<p class="muted">Это первая тренировка — сравнивать не с чем.</p>';
-    let h = '<p class="muted">Сравнение с ' + esc(firstLine(prev)) + '</p>';
-    const d1 = durationMin(w), d0 = durationMin(prev);
-    if (d1 != null && d0 != null) {
-        h += '<div class="statline">⏱ ' + durationText(d0) + ' → ' + durationText(d1) + diffTxt(d1 - d0, ' мин') + '</div>';
-    }
-    const p = G.profile;
-    if (p && p.weight > 0) {
-        const k1 = calcWorkoutKcal(p, w), k0 = calcWorkoutKcal(p, prev);
-        if (k0 && k1) {
-            h += '<div class="statline">🔥 ' + k0.total + ' → ' + k1.total + ' ккал' + diffTxt(k1.total - k0.total, '') + '</div>';
-        }
-    }
-    h += '<div class="statline"><b>Упражнения</b></div>';
-    let any = false;
-    for (const e of (w.exercises || [])) {
-        if (!e.sets.length) continue;
-        const pe = findEx(prev, e.name);
-        if (!pe || !pe.sets.length) {
-            h += '<div class="statline">• ' + esc(e.name) + ': новое упражнение</div>';
-            any = true;
-            continue;
-        }
-        const cur = maxWeightOf(e), pw = maxWeightOf(pe);
-        const cs = setsCount(e), ps = setsCount(pe);
-        let line = '• ' + esc(e.name) + ': ';
-        if (pw > 0 || cur > 0) {
-            line += fmtW(pw) + ' → ' + fmtW(cur) + ' кг' + diffTxt(Math.round(cur - pw), ' кг');
-        } else {
-            line += 'без веса';
-        }
-        if (ps !== cs) line += ', подходов ' + ps + ' → ' + cs;
-        h += '<div class="statline">' + line + '</div>';
-        any = true;
-    }
-    if (!any) h += '<p class="muted">Нет записей.</p>';
-    return h;
-}
-function diffTxt(delta, unit) {
-    if (!delta) return '';
-    const up = delta > 0;
-    return ' <span class="dl ' + (up ? 'dl-up' : 'dl-down') + '">' + (up ? '▲ +' : '▼ −') + Math.abs(delta) + unit + '</span>';
 }
 function maxWeightSeries(name) {
     const out = [];

@@ -6970,7 +6970,8 @@ test.describe('[UX-S17] заметка тренировки', function () {
         await expect(ta).toHaveAttribute('placeholder', 'Добавить заметку');
         await expect(ta).toHaveAttribute('maxlength', '1000');
         expect(await ta.inputValue()).toBe('');
-        /* порядок блоков карточки: «Добавить упражнение» < заметка < details */
+        /* порядок блоков карточки: «Добавить упражнение» < заметка. [UX-T59] details
+           «Прогресс» из активной удалён; «Ккал»-details здесь нет — упражнений нет */
         const order = await page.evaluate(function () {
             const ta = document.querySelector('textarea.notefield');
             if (!ta) return 'нет поля заметки';
@@ -6984,7 +6985,7 @@ test.describe('[UX-S17] заметка тренировки', function () {
             }).filter(Boolean);
             return seq.join('>');
         });
-        expect(order).toBe('add>note>details');
+        expect(order).toBe('add>note');
     });
 
     /* чек-лист §9.2: пусто — 1 строка; рост с вводом; максимум 4 строки — высота
@@ -8675,7 +8676,7 @@ test.describe('[UX-S19] возврат', function () {
     });
 });
 
-/* ============ [FIT-T4] добор тестера (п.18): соло-метрики Э4, точки 10/5px, «Прогресс» в активной, smoke тем ============ */
+/* ============ [FIT-T4] добор тестера (п.18): соло-метрики Э4, точки 10/5px, «Прогресс» (UX-T59: нет ни в одной карточке), smoke тем ============ */
 test.describe('[FIT-T4] добор: соло-метрики, точки, прогресс, темы', function () {
 
     /* [FIT-T4 §6.4/Э4] пустая легенда: класс .map3-solo — метрики-ряд остаётся виден
@@ -8735,9 +8736,9 @@ test.describe('[FIT-T4] добор: соло-метрики, точки, про�
         for (const d of dots) if (d !== '10pxx10px') throw new Error('точка легенды не 10px: ' + d);
     });
 
-    /* [FIT-T4 §6.1в регресс UX-S17-пина] «📈 Прогресс» остался у АКТИВНОЙ карточки —
-       удаление касалось только завершённой */
-    test('«Прогресс» присутствует в активной карточке (регресс UX-S17-пина)', async ({ page, request }) => {
+    /* [UX-T59] «📈 Прогресс» удалён из АКТИВНОЙ карточки (из завершённой — FIT-T4);
+       «Ккал»-details у активной остаётся (при весе в профиле) */
+    test('«Прогресс» отсутствует в активной карточке; «Ккал»-разворот на месте', async ({ page, request }) => {
         const day = isoDate(new Date());
         const act = doneWorkout(1, day, EX, '100', 3);
         act.finished = false;
@@ -8750,11 +8751,14 @@ test.describe('[FIT-T4] добор: соло-метрики, точки, про�
         await openApp(page);
         await page.locator('.pcard').first().click();
         await expect(page.locator('.wcicons').first()).toBeVisible({ timeout: 5000 });
-        const prog = page.locator('details summary', { hasText: 'Прогресс' });
-        await expect(prog).toHaveCount(1);
-        /* разворот живой: без прошлой тренировки — честный пустой текст */
-        await prog.click();
-        await expect(page.locator('details', { hasText: 'Прогресс' }).locator('p.muted')).toBeVisible({ timeout: 5000 });
+        /* ни одного details с «Прогресс» — ни свёрнутого, ни развёрнутого */
+        await expect(page.locator('details summary', { hasText: 'Прогресс' })).toHaveCount(0);
+        await expect(page.locator('details', { hasText: 'Прогресс' })).toHaveCount(0);
+        /* ккал-разворот у активной жив (вес в профиле задан, упражнения есть) */
+        const kcal = page.locator('details summary', { hasText: 'Ккал по упражнениям' });
+        await expect(kcal).toHaveCount(1);
+        await kcal.click();
+        await expect(page.locator('details', { hasText: 'Ккал по упражнениям' }).locator('.hl')).toBeVisible({ timeout: 5000 });
     });
 
     /* [FIT-T4 §6.8 smoke] переключение темы не ломает карту: точные значения палитры
