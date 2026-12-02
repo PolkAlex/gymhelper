@@ -279,7 +279,7 @@ button { font-family: inherit; }
     -webkit-backdrop-filter: blur(18px);
     box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow);
 }
-.card.glow, .pcard.glow, .reccard.glow {
+.card.glow, .pcard.glow {
     border-color: var(--glow-brd);
     box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow), 0 0 26px var(--glow);
 }
@@ -900,47 +900,14 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     grid-row: 2;
 }
 
-/* ============ карточка рекорда ============ */
-.reccard {
-    border-radius: 20px;
-    padding: 14px;
-    margin-top: 8px;
-    margin-bottom: 10px; /* как у .card: без него следующая карточка (серия/группы/тренировки) прилипает — #65 */
-    position: relative;
-    overflow: hidden;
-    background: var(--glass);
-    border: 1px solid var(--glass-brd);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow);
-}
-.reccard::before {
-    content: '';
-    position: absolute;
-    right: -40px;
-    bottom: -40px;
-    width: 170px;
-    height: 170px;
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--glow), transparent 70%);
-    pointer-events: none;
-}
-.rec-l { font-size: 12px; font-weight: 600; letter-spacing: .4px; color: var(--muted); }
-.rec-ex { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.rec-ex .en { font-size: 14.5px; font-weight: 700; color: var(--text); }
-.rec-num {
-    font-size: 44px;
-    font-weight: 800;
-    color: var(--accent);
-    line-height: 1.1;
-    margin-top: 8px;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: .5px;
-}
-.rec-num small { font-size: 18px; font-weight: 700; color: var(--muted); }
-.rec-bar { height: 8px; border-radius: 999px; background: var(--btn); margin-top: 14px; overflow: hidden; }
-.rec-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
-.rec-sub { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+/* ============ карточка рекордов ============ */
+/* [UX-T58 01.12] до 3 пилюль .reccard заменены ОДНОЙ карточкой-списком в языке Эпли
+   (макет docs/mockups/ux-t58-records-compact.html, вариант A — утверждён владельцем;
+   рендер — recordsCardHtml в app.js): строки — общие .prmrow с «Оценка 1ПМ», бейджи
+   .prtag/.pcttag — в разделе «живые рекорды» ниже. Мёртвые классы .reccard/.rec-num/
+   .rec-bar/.rec-sub/.rec-ex удалены (usages проверены — только прежний рендер пилюль);
+   .rec-l остался: им пользуются «Тренировки», «Мышечные группы», Эпли, «🎯 Цели» и др. */
+.rec-l { font-size: 11px; font-weight: 600; letter-spacing: .4px; color: var(--muted); }
 
 /* ============ нижняя панель действий карточки ============ */
 .backbar {
@@ -1131,13 +1098,32 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .grrow .gv small { font-size: 11px; color: var(--muted); font-weight: 600; }
 
 /* ============ живые рекорды и оценка 1ПМ [UX-T2] ============ */
-/* чип 🏆 у подхода-рекордсмена в карточке тренировки */
-.entry .prtag {
+/* чип 🏆 у подхода-рекордсмена в карточке тренировки и в строках карточки
+   рекордов периода [UX-T58] */
+.entry .prtag, .prmwho .prtag {
     flex: none;
     margin-left: auto;
     background: rgba(255,194,32,.12);
     border: 1px solid var(--glow-brd);
     color: var(--accent);
+    border-radius: 9px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+/* [UX-T58 01.12] тот же чип в колонке строки рекордов (.prmwho): без прижатия вправо
+   (margin-left:auto — специфика .entry) и без растяжения на всю строку */
+.prmwho .prtag { margin-left: 0; align-self: flex-start; margin-top: 2px; }
+/* [UX-T58 01.12] нейтральный бейдж «N%» (рекорд периода < личного): форма .prtag,
+   приглушённые цвета (макет варианта A, .rtagm) */
+.prmwho .pcttag {
+    align-self: flex-start;
+    margin: 2px 0 0;
+    background: var(--btn);
+    border: 1px solid var(--btn-brd);
+    color: var(--muted);
     border-radius: 9px;
     padding: 2px 8px;
     font-size: 11.5px;
@@ -1506,14 +1492,15 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .hr { border-top: 1px solid var(--nested-brd); margin: 13px 0 12px; }
 
 /* [UX-S4] тогл-компонент: тема / полноэкранный / звук */
+/* [UX-T57] тоглы −20% (решение владельца 01.12) */
 .switch {
-    width: 66px; height: 44px; padding: 0; border: none; background: none;
+    width: 53px; height: 35px; padding: 0; border: none; background: none;
     display: inline-flex; align-items: center; justify-content: flex-end;
     cursor: pointer; flex: none; font-family: inherit;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
 .sw-track {
-    position: relative; width: 56px; height: 32px; border-radius: 999px;
+    position: relative; width: 45px; height: 26px; border-radius: 999px;
     box-sizing: border-box;
     background: var(--sw-track-off); border: 1px solid var(--sw-track-brd);
     transition: background .2s ease, border-color .2s ease;
@@ -1523,7 +1510,7 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     border-color: transparent;
 }
 .sw-knob {
-    position: absolute; top: 2px; left: 2px; width: 26px; height: 26px;
+    position: absolute; top: 1px; left: 2px; width: 21px; height: 21px; /* top 1: padding-box трека 24 − 23 ручка = ровно, без наезда на нижнюю границу [UX-T57] */
     border-radius: 50%; background: var(--sw-knob);
     border: 1px solid var(--sw-knob-brd);
     box-shadow: 0 2px 8px var(--card-shadow), inset 0 1px 0 var(--blik);
@@ -1532,15 +1519,15 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     transition: transform .22s cubic-bezier(.2,.8,.25,1), background .2s ease;
 }
 .switch.on .sw-knob {
-    transform: translateX(24px);
+    transform: translateX(18px); /* вплотную: 45 − 2 границы трека − 2 left − 23 ручка(21+рамки) [UX-T57] */
     background: #fff; /* одинаковый в обеих темах: читается на янтарном треке */
     border-color: transparent;
     color: var(--accent-deep);
 }
-.sw-knob svg { width: 15px; height: 15px; pointer-events: none; }
-.sw-ico { position: absolute; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--muted); opacity: .55; pointer-events: none; }
-.sw-ico.l { left: 6px; } .sw-ico.r { right: 6px; }
-.sw-ico svg { width: 14px; height: 14px; display: block; }
+.sw-knob svg { width: 12px; height: 12px; pointer-events: none; }
+.sw-ico { position: absolute; top: 50%; transform: translateY(-50%); width: 11px; height: 11px; color: var(--muted); opacity: .55; pointer-events: none; }
+.sw-ico.l { left: 5px; } .sw-ico.r { right: 5px; }
+.sw-ico svg { width: 11px; height: 11px; display: block; }
 .switch.on .sw-ico { color: rgba(20,18,10,.45); opacity: 1; } /* призрак на янтарном */
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 12px; }
 
@@ -2197,7 +2184,6 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
 @media (max-width: 379px) {
     .keyrow { gap: 4px; }
     .keyrow .k { font-size: 12px; padding: 7px 0; border-radius: 9px; }
-    .rec-num { font-size: 38px; }
     .ico { width: 36px; height: 36px; }
     .ico svg { width: 21px; height: 21px; }
     .exthumb { width: 36px; height: 36px; }
@@ -2614,7 +2600,7 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
     color: var(--accent);
     white-space: nowrap;
 }
-/* бар прогресса силовой цели — стиль .rec-bar */
+/* бар прогресса силовой цели — .gb (ранее дублировал стиль .rec-bar, удалённый в [UX-T58]) */
 .gb { height: 8px; border-radius: 999px; background: var(--btn); margin-top: 12px; overflow: hidden; }
 .gb i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
 .gmeta {

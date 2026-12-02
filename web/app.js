@@ -1928,14 +1928,33 @@ function weekRecords(limit, from) {
     list.sort(function (a, b) { return b.w - a.w; });
     return list.slice(0, limit || 3);
 }
-function recordCardHtml(rec, recTitle) {
-    const pct = Math.max(1, Math.min(100, Math.round(rec.w / rec.all * 100)));
-    return '<div class="reccard glow">' +
-        '<div class="rec-l">' + esc(recTitle || 'Рекорд недели') + ' · ' + esc(rec.name) + '</div>' +
-        '<div class="rec-num">' + fmtW(rec.w) + ' <small>кг</small></div>' +
-        '<div class="rec-bar"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="rec-sub"><span>личный рекорд: ' + fmtW(rec.all) + ' кг</span><span>' + pct + '%</span></div>' +
-        '</div>';
+/* [UX-T58 01.12] одна карточка-список вместо до 3 отдельных пилюль (вариант A макета
+   docs/mockups/ux-t58-records-compact.html — утверждён владельцем): заголовок
+   «Рекорды <период>» (STATS_PERIODS[].rec, без «· упражнение» — оно уехало в строки);
+   строки в языке Эпли (.prmrow: фото-кружок exVisual + имя + бейдж статуса, значение
+   справа); полоса прогресса упразднена вовсе (спека §4). Выборка weekRecords
+   не менялась — только презентация. */
+function recordsCardHtml(records, per) {
+    if (!records.length) return ''; /* пустой период — карточка не рендерится (как раньше) */
+    let h = '<div class="card glow"><div class="rec-l">' + esc(per.rec) + '</div>';
+    for (const rec of records) {
+        /* бейдж статуса: «Всё время» — без бейджей (все строки «личный», решение
+           владельца 01.12); рекорд периода = личному (за всю историю) → существующий
+           чип «🏆 личный» (.prtag [UX-T2]); меньше личного → краткий «N%» от личного
+           (округление/клэмп как в прежнем pct, спека §7) */
+        let badge = '';
+        if (per.key !== 'all') {
+            const pct = Math.max(1, Math.min(100, Math.round(rec.w / rec.all * 100)));
+            badge = rec.w >= rec.all
+                ? '<span class="prtag">🏆 личный</span>'
+                : '<span class="pcttag">' + pct + '%</span>';
+        }
+        const c = findCatalog(rec.name);
+        h += '<div class="prmrow">' + (c ? exVisual(c) : ico('custom')) +
+            '<span class="prmwho"><b>' + esc(rec.name) + '</b>' + badge + '</span>' +
+            '<span class="prmval">' + fmtW(rec.w) + ' <small>кг</small></span></div>';
+    }
+    return h + '</div>';
 }
 
 /* ---------- превью-карточки истории ---------- */
@@ -3820,6 +3839,11 @@ function renderStatsTab() {
     }
     const namesP = Object.keys(byExP).sort((a, b) => byExP[b].sessions - byExP[a].sessions);
     let h = statsPickerHtml();
+    /* [GOA-S1] виджет «🎯 Цели» — В САМЫЙ ВЕРХ вкладки, первым контентным блоком
+       (решение владельца 01.12, отмена «сразу после Оценки 1ПМ» §7/вариант А от 12.11;
+       иконки 🎯 в topbar нет); стоит после пикера периода, виден и при пустом периоде;
+       вход на подэкран «Цели» */
+    h += goalsWidgetHtml();
     if (!finP.length) {
         /* пустой период (§6): пикер остаётся — им же пользователь уходит из пустоты;
            периодные блоки скрыты, Эпли и Цели остаются (вне периода) */
@@ -3827,18 +3851,15 @@ function renderStatsTab() {
             '<p class="muted">Выбери другой период — вся история на месте.</p></div>';
         h += e1rmCardHtml(byEx);
         h += goalHintCardHtml();
-        h += goalsWidgetHtml();
         return h;
     }
-    /* периодные блоки: рекорды периода — топ-3 по макс. весу подхода; шкала % и подпись
-       «личный рекорд» — по всей истории (§5.1, иначе на коротких периодах % теряет смысл) */
-    for (const rec of weekRecords(3, range.from)) h += recordCardHtml(rec, per.rec);
+    /* периодные блоки: рекорды периода — одна карточка-список топ-3 по макс. весу
+       подхода [UX-T58]; бейдж «личный»/% — по всей истории (§5.1, иначе на коротких
+       периодах % теряет смысл) */
+    h += recordsCardHtml(weekRecords(3, range.from), per);
     h += e1rmCardHtml(byEx);
     /* [GOA-S1] подсказка цели по истории (§5) — сразу под карточкой Эпли (макет GOA-1) */
     h += goalHintCardHtml();
-    /* [GOA-S1] виджет «🎯 Цели» — сразу ПОСЛЕ «Оценка 1ПМ · Эпли» (§7, решение 12.11 —
-       вариант А; иконки 🎯 в topbar нет); вход на подэкран «Цели» */
-    h += goalsWidgetHtml();
     const st = monthStreak(range.from);
     if (st && st.days.length >= 2) h += streakCardHtml(st, per.streak);
     const groups = weekMuscleGroups(range.from);
@@ -4017,7 +4038,7 @@ function goalMetaRight(g) {
     return g.end ? 'до ' + goalEndShort(g.end) + ' · ' + left : left;
 }
 
-/* карточка активной цели (§8.2): бар — силовая (стиль .rec-bar), кольцо — частота.
+/* карточка активной цели (§8.2): бар — силовая (.gb), кольцо — частота.
    Прогресс — по завершённым (согласован с карточкой «Оценка 1ПМ · Эпли») */
 function goalCardHtml(g) {
     const pct = goalPct(g, true);

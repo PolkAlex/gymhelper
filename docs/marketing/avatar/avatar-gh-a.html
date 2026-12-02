@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  /* [PRO-T4] аватар «GH»: G — блин-кольцо, H — штанга (плиты + гриф). Amber Glass */
+  html, body { margin: 0; padding: 0; }
+  body { width: 512px; height: 512px; overflow: hidden; }
+  .avatar {
+    width: 512px; height: 512px; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 82% 8%, rgba(245,185,66,0.30) 0%, rgba(245,185,66,0.07) 24%, rgba(245,185,66,0) 44%),
+      linear-gradient(160deg, #14100c 0%, #241a10 100%);
+  }
+  .vignette { position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 52%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.34) 100%); }
+  svg { position: absolute; inset: 0; }
+  .knurl { position: absolute; background: repeating-linear-gradient(90deg, #d9a235 0 8px, #f5b942 8px 20px);
+           box-shadow: 0 0 30px rgba(245,185,66,0.30); border-radius: 14px; }
+  .plate { position: absolute; border-radius: 12px; background: #f5b942;
+           box-shadow: 0 0 26px rgba(245,185,66,0.35); }
+</style>
+</head>
+<body>
+  <div class="avatar">
+    <!-- G: дуга-блин (кольцо с вырезом справа) + поперечина -->
+    <svg width="512" height="512" viewBox="0 0 512 512">
+      <g transform="rotate(-38 150 262)">
+        <circle cx="150" cy="262" r="92" fill="none" stroke="#f5b942" stroke-width="44"
+                stroke-dasharray="392 186" stroke-linecap="round"/>
+      </g>
+      <rect x="150" y="240" width="104" height="44" rx="8" fill="#f5b942"/>
+    </svg>
+    <!-- H: две плиты = стойки, гриф сквозь них = перекладина -->
+    <div class="knurl" style="left:318px; top:242px; width:158px; height:28px;"></div>
+    <div class="plate" style="left:312px; top:160px; width:58px; height:192px;"></div>
+    <div class="plate" style="left:424px; top:160px; width:58px; height:192px;"></div>
+    <div class="vignette"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  /* [PRO-T4] аватар GymHelper — Amber Glass, токены CardRender (§4.2) */
+  html, body { margin: 0; padding: 0; }
+  body { width: 512px; height: 512px; overflow: hidden; }
+  .avatar {
+    width: 512px; height: 512px; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 80% 10%, rgba(245,185,66,0.32) 0%, rgba(245,185,66,0.08) 26%, rgba(245,185,66,0) 46%),
+      linear-gradient(160deg, #14100c 0%, #241a10 100%);
+  }
+  .vignette { position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 55%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.35) 100%); }
+  .dumbbell { position: absolute; left: 86px; top: 168px; width: 340px; height: 176px; }
+  .bar { position: absolute; left: 0; top: 74px; width: 340px; height: 28px; border-radius: 14px;
+         background: repeating-linear-gradient(90deg, #d9a235 0 10px, #f5b942 10px 24px);
+         box-shadow: 0 0 46px rgba(245,185,66,0.30); }
+  .plate { position: absolute; width: 64px; height: 176px; border-radius: 14px; background: #f5b942;
+           box-shadow: 0 0 34px rgba(245,185,66,0.38); }
+  .plate.small { width: 50px; height: 146px; top: 15px; background: #e0a92e; }
+  .plate.l1 { left: 0; }
+  .plate.l2 { left: 74px; }
+  .plate.r2 { right: 74px; }
+  .plate.r1 { right: 0; }
+</style>
+</head>
+<body>
+  <div class="avatar">
+    <div class="dumbbell">
+      <div class="bar"></div>
+      <div class="plate l1"></div>
+      <div class="plate small l2"></div>
+      <div class="plate small r2"></div>
+      <div class="plate r1"></div>
+    </div>
+    <div class="vignette"></div>
+  </div>
+</body>
+</html>
