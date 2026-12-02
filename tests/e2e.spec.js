@@ -541,9 +541,9 @@ test.describe('GymHelper e2e', function () {
         await page.locator('[data-act="saveTime"]').click();
         await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
         await page.locator('[data-act="finishWorkout"]').click();
-        /* [FIT-S2] у завершённой вместо пилюли — блок карты; продолжительность 10:00–11:30 = 1 ч 30 м */
+        /* [FIT-S2] у завершённой вместо пилюли — блок карты; 10:00–11:30 = 1 ч 30 м */
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Продолжительность' })).toContainText('1 ч 30 м', { timeout: 5000 });
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Время' })).toContainText('1 ч 30 м', { timeout: 5000 });
     });
 
     test('своё упражнение сохраняется в базе', async ({ page }) => {
@@ -601,10 +601,10 @@ test.describe('GymHelper e2e', function () {
         await expect(page.locator('.wcicons').first()).toBeVisible({ timeout: 5000 });
 
         /* [FIT-S2] пилюли метрик у завершённой заменены блоком карты: три плитки
-           «Продолжительность / Объём / Калории» (данные те же, вид как в референсе) */
+           «Время / Объём / Калории» (данные те же, вид как в референсе) */
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
         await expect(page.locator('.mapcard .statgrid.map3 .sg')).toHaveCount(3);
-        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Продолжительность' })).toContainText('1 ч');
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Время' })).toContainText('1 ч');
         await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Объём' })).toContainText('≈2700 кг');
         const kcalTile = page.locator('.statgrid.map3 .sg', { hasText: 'Калории' });
         await expect(kcalTile).toContainText('ккал');
@@ -2903,7 +2903,7 @@ test.describe('UX-T18: иконки времени, backbar-удаление, з
         }
         /* [FIT-S2] у завершённой метрики в плитках карты: 07:00–08:00 = «1 ч» */
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Продолжительность' })).toContainText('1 ч', { timeout: 5000 });
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Время' })).toContainText('1 ч', { timeout: 5000 });
     });
 
     test('[UX-T23] таймер отдыха поднимается над backbar завершённой карточки (restRaised)', async ({ page, request }) => {
@@ -7881,25 +7881,33 @@ test.describe('[FIT-S2] карта мышц', function () {
 
     test('карта рендерится на завершённой: фигуры, легенда, msum, плитки; ступени по доле подходов', async ({ page, request }) => {
         await seedMapWorkout(request, 'м');
+        /* тест проверяет раскладку А — фиксируем 390px (media <380px прячет ряд .statgrid.map3);
+           вьюпорт на тест не протекает: у каждого теста свой контекст */
+        await page.setViewportSize({ width: 390, height: 844 });
         await openApp(page);
         await page.locator('.pcard').first().click();
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
-        /* две фигуры front/back с non-scaling-stroke зонами; подписи «Спереди»/«Сзади» */
+        /* две фигуры front/back с non-scaling-stroke зонами; подписей «Спереди/Сзади» нет —
+           вид читается по позе (раунд 2) */
         await expect(page.locator('#bmF svg')).toBeVisible();
         await expect(page.locator('#bmB svg')).toBeVisible();
-        await expect(page.locator('.bodywrap .bname', { hasText: 'Спереди' })).toBeVisible();
-        await expect(page.locator('.bodywrap .bname', { hasText: 'Сзади' })).toBeVisible();
+        await expect(page.locator('.bname')).toHaveCount(0);
+        /* раскладка А (desktop ≥380px): фигуры в ряд слева, легенда в колонке справа */
+        const fBox = await page.locator('#bmF svg').boundingBox();
+        const iBox = await page.locator('.infocol').boundingBox();
+        if (!fBox || !iBox) throw new Error('фигуры/инфо-колонка не найдены');
+        if (iBox.x < fBox.x + fBox.width) throw new Error('легенда не правее фигур (не раскладка А)');
         /* msum: 2 группы · 6 подх. (сумма вкладов групп, не число подходов тренировки) */
         await expect(page.locator('.maphead .msum')).toHaveText('2 группы · 6 подх.');
-        /* легенда по убыванию подходов: Спина 4 (lvl3), Грудь 2 (lvl2) */
-        const legend = page.locator('.legend .lg');
+        /* легенда по убыванию подходов: Спина 4 (lvl3), Грудь 2 (lvl2); «N подх.» — второй строкой */
+        const legend = page.locator('.infocol .lgi');
         await expect(legend).toHaveCount(2);
         await expect(legend.nth(0)).toContainText('Спина');
         await expect(legend.nth(0)).toContainText('4 подх.');
         await expect(legend.nth(1)).toContainText('Грудь');
         await expect(legend.nth(1)).toContainText('2 подх.');
-        await expect(page.locator('.legend .dot.lvl3')).toHaveCount(1);
-        await expect(page.locator('.legend .dot.lvl2')).toHaveCount(1);
+        await expect(page.locator('.infocol .dot.lvl3')).toHaveCount(1);
+        await expect(page.locator('.infocol .dot.lvl2')).toHaveCount(1);
         /* ступени на зонах: доля ≥ 2/3 → lvl3; 1/3..2/3 → lvl2; без подходов — idle-рельеф */
         await expect(page.locator('#bmF path.mz.lvl3[data-a="back"]').first()).toBeVisible();
         await expect(page.locator('#bmF path.mz.lvl2[data-a="chest"]')).toHaveCount(2); /* обе пластины груди */
@@ -7909,29 +7917,26 @@ test.describe('[FIT-S2] карта мышц', function () {
         if (!litFront || !idleFront) throw new Error('ожидались и подсвеченные, и idle-зоны: lit=' + litFront + ' idle=' + idleFront);
         /* зоны тапабельны только у подсвеченных групп из легенды: idle-зоны без data-act */
         await expect(page.locator('#bmF path.mz[data-act="mapZone"]:not(.lvl1):not(.lvl2):not(.lvl3)')).toHaveCount(0);
-        /* плитки метрик вместо пилюль */
+        /* плитки метрик вместо пилюль: ряд внизу блока, лейбл «Время» (§6.1б) */
         await expect(page.locator('.mapcard .statgrid.map3 .sg')).toHaveCount(3);
-        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Продолжительность' })).toBeVisible();
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Время' })).toBeVisible();
         await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Объём' })).toContainText('≈1200 кг');
         await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Калории' })).toContainText('ккал');
     });
 
-    test('сегмент м/ж: дефолт — пол профиля, переключение перерисовывает тела, выбор не сохраняется', async ({ page, request }) => {
+    test('тело — только пол профиля: «ж» → женское; сегмента м/ж нет; выбор не предусмотрен (§6.6)', async ({ page, request }) => {
         await seedMapWorkout(request, 'ж');
         await openApp(page);
         await page.locator('.pcard').first().click();
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
-        /* женское тело по умолчанию (родные наборы ассета: свой viewBox) */
+        /* женское тело по профилю (родные наборы ассета: свой viewBox); переключатель
+           «Мужское/Женское» удалён — тело меняется только сменой пола в профиле */
         await expect(page.locator('#bmF svg')).toHaveAttribute('viewBox', /1538/);
-        await expect(page.locator('.mapseg .seg-btn', { hasText: 'Женское' })).toHaveClass(/on/);
-        await expect(page.locator('.mapsexnote')).toHaveText('пол профиля: ж');
-        /* ручной выбор «Мужское»: тела перерисовались, уровни не изменились */
-        await page.locator('.mapseg .seg-btn', { hasText: 'Мужское' }).click();
-        await expect(page.locator('#bmF svg')).toHaveAttribute('viewBox', /^0 0 724 1448$/);
-        await expect(page.locator('#bmB svg')).toHaveAttribute('viewBox', /^724 0 724 1448$/);
-        await expect(page.locator('.mapseg .seg-btn', { hasText: 'Мужское' })).toHaveClass(/on/);
+        await expect(page.locator('#bmB svg')).toHaveAttribute('viewBox', /756 0 774 1448/);
+        await expect(page.locator('.mapsexrow, .mapseg, .mapsexnote')).toHaveCount(0);
+        /* уровни подсветки не зависят от тела */
         await expect(page.locator('#bmF path.mz.lvl3[data-a="back"]').first()).toBeVisible();
-        /* повторное открытие карточки — снова дефолт из профиля (ручной выбор не хранится) */
+        /* повторное открытие карточки — снова тело по профилю */
         await page.locator('.backbar [data-act="closeHistory"]').click();
         await expect(page.locator('.pcard').first()).toBeVisible({ timeout: 5000 });
         await page.locator('.pcard').first().click();
@@ -7986,7 +7991,7 @@ test.describe('[FIT-S2] карта мышц', function () {
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
         /* каталог без m:-тегов (кардио) — норма данных: не untagged, плашки нет */
         await expect(page.locator('.mapempty', { hasText: 'Нет силовых упражнений' })).toBeVisible();
-        await expect(page.locator('.legend')).toHaveCount(0);
+        await expect(page.locator('.infocol')).toHaveCount(0);
         await expect(page.locator('.untag')).toHaveCount(0);
         await expect(page.locator('#bmF path.mz.lvl1, #bmF path.mz.lvl2, #bmF path.mz.lvl3')).toHaveCount(0);
         await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Объём' })).toContainText('—');
@@ -8010,13 +8015,13 @@ test.describe('[FIT-S2] карта мышц', function () {
         await page.locator('.pcard').first().click();
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
         /* легенда — только Спина 4 подх.; строк «0 подх.» нет */
-        await expect(page.locator('.legend .lg')).toHaveCount(1);
-        await expect(page.locator('.legend .lg', { hasText: 'Спина' })).toContainText('4 подх.');
-        await expect(page.locator('.legend .lg b', { hasText: '0 подх.' })).toHaveCount(0);
+        await expect(page.locator('.infocol .lgi')).toHaveCount(1);
+        await expect(page.locator('.infocol .lgi', { hasText: 'Спина' })).toContainText('4 подх.');
+        await expect(page.locator('.infocol .lgi .lv', { hasText: '0 подх.' })).toHaveCount(0);
         /* зона груди (группа с единственным нулевым вкладом) — без дим-подсветки */
         await expect(page.locator('#bmF path.mz.lvl1[data-a="chest"], #bmF path.mz.lvl2[data-a="chest"], #bmF path.mz.lvl3[data-a="chest"]')).toHaveCount(0);
         /* подсвечена только спина (lvl3), лишних уровней нет */
-        await expect(page.locator('.legend .dot.lvl3')).toHaveCount(1);
+        await expect(page.locator('.infocol .dot.lvl3')).toHaveCount(1);
         await expect(page.locator('#bmF path.mz.lvl3[data-a="back"]').first()).toBeVisible();
         await expect(page.locator('#bmF path.mz.lvl1, #bmF path.mz.lvl2')).toHaveCount(0);
     });
@@ -8038,8 +8043,8 @@ test.describe('[FIT-S2] карта мышц', function () {
         await page.locator('.pcard').first().click();
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
         /* «своё» с группами учтено: Плечи 2 подх. (lvl2: 2/4); база — Спина 4, Грудь 2 */
-        await expect(page.locator('.legend .lg')).toHaveCount(3);
-        await expect(page.locator('.legend .lg', { hasText: 'Плечи' })).toContainText('2 подх.');
+        await expect(page.locator('.infocol .lgi')).toHaveCount(3);
+        await expect(page.locator('.infocol .lgi', { hasText: 'Плечи' })).toContainText('2 подх.');
         /* «своё» без групп — тихая плашка с кнопкой, карта считается без него */
         await expect(page.locator('.untag')).toContainText('У 1 упражнения не указаны группы');
         await page.locator('.untag button', { hasText: 'Указать' }).click();
@@ -8052,8 +8057,8 @@ test.describe('[FIT-S2] карта мышц', function () {
         await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
         /* карта пересчиталась на лету: Грудь 2+1=3 подх. (lvl3: 3/4 ≥ 2/3), плашка ушла;
            состав групп не изменился (Грудь уже была от «Жима») — изменился вклад */
-        await expect(page.locator('.legend .lg', { hasText: 'Грудь' })).toContainText('3 подх.', { timeout: 5000 });
-        await expect(page.locator('.legend .lg')).toHaveCount(3);
+        await expect(page.locator('.infocol .lgi', { hasText: 'Грудь' })).toContainText('3 подх.', { timeout: 5000 });
+        await expect(page.locator('.infocol .lgi')).toHaveCount(3);
         await expect(page.locator('.untag')).toHaveCount(0);
         await expect(page.locator('#bmF path.mz.lvl3[data-a="chest"]').first()).toBeVisible();
         /* группы доехали до сервера (G.customEx[].tags) */
@@ -8076,14 +8081,72 @@ test.describe('[FIT-S2] карта мышц', function () {
         await page.locator('.pcard').first().click();
         await expect(page.locator('.untag')).toContainText('У 1 упражнения не указаны группы', { timeout: 5000 });
         /* база легенды — из каталога: Спина 4 + Грудь 2 (сид); «своё» без групп не в легенде */
-        await expect(page.locator('.legend .lg')).toHaveCount(2);
+        await expect(page.locator('.infocol .lgi')).toHaveCount(2);
         await page.locator('.untag button', { hasText: 'Указать' }).click();
         await page.locator('.modal.open [data-act="customEditSave"]').click();
         await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
         /* группы не выбраны — плашка остаётся, легенда без «своего» (Спина + Грудь) */
         await expect(page.locator('.untag')).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('.legend .lg')).toHaveCount(2);
-        await expect(page.locator('.legend .lg', { hasText: 'Спина' })).toBeVisible();
+        await expect(page.locator('.infocol .lgi')).toHaveCount(2);
+        await expect(page.locator('.infocol .lgi', { hasText: 'Спина' })).toBeVisible();
+    });
+
+    /* [FIT-T4 ред. 8, §6.1а/б] правило ширин: ≥380px — раскладка А (ряд метрик внизу);
+       <380px — fallback Б: фигуры столбиком, легенда напротив «Спереди», метрики-пары
+       напротив «Сзади», нижнего ряда нет. Markup один — перестроение чистым CSS */
+    test('раскладка: 390px — А (ряд внизу); 360px — fallback (пары в колонке напротив «Сзади»)', async ({ page, request }) => {
+        await seedMapWorkout(request, 'м');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        /* А: ряд метрик внизу блока (3 плитки), колонка-пары скрыта */
+        await expect(page.locator('.mapcard .statgrid.map3')).toBeVisible();
+        await expect(page.locator('.mapcard .statgrid.map3 .sg')).toHaveCount(3);
+        await expect(page.locator('.mapcard .mcol-stats')).toBeHidden();
+        /* fallback <380px: фигуры столбиком, пары «лейбл — значение» в правой колонке */
+        await page.setViewportSize({ width: 360, height: 740 });
+        await expect(page.locator('.mapcard .statgrid.map3')).toBeHidden();
+        await expect(page.locator('.mapcard .mcol-stats')).toBeVisible();
+        await expect(page.locator('.mcol-stats .ms')).toHaveCount(3);
+        await expect(page.locator('.mcol-stats .ms', { hasText: 'Время' })).toBeVisible();
+        await expect(page.locator('.mcol-stats .ms', { hasText: 'Объём' })).toContainText('≈1200 кг');
+        await expect(page.locator('.mcol-stats .ms', { hasText: 'Калории' })).toContainText('ккал');
+        /* геометрия: «Сзади» под «Спереди»; легенда — напротив «Спереди» (выше её низа),
+           пары — напротив «Сзади» (ниже низа «Спереди»); нижний ряд отсутствует */
+        const front = await page.locator('#bmF svg').boundingBox();
+        const lg = await page.locator('.infocol .lgi').first().boundingBox();
+        const stats = await page.locator('.mcol-stats').boundingBox();
+        if (!front || !lg || !stats) throw new Error('блоки fallback-раскладки не найдены');
+        if (lg.y > front.y + front.height) throw new Error('легенда не напротив «Спереди»');
+        if (stats.y < front.y + front.height - 2) {
+            throw new Error('метрики не напротив «Сзади»: stats.y=' + Math.round(stats.y) + ', низ «Спереди»=' + Math.round(front.y + front.height));
+        }
+        /* без горизонтального overflow на 360px */
+        const ov = await page.evaluate(function () {
+            const vw = window.innerWidth, bad = [];
+            ['.mapcard svg', '.infocol .lgi', '.mcol-stats .ms'].forEach(function (sel) {
+                document.querySelectorAll(sel).forEach(function (el) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0 && r.right > vw + 1) bad.push(sel);
+                });
+            });
+            return { sw: document.documentElement.scrollWidth, vw: vw, bad: bad };
+        });
+        expect(ov.sw).toBeLessThanOrEqual(ov.vw + 1);
+        expect(ov.bad).toEqual([]);
+    });
+
+    /* [FIT-T4 §6.1в] «📈 Прогресс (в разработке)» удалён из карточки завершённой без
+       замены; ккал-разворот остаётся */
+    test('блок «📈 Прогресс» удалён; ккал-разворот на месте', async ({ page, request }) => {
+        await seedMapWorkout(request, 'м');
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('details summary', { hasText: 'Прогресс' })).toHaveCount(0);
+        await expect(page.locator('details', { hasText: 'Прогресс' })).toHaveCount(0);
+        await expect(page.locator('details summary', { hasText: 'Ккал по упражнениям' })).toHaveCount(1);
     });
 });
 
@@ -8108,14 +8171,14 @@ test.describe('[FIT-T1 пост-мерж] регресс-добор и карт�
         await page.locator('.pcard').first().click();
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
         await expect(page.locator('.maphead .msum')).toHaveText('3 группы · 9 подх.');
-        const legend = page.locator('.legend .lg');
+        const legend = page.locator('.infocol .lgi');
         await expect(legend).toHaveCount(3);
         await expect(legend.nth(0)).toContainText('Ноги');
         await expect(legend.nth(1)).toContainText('Спина');
         await expect(legend.nth(2)).toContainText('Ягодицы');
         for (let i = 0; i < 3; i++) await expect(legend.nth(i)).toContainText('3 подх.');
-        await expect(page.locator('.legend .dot.lvl3')).toHaveCount(3);
-        await expect(page.locator('.legend .dot.lvl1, .legend .dot.lvl2')).toHaveCount(0);
+        await expect(page.locator('.infocol .dot.lvl3')).toHaveCount(3);
+        await expect(page.locator('.infocol .dot.lvl1, .infocol .dot.lvl2')).toHaveCount(0);
         /* зоны всех трёх групп подсвечены: ноги и спина на фигуре спереди, ягодицы и ноги сзади */
         await expect(page.locator('#bmF path.mz.lvl3[data-a="legs"]').first()).toBeVisible();
         await expect(page.locator('#bmF path.mz.lvl3[data-a="back"]').first()).toBeVisible();
@@ -8157,11 +8220,11 @@ test.describe('[FIT-T1 пост-мерж] регресс-добор и карт�
         await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
         /* легенда: Грудь 4 подх. (2+2), единственная группа - lvl3 */
         await expect(page.locator('.maphead .msum')).toHaveText('1 группа · 4 подх.');
-        const legend = page.locator('.legend .lg');
+        const legend = page.locator('.infocol .lgi');
         await expect(legend).toHaveCount(1);
         await expect(legend.nth(0)).toContainText('Грудь');
         await expect(legend.nth(0)).toContainText('4 подх.');
-        await expect(page.locator('.legend .dot.lvl3')).toHaveCount(1);
+        await expect(page.locator('.infocol .dot.lvl3')).toHaveCount(1);
         /* шит: обе записи схлопнуты в одну строку - 4 подхода, тоннаж 1200+1600=2800 кг */
         await page.locator('#bmF path.mz.lvl3[data-a="chest"]').first().dispatchEvent('click');
         const modal = page.locator('.modal.open');
@@ -8221,7 +8284,7 @@ test.describe('[FIT-T1 пост-мерж] регресс-добор и карт�
             const m = await page.evaluate(function () {
                 const vw = window.innerWidth;
                 const bad = [];
-                const sel = ['.mapcard', '.mapcard svg', '.legend .lg', 'textarea.notefield', '.statgrid.map3 .sg', '.btnrow .btn'];
+                const sel = ['.mapcard', '.mapcard svg', '.infocol .lgi', 'textarea.notefield', '.statgrid.map3 .sg', '.btnrow .btn'];
                 for (let i = 0; i < sel.length; i++) {
                     document.querySelectorAll(sel[i]).forEach(function (el) {
                         const r = el.getBoundingClientRect();
@@ -8233,9 +8296,8 @@ test.describe('[FIT-T1 пост-мерж] регресс-добор и карт�
             expect(m.sw).toBeLessThanOrEqual(m.vw + 1);
             expect(m.bad).toEqual([]);
         }
-        /* перерисовка фигур м/ж (без рендера карточки): заметка на месте */
-        await page.locator('.mapseg .seg-btn', { hasText: 'Женское' }).click();
-        await expect(page.locator('#bmF svg')).toHaveAttribute('viewBox', /1538/, { timeout: 5000 });
+        /* сегмент м/ж удалён (§6.6): перерисовки тел нет, заметка не задета */
+        await expect(page.locator('.mapsexrow, .mapseg')).toHaveCount(0);
         await expect(page.locator('textarea.notefield')).toHaveValue(note3);
     });
 
@@ -8610,5 +8672,115 @@ test.describe('[UX-S19] возврат', function () {
         const st = await (await request.get('/api/state')).json();
         if (!st.goals || !st.goals[0] || st.goals[0].status !== 2) throw new Error('цель не закрыта: ' + JSON.stringify(st.goals && st.goals[0]));
         if (!(st.workouts || []).some(function (w) { return w.finished; })) throw new Error('тренировка не завершена на сервере');
+    });
+});
+
+/* ============ [FIT-T4] добор тестера (п.18): соло-метрики Э4, точки 10/5px, «Прогресс» в активной, smoke тем ============ */
+test.describe('[FIT-T4] добор: соло-метрики, точки, прогресс, темы', function () {
+
+    /* [FIT-T4 §6.4/Э4] пустая легенда: класс .map3-solo — метрики-ряд остаётся виден
+       и в А (390px), и в fallback <380px (media-правка прячет .statgrid.map3, но не
+       .map3-solo); колонки-пары нет — .mcol-stats рендерится только при легенде */
+    test('пустая легенда (кардио): .map3-solo — метрики видны в А и в fallback (Э4)', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [],
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, day, 'Прогулка', '', 1)]
+        } } });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.mapempty', { hasText: 'Нет силовых упражнений' })).toBeVisible();
+        /* А: ряд-соло с тремя плитками; легенды и колонки-пар нет */
+        await expect(page.locator('.statgrid.map3.map3-solo')).toBeVisible();
+        await expect(page.locator('.statgrid.map3 .sg')).toHaveCount(3);
+        await expect(page.locator('.infocol, .mcol-stats')).toHaveCount(0);
+        /* fallback <380px: обычный ряд скрыт, НО .map3-solo возвращается сеткой (Э4) */
+        await page.setViewportSize({ width: 360, height: 740 });
+        await expect(page.locator('.statgrid.map3.map3-solo')).toBeVisible();
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Время' })).toBeVisible();
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Объём' })).toContainText('—');
+        await expect(page.locator('.mcol-stats')).toHaveCount(0);
+    });
+
+    /* [FIT-T4 пост-фикс ревью] скоуп точек: легенда .lgi .dot — 10px; календарные .dot
+       (базовое правило 5px) не разрослись от прежнего нескоупленного правила */
+    test('точки: легенды 10px, календарные 5px (скоуп пост-фикса)', async ({ page, request }) => {
+        await seedMapWorkout(request, 'м');
+        await openApp(page);
+        /* календарь (месяц): точка завершённой за сегодня — базовое правило .dot 5px */
+        await page.evaluate(function () { try { localStorage.setItem('gymCalView', 'month'); } catch (e) { /* noop */ } });
+        await page.locator('.topbar [data-act=openCal]').click();
+        await expect(page.locator('.cal-grid')).toBeVisible({ timeout: 5000 });
+        const calDot = page.locator('.cal-d.today .cal-dots .dot:not(.hollow)').first();
+        await expect(calDot).toBeVisible({ timeout: 5000 });
+        const cal = await calDot.evaluate(function (el) {
+            const cs = getComputedStyle(el);
+            return cs.width + 'x' + cs.height;
+        });
+        if (cal !== '5pxx5px') throw new Error('календарная точка не 5px: ' + cal);
+        /* легенда карты (перезаход в приложение): точки уровня — 10px */
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        const dots = await page.locator('.infocol .lgi .dot').evaluateAll(function (els) {
+            return els.map(function (el) {
+                const cs = getComputedStyle(el);
+                return cs.width + 'x' + cs.height;
+            });
+        });
+        if (!dots.length) throw new Error('точки легенды не найдены');
+        for (const d of dots) if (d !== '10pxx10px') throw new Error('точка легенды не 10px: ' + d);
+    });
+
+    /* [FIT-T4 §6.1в регресс UX-S17-пина] «📈 Прогресс» остался у АКТИВНОЙ карточки —
+       удаление касалось только завершённой */
+    test('«Прогресс» присутствует в активной карточке (регресс UX-S17-пина)', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        const act = doneWorkout(1, day, EX, '100', 3);
+        act.finished = false;
+        act.ended = '';
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [],
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [act]
+        } } });
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.wcicons').first()).toBeVisible({ timeout: 5000 });
+        const prog = page.locator('details summary', { hasText: 'Прогресс' });
+        await expect(prog).toHaveCount(1);
+        /* разворот живой: без прошлой тренировки — честный пустой текст */
+        await prog.click();
+        await expect(page.locator('details', { hasText: 'Прогресс' }).locator('p.muted')).toBeVisible({ timeout: 5000 });
+    });
+
+    /* [FIT-T4 §6.8 smoke] переключение темы не ломает карту: точные значения палитры
+       §6.8 проверяет ревью; здесь — карта живёт и в светлой (дефолт вне Telegram),
+       и в тёмной после тогла в Настройках с перезагрузкой (сохранение gymTheme) */
+    test('smoke тем: карта и зоны рендерятся после переключения светлой в тёмную', async ({ page, request }) => {
+        await seedMapWorkout(request, 'м');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openApp(page);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'light', { timeout: 5000 });
+        /* тогл «Тёмная тема» [UX-T27], затем перезагрузка — тема сохранена */
+        await page.locator('[aria-label=Настройки]').click();
+        const sw = page.locator('[role=switch][aria-label=' + String.fromCharCode(39) + 'Тёмная тема' + String.fromCharCode(39) + ']');
+        await expect(sw).toBeVisible({ timeout: 5000 });
+        await sw.click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+        /* карта в тёмной теме: фигуры, зоны lvl3/lvl2, легенда, ряд метрик на месте */
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('#bmF svg')).toBeVisible();
+        await expect(page.locator('#bmB svg')).toBeVisible();
+        await expect(page.locator('#bmF path.mz.lvl3[data-a=back]').first()).toBeVisible();
+        await expect(page.locator('#bmF path.mz.lvl2[data-a=chest]')).toHaveCount(2);
+        await expect(page.locator('.infocol .lgi')).toHaveCount(2);
+        await expect(page.locator('.mapcard .statgrid.map3 .sg')).toHaveCount(3);
     });
 });

@@ -3,7 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[FIT-S2] Карта мышц · макет v3 (ассет muscle-graph) · 23.11.2026 · Amber Glass</title>
+<title>[FIT-S2] Карта мышц · макет v7 (01.12.2026, раунд 4) · Amber Glass</title>
+<!-- v4 (01.12.2026, ред. 5 спеки, [FIT-T4] #422) — фидбек владельца:
+     1) переключатель «Мужское/Женское» удалён (тело — пол профиля GymData.profile.sex,
+        не выставлен — мужское, mapSexDefault());
+     2) тела −30%: svg height 330—230px, max-width 172—120px;
+     3) легенда и метрики перенесены СПРАВА от тел — два варианта раскладки:
+        А (фигуры в ряд слева, узкая инфо-колонка) и Б (фигуры столбиком, широкая инфо-колонка),
+        владелец выберет на ревью; на ширинах <380px А деградирует в Б;
+     4) плитки map3 («Продолжительность» обрезалась) — строки «Время / Объём / Калории»;
+     5) блок «📈 Прогресс (в разработке)» удаляется из карточки — в макете его и не было.
+     v5 (01.12.2026, раунд 2 ревью, коммент владельца в #422 #issuecomment-7315719830):
+     6) метрики — одним рядом внизу блока (значение сверху, лейбл снизу: «Время /
+        Объём / Калории»), правая колонка — только легенда групп;
+     7) подписи «Спереди»/«Сзади» удалены — вид фигуры читается по позе и причёске;
+     8) светлая тема переработана: жёлтое на жёлтом сливалось (скрин владельца) —
+        база нейтрально-серая, подсветка — плотная охра с тонкой тёмной обводкой;
+     9) решение владельца: основная раскладка — А для всех ширин ≥380px,
+        Б — только автоматический fallback &lt;380px (иллюстрация — Э1-А320).
+     v6 (01.12.2026, раунд 3, решение владельца: «на узких экранах размещаем время,
+     объем и калории справа»): в fallback (&lt;380px) метрики — в правую колонку
+     под легендой (пары «лейбл — значение»), нижнего ряда нет; раскладка А
+     (≥380px) не изменилась — ряд внизу на всю ширину.
+     v7 (01.12.2026, раунд 4): лишний экран с fallback на 390px удалён (он путал:
+     fallback включается только &lt;380px); иллюстрация узкого экрана осталась одна
+     — Э1-А320; в ней
+     метрики сдвинуты напротив фигуры «Сзади» (легенда — напротив «Спереди»). -->
 <style>
 /* ============ страница-презентация (каркас как fit-calories.html) ============ */
 * { box-sizing: border-box; }
@@ -48,7 +73,8 @@ body.page {
     --sil: rgba(255,255,255,.11); --sil-bd: rgba(255,255,255,.16);
     --mz-idle: rgba(255,255,255,.05); --mz-bd: rgba(255,255,255,.11);
     --mz-cut: rgba(10,11,13,.55);
-    --lvl1: rgba(255,194,32,.26); --lvl2: rgba(255,194,32,.52);
+    --lvl1: rgba(255,194,32,.26); --lvl1-bd: rgba(255,194,32,.30);
+    --lvl2: rgba(255,194,32,.52); --lvl2-bd: rgba(255,194,32,.45);
     --lvl3: rgba(255,194,32,.80); --lvl3-bd: rgba(255,194,32,.65);
     position: relative;
     height: 100%; overflow-y: auto; overflow-x: hidden; background: var(--bg); color: var(--text);
@@ -71,9 +97,13 @@ body.page {
     --chrome-a: rgba(246,246,244,.8); --chrome-b: rgba(246,246,244,.96);
     --nav-a: rgba(246,246,244,.2); --nav-b: rgba(246,246,244,.94);
     --amb1: rgba(255,176,0,.10); --amb2: rgba(255,138,60,.06); --amb3: rgba(150,92,25,.08);
-    --sil: rgba(22,24,27,.13); --sil-bd: rgba(22,24,27,.22);
-    --mz-idle: rgba(22,24,27,.05); --mz-bd: rgba(22,24,27,.14);
+    /* раунд 2: база нейтрально-серая, подсветка — плотная охра, обводки тёмные */
+    --sil: rgba(22,24,27,.14); --sil-bd: rgba(22,24,27,.28);
+    --mz-idle: rgba(22,24,27,.04); --mz-bd: rgba(22,24,27,.12);
     --mz-cut: rgba(255,255,255,.85);
+    --lvl1: rgba(226,146,6,.30); --lvl1-bd: rgba(122,68,0,.45);
+    --lvl2: rgba(206,116,0,.58); --lvl2-bd: rgba(112,58,0,.60);
+    --lvl3: rgba(168,84,0,.84); --lvl3-bd: rgba(88,42,0,.80);
 }
 .p::-webkit-scrollbar { display: none; }
 .p.fix { overflow: hidden; }
@@ -168,33 +198,34 @@ body.page {
 .maphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .maphead .mt { font-size: 12px; font-weight: 600; letter-spacing: .4px; color: var(--muted); text-transform: uppercase; }
 .maphead .msum { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-.bodies { display: flex; gap: 10px; justify-content: center; margin-top: 6px; }
-.bodywrap { flex: 1 1 0; min-width: 0; max-width: 172px; }
-.bodywrap svg { display: block; height: 330px; width: auto; max-width: 100%; margin: 0 auto; }
-.bodywrap .bname { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+/* v4: тела −30% (230px, было 330px); тела слева, инфо-колонка справа (mapflex) */
+.mapflex { display: flex; gap: 8px; margin-top: 8px; align-items: flex-start; }
+.bodiesrow { display: flex; gap: 8px; justify-content: center; flex: none; }
+.bodiescol { display: flex; flex-direction: column; gap: 12px; align-items: center; flex: none; }
+.bodywrap { min-width: 0; max-width: 120px; }
+.bodywrap svg { display: block; height: 230px; width: auto; max-width: 120px; margin: 0 auto; }
+/* инфо-колонка: только легенда групп (имя / N подх.) — раунд 2 */
+.infocol { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; padding-top: 2px; }
+.lgi .ln { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.3; }
+.lgi .lv { font-size: 11.5px; color: var(--muted); font-weight: 600; margin: 1px 0 0 16px; font-variant-numeric: tabular-nums; }
+.infocol.wide .lgi { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.infocol.wide .lgi .ln { flex: none; }
+.infocol.wide .lgi .lv { margin: 0; font-size: 12px; }
 /* зоны ассета: idle-рельеф «мышечного атласа» + янтарные уровни; обводки в экранных px (non-scaling-stroke) */
 .msil { fill: var(--sil); stroke: var(--sil-bd); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .mz { fill: var(--mz-idle); stroke: var(--mz-bd); stroke-width: .9; vector-effect: non-scaling-stroke; }
-.mz.lvl1 { fill: var(--lvl1); stroke: rgba(255,194,32,.30); stroke-width: 1; }
-.mz.lvl2 { fill: var(--lvl2); stroke: rgba(255,194,32,.45); stroke-width: 1.1; }
+.mz.lvl1 { fill: var(--lvl1); stroke: var(--lvl1-bd); stroke-width: 1; }
+.mz.lvl2 { fill: var(--lvl2); stroke: var(--lvl2-bd); stroke-width: 1.1; }
 .mz.lvl3 { fill: var(--lvl3); stroke: var(--lvl3-bd); stroke-width: 1.3; }
 .mz.act { cursor: pointer; }
 .mz.act:active { opacity: .85; }
 
-/* переключатель тела м/ж (сегмент-контрол, паттерн .seg из style.css) */
-.bodyseg { display: inline-flex; border: 1px solid var(--btnbrd); border-radius: 10px; overflow: hidden; background: var(--field); }
-.bodyseg .bs { border: none; background: none; color: var(--muted); font-size: 11px; font-weight: 600; padding: 5px 11px; cursor: pointer; font-family: inherit; }
-.bodyseg .bs + .bs { border-left: 1px solid var(--btnbrd); }
-.bodyseg .bs.on { background: linear-gradient(135deg, var(--accent-deep), var(--accent)); color: var(--on-accent); font-weight: 700; }
-/* легенда */
-.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding: 0 2px; }
-.lg { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
-.lg b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
-.lg .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+/* точка уровня в легенде (ступени янтаря lvl1/2/3 — без изменений) */
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .dot.lvl1 { background: var(--lvl1); box-shadow: inset 0 0 0 1px rgba(255,194,32,.25); }
 .dot.lvl2 { background: var(--lvl2); }
 .dot.lvl3 { background: var(--lvl3); }
-/* плитки метрик (Продолжительность / Объём / Калории) — стиль statgrid */
+/* раунд 2: метрики одним рядом внизу блока (v3-геометрия), лейбл «Время» не обрезается */
 .mgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
 .mgrid .sg {
     background: var(--nested); border: 1px solid var(--nestedbrd); border-radius: 12px;
@@ -202,6 +233,16 @@ body.page {
 }
 .mgrid .sg b { font-size: 15.5px; font-weight: 800; color: var(--accent); line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mgrid .sg span { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+/* раунд 3: fallback (&lt;380px) — метрики парами в правой колонке под легендой.
+   раунд 4: легенда — напротив «Спереди» (min-height = фигура 230px + gap 12px),
+   метрики — напротив «Сзади» (margin-top центрирует блок относительно неё) */
+.col-front { height: 242px; }
+.mcol-stats { border-top: 1px solid var(--nestedbrd); margin-top: 68px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ms { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ms span { font-size: 11px; color: var(--muted); font-weight: 600; }
+.ms b { font-size: 12.5px; color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+
 /* плашка неполных данных (untagged) */
 .untag {
     display: flex; align-items: center; gap: 8px;
@@ -255,19 +296,27 @@ body.page {
 </head>
 <body class="page">
 <div class="stage">
-    <p class="intro">[FIT-S2] Карта мышц — итог тренировки с подсветкой групп · макет v3 (23.11.2026)</p>
+    <p class="intro">[FIT-S2] Карта мышц — итог тренировки с подсветкой групп · макет v5 (01.12.2026, раунд 2 ревью)</p>
     <p class="intro-note">Направление FIT · спека: <code>docs/spec-fit-s2-muscle-map.md</code> · референс: анатомический постер muscle-map.
-    Тёмная Amber Glass, ширина 390px, тексты — русские. <b>Э1 — живое демо:</b> тап по подсвеченной зоне открывает шит группы,
-    сегмент переключает мужское/женское тело. <b>v3:</b> геометрия тел — ассет <code>muscle-graph</code> (MIT ← react-muscle-highlighter, MIT),
-    см. §6.7 спеки.</p>
-    <p class="intro-note">Легенда экранов: <code>Э1</code> карточка с картой (живое демо, м/ж) · <code>Э1б</code> женское тело ·
-    <code>Э2</code> шит группы · <code>Э3</code> «Своё» без групп · <code>Э4</code> кардио-тренировка ·
-    <code>Э5</code> светлая тема · <code>Э6</code> группы при создании «Своего».</p>
+    Тёмная Amber Glass, ширина 390px, тексты — русские. <b>Э1-А — живое демо:</b> тап по подсвеченной зоне открывает шит группы.
+    Геометрия тел — ассет <code>muscle-graph</code> (MIT ← react-muscle-highlighter, MIT), см. §6.7 спеки.
+    <b>v4 (ред. 5):</b> переключатель «Мужское/Женское» удалён — тело задаётся полом профиля (нет профиля → мужское);
+    тела −30% (230px вместо 330px); раскладка в двух вариантах А и Б — выбери на ревью.
+    <b>v5 (ред. 6, раунд 2):</b> метрики — одним рядом внизу блока (лейблы «Время / Объём / Калории»), правая колонка —
+    только легенда; подписи «Спереди/Сзади» удалены — вид читается по позе; светлая тема переработана — жёлтое
+    на жёлтом сливалось (Э5); основная раскладка — А (выбор владельца), Б — fallback &lt;380px.
+    <b>v6 (ред. 7, раунд 3):</b> в fallback (&lt;380px) метрики — в правую колонку под легенду
+    (пары «лейбл — значение»), нижнего ряда нет; раскладка А не изменилась.</p>
+    <p class="intro-note">Легенда экранов: <code>Э1-А</code> основная раскладка ≥380px: фигуры в ряд, легенда справа, метрики внизу (живое демо) ·
+    <code>Э1-А320</code> на 320–379px карточка перестраивается (не отдельный вариант дизайна): фигуры столбиком, легенда и метрики в колонке ·
+    <code>Э1б</code> женское тело (пол профиля: ж) · <code>Э2</code> шит группы · <code>Э3</code> «Своё» без групп ·
+    <code>Э4</code> кардио-тренировка · <code>Э5</code> светлая тема (палитра раунда 2) · <code>Э6</code> группы при создании «Своего».</p>
 
     <!-- ==================== Э1 ==================== -->
-    <p class="caption">Э1 · Карточка завершённой тренировки — блок «Задействованные мышцы» <span>живое демо</span></p>
-    <p class="note">Блок карты стоит на месте пилюль метрик (у завершённой они переезжают в плитки). Тап по любой подсвеченной зоне —
-    шит группы (Э2). Янтарь: чем больше доля подходов группы, тем ярче. <b>Попробуй:</b> зона «Спина» на левой фигуре.</p>
+    <p class="caption">Э1-А · Вариант А: фигуры в ряд слева, узкая инфо-колонка справа <span>живое демо</span></p>
+    <p class="note">Тела — по полу профиля (здесь профиль не выставлен → мужское, <code>mapSexDefault()</code>), размер 230px вместо 330px,
+    без подписей «Спереди/Сзади» — вид читается по позе. Тап по подсвеченной зоне — шит группы (Э2). Колонка справа ~66px —
+    только легенда; метрики — одним рядом внизу блока. Янтарь: чем больше доля подходов группы, тем ярче. <b>Попробуй:</b> зона «Спина» на левой фигуре.</p>
     <div class="phone"><div class="p" id="e1">
         <div class="topbar"><div class="tb-title">История</div><button class="tb-user" aria-label="Профиль"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></button></div>
         <div class="content">
@@ -280,23 +329,21 @@ body.page {
                 <!-- ===== БЛОК КАРТЫ МЫШЦ [FIT-S2] ===== -->
                 <div class="mapcard" style="background:var(--nested);border:1px solid var(--nestedbrd);border-radius:14px;margin-top:12px;padding:12px 10px 12px">
                     <div class="maphead"><span class="mt">💪 Задействованные мышцы</span><span class="msum">5 групп · 22 подх.</span></div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0 0">
-                        <div class="bodyseg"><button class="bs on" data-sex="m">Мужское</button><button class="bs" data-sex="f">Женское</button></div>
-                        <span class="muted" style="font-size:10.5px">по умолчанию — пол из профиля</span>
-                    </div>
-                    <div class="bodies">
-                        <div class="bodywrap" id="e1front"><div class="bname">Спереди</div></div>
-                        <div class="bodywrap" id="e1back"><div class="bname">Сзади</div></div>
-                    </div>
-                    <div class="legend">
-                        <span class="lg"><i class="dot lvl3"></i>Спина <b>10 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Ноги <b>5 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Ягодицы <b>5 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Грудь <b>4 подх.</b></span>
-                        <span class="lg"><i class="dot lvl1"></i>Кор и пресс <b>3 подх.</b></span>
+                    <div class="mapflex">
+                        <div class="bodiesrow">
+                            <div class="bodywrap" id="e1front"></div>
+                            <div class="bodywrap" id="e1back"></div>
+                        </div>
+                        <div class="infocol">
+                            <div class="lgi"><span class="ln"><i class="dot lvl3"></i>Спина</span><span class="lv">10 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ноги</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ягодицы</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Грудь</span><span class="lv">4 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl1"></i>Кор и пресс</span><span class="lv">3 подх.</span></div>
+                        </div>
                     </div>
                     <div class="mgrid">
-                        <div class="sg"><b>1 ч 05 м</b><span>Продолжительность</span></div>
+                        <div class="sg"><b>1 ч 05 м</b><span>Время</span></div>
                         <div class="sg"><b>≈9 200 кг</b><span>Объём</span></div>
                         <div class="sg"><b>≈305 ккал</b><span>Калории</span></div>
                     </div>
@@ -337,11 +384,52 @@ body.page {
         </div>
     </div></div>
 
+    <!-- ==================== Э1-А320 ==================== -->
+    <p class="caption">Э1-А320 · На 320–379px карточка перестраивается — это не отдельный вариант дизайна <span>ширина 320px</span></p>
+    <p class="note">Правило: на ширинах <b>&lt;380px</b> блок карты автоматически перестраивается (на 390px он остался бы
+    в раскладке А — потому отдельного «варианта Б» на макете больше нет). На 360px у А переносится
+    «Кор и пресс» — поэтому порог 380px, а не 320px. В колонке fallback'а: легенда — напротив
+    вида «Спереди», метрики — напротив вида «Сзади» (раунд 4); принцип — fallback включается,
+    когда вариант А физически не помещается.</p>
+    <div class="phone" style="max-width:320px"><div class="p">
+        <div class="topbar"><div class="tb-title">История</div><button class="tb-user"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></button></div>
+        <div class="content">
+            <div class="card" style="padding-bottom:12px">
+                <div class="wchead fin">
+                    <div class="wctitles"><p class="t1">Спина + грудь</p><p class="muted">23 ноября, вс</p></div>
+                </div>
+                <div class="mapcard" style="background:var(--nested);border:1px solid var(--nestedbrd);border-radius:14px;margin-top:12px;padding:12px 10px 12px">
+                    <div class="maphead"><span class="mt">💪 Задействованные мышцы</span><span class="msum">5 групп · 22 подх.</span></div>
+                    <div class="mapflex">
+                        <div class="bodiescol">
+                            <div class="bodywrap" id="e32front"></div>
+                            <div class="bodywrap" id="e32back"></div>
+                        </div>
+                        <div class="infocol wide">
+                            <div class="col-front">
+                            <div class="lgi"><span class="ln"><i class="dot lvl3"></i>Спина</span><span class="lv">10 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ноги</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ягодицы</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Грудь</span><span class="lv">4 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl1"></i>Кор и пресс</span><span class="lv">3 подх.</span></div>
+                            </div>
+                            <div class="mcol-stats">
+                                <div class="ms"><span>Время</span><b>1 ч 05 м</b></div>
+                                <div class="ms"><span>Объём</span><b>≈9 200 кг</b></div>
+                                <div class="ms"><span>Калории</span><b>≈305 ккал</b></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div></div>
+
     <!-- ==================== Э1б ==================== -->
-    <p class="caption">Э1б · Женское тело (та же тренировка) <span>статично</span></p>
+    <p class="caption">Э1б · Женское тело — пол профиля «ж» (та же тренировка, раскладка А) <span>статично</span></p>
     <p class="note">Отличимые пропорции: уже плечи и талия, шире бёдра, своя форма груди; конечности тоньше.
-    Зоны и логика подсветки те же. В приложении дефолт тела — пол из профиля (GymData: м/ж),
-    ручной переключатель — сегментом в блоке карты (Э1).</p>
+    Зоны и логика подсветки те же. Выбора тела в карточке больше нет: тело определяется полом профиля
+    (GymData.profile.sex, «ж» → женское; не выставлен → мужское). Раскладка показана по варианту А — при выборе Б тела ставятся столбиком.</p>
     <div class="phone"><div class="p">
         <div class="topbar"><div class="tb-title">История</div><button class="tb-user"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></button></div>
         <div class="content">
@@ -351,23 +439,21 @@ body.page {
                 </div>
                 <div class="mapcard" style="background:var(--nested);border:1px solid var(--nestedbrd);border-radius:14px;margin-top:12px;padding:12px 10px 12px">
                     <div class="maphead"><span class="mt">💪 Задействованные мышцы</span><span class="msum">5 групп · 22 подх.</span></div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin:2px 0 0">
-                        <div class="bodyseg"><button class="bs" data-sex="m">Мужское</button><button class="bs on" data-sex="f">Женское</button></div>
-                        <span class="muted" style="font-size:10.5px">пол профиля: ж</span>
-                    </div>
-                    <div class="bodies">
-                        <div class="bodywrap" id="effront"><div class="bname">Спереди</div></div>
-                        <div class="bodywrap" id="efback"><div class="bname">Сзади</div></div>
-                    </div>
-                    <div class="legend">
-                        <span class="lg"><i class="dot lvl3"></i>Спина <b>10 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Ноги <b>5 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Ягодицы <b>5 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Грудь <b>4 подх.</b></span>
-                        <span class="lg"><i class="dot lvl1"></i>Кор и пресс <b>3 подх.</b></span>
+                    <div class="mapflex">
+                        <div class="bodiesrow">
+                            <div class="bodywrap" id="effront"></div>
+                            <div class="bodywrap" id="efback"></div>
+                        </div>
+                        <div class="infocol">
+                            <div class="lgi"><span class="ln"><i class="dot lvl3"></i>Спина</span><span class="lv">10 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ноги</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ягодицы</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Грудь</span><span class="lv">4 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl1"></i>Кор и пресс</span><span class="lv">3 подх.</span></div>
+                        </div>
                     </div>
                     <div class="mgrid">
-                        <div class="sg"><b>1 ч 05 м</b><span>Продолжительность</span></div>
+                        <div class="sg"><b>1 ч 05 м</b><span>Время</span></div>
                         <div class="sg"><b>≈9 200 кг</b><span>Объём</span></div>
                         <div class="sg"><b>≈305 ккал</b><span>Калории</span></div>
                     </div>
@@ -399,7 +485,7 @@ body.page {
 
     <!-- ==================== Э3 ==================== -->
     <p class="caption">Э3 · «Своё» упражнение без групп — плашка неполноты <span>статично</span></p>
-    <p class="note">«Свои», созданные без метаданных групп, не подсвечиваются. Карта считается по остальным; под плитками — тихая
+    <p class="note">«Свои», созданные без метаданных групп, не подсвечиваются. Карта считается по остальным; под блоком карты — тихая
     плашка с кнопкой «Указать» → редактор групп (тот же набор чипов, что в Э6). Рекомендация — опциональный шаг (спека §10, в.4).</p>
     <div class="phone"><div class="p">
         <div class="topbar"><div class="tb-title">История</div><button class="tb-user"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></button></div>
@@ -408,16 +494,18 @@ body.page {
                 <div class="wchead fin"><div class="wctitles"><p class="t1">Спина + руки</p><p class="muted">20 ноября, чт</p></div></div>
                 <div class="mapcard" style="background:var(--nested);border:1px solid var(--nestedbrd);border-radius:14px;margin-top:12px;padding:12px 10px 12px">
                     <div class="maphead"><span class="mt">💪 Задействованные мышцы</span><span class="msum">2 группы · 9 подх.</span></div>
-                    <div class="bodies">
-                        <div class="bodywrap" id="e3front"><div class="bname">Спереди</div></div>
-                        <div class="bodywrap" id="e3back"><div class="bname">Сзади</div></div>
-                    </div>
-                    <div class="legend">
-                        <span class="lg"><i class="dot lvl3"></i>Спина <b>6 подх.</b></span>
-                        <span class="lg"><i class="dot lvl1"></i>Бицепс <b>3 подх.</b></span>
+                    <div class="mapflex">
+                        <div class="bodiesrow">
+                            <div class="bodywrap" id="e3front"></div>
+                            <div class="bodywrap" id="e3back"></div>
+                        </div>
+                        <div class="infocol">
+                            <div class="lgi"><span class="ln"><i class="dot lvl3"></i>Спина</span><span class="lv">6 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl1"></i>Бицепс</span><span class="lv">3 подх.</span></div>
+                        </div>
                     </div>
                     <div class="mgrid">
-                        <div class="sg"><b>48 мин</b><span>Продолжительность</span></div>
+                        <div class="sg"><b>48 мин</b><span>Время</span></div>
                         <div class="sg"><b>≈2 940 кг</b><span>Объём</span></div>
                         <div class="sg"><b>≈198 ккал</b><span>Калории</span></div>
                     </div>
@@ -436,7 +524,7 @@ body.page {
     <!-- ==================== Э4 ==================== -->
     <p class="caption">Э4 · Пустое состояние: только кардио <span>статично</span></p>
     <p class="note">Групп с тегами нет (кардио/разминка не имеют <code>m:</code>) — силуэты без подсветки + объяснение.
-    Плитки метрик остаются: время/ккал считаются как раньше, объём 0 кг показывается тире.</p>
+    Ряд метрик остаётся: время/ккал считаются как раньше, объём 0 кг показывается тире.</p>
     <div class="phone"><div class="p">
         <div class="topbar"><div class="tb-title">История</div><button class="tb-user"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></button></div>
         <div class="content">
@@ -444,13 +532,15 @@ body.page {
                 <div class="wchead fin"><div class="wctitles"><p class="t1">Кардио</p><p class="muted">21 ноября, пт</p></div></div>
                 <div class="mapcard" style="background:var(--nested);border:1px solid var(--nestedbrd);border-radius:14px;margin-top:12px;padding:12px 10px 12px">
                     <div class="maphead"><span class="mt">💪 Задействованные мышцы</span></div>
-                    <div class="bodies">
-                        <div class="bodywrap" id="e4front"><div class="bname">Спереди</div></div>
-                        <div class="bodywrap" id="e4back"><div class="bname">Сзади</div></div>
-                    </div>
                     <div class="mapempty">Нет силовых упражнений —<br>подсвечивать нечего 🏃</div>
+                    <div class="mapflex" style="justify-content:center">
+                        <div class="bodiesrow">
+                            <div class="bodywrap" id="e4front"></div>
+                            <div class="bodywrap" id="e4back"></div>
+                        </div>
+                    </div>
                     <div class="mgrid">
-                        <div class="sg"><b>35 мин</b><span>Продолжительность</span></div>
+                        <div class="sg"><b>35 мин</b><span>Время</span></div>
                         <div class="sg"><b>—</b><span>Объём</span></div>
                         <div class="sg"><b>≈340 ккал</b><span>Калории</span></div>
                     </div>
@@ -464,9 +554,10 @@ body.page {
     </div></div>
 
     <!-- ==================== Э5 ==================== -->
-    <p class="caption">Э5 · Светлая тема — та же карточка <span>статично</span></p>
-    <p class="note">Янтарные градации читаются на светлом фоне; силуэт и контуры зон — на тёмных токенах.
-    Легенда и плитки без изменений.</p>
+    <p class="caption">Э5 · Светлая тема — палитра раунда 2 <span>было: жёлтое на жёлтом</span></p>
+    <p class="note">Дефект раунда 1: полупрозрачный жёлтый сливался с белым фоном (скрин владельца). Теперь база —
+    нейтрально-серая, подсветка — плотная охра с тонкой тёмной обводкой, ступени 1/2/3 различимы.
+    Точные значения для кода — §6.8 спеки; тёмная тема не менялась.</p>
     <div class="phone"><div class="p light">
         <div class="topbar"><div class="tb-title">История</div><button class="tb-user"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></button></div>
         <div class="content">
@@ -474,19 +565,21 @@ body.page {
                 <div class="wchead fin"><div class="wctitles"><p class="t1">Спина + грудь</p><p class="muted">23 ноября, вс</p></div></div>
                 <div class="mapcard" style="background:var(--nested);border:1px solid var(--nestedbrd);border-radius:14px;margin-top:12px;padding:12px 10px 12px">
                     <div class="maphead"><span class="mt">💪 Задействованные мышцы</span><span class="msum">5 групп · 22 подх.</span></div>
-                    <div class="bodies">
-                        <div class="bodywrap" id="e5front"><div class="bname">Спереди</div></div>
-                        <div class="bodywrap" id="e5back"><div class="bname">Сзади</div></div>
-                    </div>
-                    <div class="legend">
-                        <span class="lg"><i class="dot lvl3"></i>Спина <b>10 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Ноги <b>5 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Ягодицы <b>5 подх.</b></span>
-                        <span class="lg"><i class="dot lvl2"></i>Грудь <b>4 подх.</b></span>
-                        <span class="lg"><i class="dot lvl1"></i>Кор и пресс <b>3 подх.</b></span>
+                    <div class="mapflex">
+                        <div class="bodiesrow">
+                            <div class="bodywrap" id="e5front"></div>
+                            <div class="bodywrap" id="e5back"></div>
+                        </div>
+                        <div class="infocol">
+                            <div class="lgi"><span class="ln"><i class="dot lvl3"></i>Спина</span><span class="lv">10 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ноги</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Ягодицы</span><span class="lv">5 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl2"></i>Грудь</span><span class="lv">4 подх.</span></div>
+                            <div class="lgi"><span class="ln"><i class="dot lvl1"></i>Кор и пресс</span><span class="lv">3 подх.</span></div>
+                        </div>
                     </div>
                     <div class="mgrid">
-                        <div class="sg"><b>1 ч 05 м</b><span>Продолжительность</span></div>
+                        <div class="sg"><b>1 ч 05 м</b><span>Время</span></div>
                         <div class="sg"><b>≈9 200 кг</b><span>Объём</span></div>
                         <div class="sg"><b>≈305 ккал</b><span>Калории</span></div>
                     </div>
@@ -502,7 +595,7 @@ body.page {
     <!-- ==================== Э6 ==================== -->
     <p class="caption">Э6 · Группы мышц при создании «Своего» (концепт) <span>статично</span></p>
     <p class="note">Продолжение схемы [FIT-S1]: тип — жёсткий шаг (уже реализовано), группы — <b>необязательный</b> шаг
-    (рекомендация; вопрос владельцу §10.4). Чипы — те же 8 групп каталога, мультивыбор. Хранение — <code>GymData.customEx[].m</code>.</p>
+    (рекомендация; вопрос владельцу §10.4). Чипы — те же 8 групп каталога, мультивыбор. Хранение — <code>m:*-теги</code> в существующем поле <code>GymData.customEx[].tags</code> (§4.4 спеки).</p>
     <div class="phone"><div class="p fix">
         <div class="topbar"><div class="tb-title">Тренировка</div><button class="tb-user"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></button></div>
         <div class="content">
@@ -532,7 +625,7 @@ body.page {
         </div>
     </div></div>
 
-    <p class="note" style="margin-top:30px">Макет: <code>docs/mockups/fit-s2-muscle-map.html</code> · v3 · SVG-геометрия тел: <code>muscle-graph</code> (MIT, lilbuda) ← <code>react-muscle-highlighter</code> (MIT) · 23.11.2026 ·
+    <p class="note" style="margin-top:30px">Макет: <code>docs/mockups/fit-s2-muscle-map.html</code> · v7 (ред. 8 спеки, [FIT-T4] #422, раунд 4) · SVG-геометрия тел: <code>muscle-graph</code> (MIT, lilbuda) ← <code>react-muscle-highlighter</code> (MIT) · 01.12.2026 ·
     спека <code>docs/spec-fit-s2-muscle-map.md</code> · [FIT-S2] → [FIT-I3] (#350/#352). Код продукта не тронут.</p>
 </div>
 
@@ -566,11 +659,11 @@ function bodySvg(front, sex, levels, interactive) {
     return h + '</svg>';
 }
 
-/* ============ рендер тел: дефолт пола — из профиля (в GymData пол м/ж);
-   в макете показываем «м» и ручной переключатель (сегмент в Э1) ============ */
+/* ============ рендер тел (ред. 5): переключателя м/ж больше нет — тело задаётся
+   полом профиля GymData.profile.sex; mapSexDefault(): 'ж' → женское, иначе мужское.
+   Э1-А/Э1-А320/Э3/Э4/Э5 — профиль не выставлен → мужское; Э1б — профиль «ж» ============ */
 var LVL_E1 = { back: 3, legs: 2, glutes: 2, chest: 2, core: 1 }; /* back 10 → яркая; 5/4 → средние; 3 → слабая */
 var LVL_E3 = { back: 3, biceps: 1 };
-var SEX_E1 = 'm'; /* дефолт: в приложении — пол профиля; переключается сегментом ниже */
 
 function renderBody(id, front, sex, levels, interactive) {
     var box = document.getElementById(id);
@@ -578,12 +671,13 @@ function renderBody(id, front, sex, levels, interactive) {
     if (old) old.remove();
     box.insertAdjacentHTML('afterbegin', bodySvg(front, sex, levels, interactive));
 }
-function renderE1() {
-    renderBody('e1front', true, SEX_E1, LVL_E1, true);
-    renderBody('e1back', false, SEX_E1, LVL_E1, true);
-}
-renderE1();
-/* Э1б: женское тело, та же тренировка */
+/* Э1-А (живое демо): тело по полу профиля — здесь профиль не выставлен → мужское */
+renderBody('e1front', true, 'm', LVL_E1, true);
+renderBody('e1back', false, 'm', LVL_E1, true);
+/* Э1-А320: на 320px раскладка А деградирует в Б */
+renderBody('e32front', true, 'm', LVL_E1, false);
+renderBody('e32back', false, 'm', LVL_E1, false);
+/* Э1б: женское тело — пол профиля «ж» */
 renderBody('effront', true, 'f', LVL_E1, false);
 renderBody('efback', false, 'f', LVL_E1, false);
 /* Э3: спина яркая + бицепс слабая */
@@ -592,18 +686,9 @@ renderBody('e3back', false, 'm', LVL_E3, false);
 /* Э4: без подсветки */
 renderBody('e4front', true, 'm', {}, false);
 renderBody('e4back', false, 'm', {}, false);
-/* Э5: светлая тема — те же уровни, что Э1 */
+/* Э5: светлая тема — те же уровни, что Э1-А */
 renderBody('e5front', true, 'm', LVL_E1, false);
 renderBody('e5back', false, 'm', LVL_E1, false);
-
-/* переключатель м/ж в Э1 (в приложении дефолт задаётся полом профиля) */
-document.querySelectorAll('#e1 .bodyseg .bs').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-        SEX_E1 = btn.getAttribute('data-sex');
-        document.querySelectorAll('#e1 .bodyseg .bs').forEach(function (b) { b.classList.toggle('on', b === btn); });
-        renderE1();
-    });
-});
 
 /* ============ живое демо Э1: тап по зоне → шит группы ============ */
 var GROUPS = {
