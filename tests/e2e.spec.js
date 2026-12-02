@@ -8534,3 +8534,113 @@ test.describe('[UX-S19] возврат', function () {
         if (!(st.workouts || []).some(function (w) { return w.finished; })) throw new Error('тренировка не завершена на сервере');
     });
 });
+
+/* ============ [FIT-T4] добор тестера (п.18): соло-метрики Э4, точки 10/5px, «Прогресс» в активной, smoke тем ============ */
+test.describe('[FIT-T4] добор: соло-метрики, точки, прогресс, темы', function () {
+
+    /* [FIT-T4 §6.4/Э4] пустая легенда: класс .map3-solo — метрики-ряд остаётся виден
+       и в А (390px), и в fallback <380px (media-правка прячет .statgrid.map3, но не
+       .map3-solo); колонки-пары нет — .mcol-stats рендерится только при легенде */
+    test('пустая легенда (кардио): .map3-solo — метрики видны в А и в fallback (Э4)', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [],
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, day, 'Прогулка', '', 1)]
+        } } });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.mapempty', { hasText: 'Нет силовых упражнений' })).toBeVisible();
+        /* А: ряд-соло с тремя плитками; легенды и колонки-пар нет */
+        await expect(page.locator('.statgrid.map3.map3-solo')).toBeVisible();
+        await expect(page.locator('.statgrid.map3 .sg')).toHaveCount(3);
+        await expect(page.locator('.infocol, .mcol-stats')).toHaveCount(0);
+        /* fallback <380px: обычный ряд скрыт, НО .map3-solo возвращается сеткой (Э4) */
+        await page.setViewportSize({ width: 360, height: 740 });
+        await expect(page.locator('.statgrid.map3.map3-solo')).toBeVisible();
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Время' })).toBeVisible();
+        await expect(page.locator('.statgrid.map3 .sg', { hasText: 'Объём' })).toContainText('—');
+        await expect(page.locator('.mcol-stats')).toHaveCount(0);
+    });
+
+    /* [FIT-T4 пост-фикс ревью] скоуп точек: легенда .lgi .dot — 10px; календарные .dot
+       (базовое правило 5px) не разрослись от прежнего нескоупленного правила */
+    test('точки: легенды 10px, календарные 5px (скоуп пост-фикса)', async ({ page, request }) => {
+        await seedMapWorkout(request, 'м');
+        await openApp(page);
+        /* календарь (месяц): точка завершённой за сегодня — базовое правило .dot 5px */
+        await page.evaluate(function () { try { localStorage.setItem('gymCalView', 'month'); } catch (e) { /* noop */ } });
+        await page.locator('.topbar [data-act=openCal]').click();
+        await expect(page.locator('.cal-grid')).toBeVisible({ timeout: 5000 });
+        const calDot = page.locator('.cal-d.today .cal-dots .dot:not(.hollow)').first();
+        await expect(calDot).toBeVisible({ timeout: 5000 });
+        const cal = await calDot.evaluate(function (el) {
+            const cs = getComputedStyle(el);
+            return cs.width + 'x' + cs.height;
+        });
+        if (cal !== '5pxx5px') throw new Error('календарная точка не 5px: ' + cal);
+        /* легенда карты (перезаход в приложение): точки уровня — 10px */
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        const dots = await page.locator('.infocol .lgi .dot').evaluateAll(function (els) {
+            return els.map(function (el) {
+                const cs = getComputedStyle(el);
+                return cs.width + 'x' + cs.height;
+            });
+        });
+        if (!dots.length) throw new Error('точки легенды не найдены');
+        for (const d of dots) if (d !== '10pxx10px') throw new Error('точка легенды не 10px: ' + d);
+    });
+
+    /* [FIT-T4 §6.1в регресс UX-S17-пина] «📈 Прогресс» остался у АКТИВНОЙ карточки —
+       удаление касалось только завершённой */
+    test('«Прогресс» присутствует в активной карточке (регресс UX-S17-пина)', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        const act = doneWorkout(1, day, EX, '100', 3);
+        act.finished = false;
+        act.ended = '';
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [],
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [act]
+        } } });
+        await openApp(page);
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.wcicons').first()).toBeVisible({ timeout: 5000 });
+        const prog = page.locator('details summary', { hasText: 'Прогресс' });
+        await expect(prog).toHaveCount(1);
+        /* разворот живой: без прошлой тренировки — честный пустой текст */
+        await prog.click();
+        await expect(page.locator('details', { hasText: 'Прогресс' }).locator('p.muted')).toBeVisible({ timeout: 5000 });
+    });
+
+    /* [FIT-T4 §6.8 smoke] переключение темы не ломает карту: точные значения палитры
+       §6.8 проверяет ревью; здесь — карта живёт и в светлой (дефолт вне Telegram),
+       и в тёмной после тогла в Настройках с перезагрузкой (сохранение gymTheme) */
+    test('smoke тем: карта и зоны рендерятся после переключения светлой в тёмную', async ({ page, request }) => {
+        await seedMapWorkout(request, 'м');
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openApp(page);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'light', { timeout: 5000 });
+        /* тогл «Тёмная тема» [UX-T27], затем перезагрузка — тема сохранена */
+        await page.locator('[aria-label=Настройки]').click();
+        const sw = page.locator('[role=switch][aria-label=' + String.fromCharCode(39) + 'Тёмная тема' + String.fromCharCode(39) + ']');
+        await expect(sw).toBeVisible({ timeout: 5000 });
+        await sw.click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+        /* карта в тёмной теме: фигуры, зоны lvl3/lvl2, легенда, ряд метрик на месте */
+        await page.locator('.pcard').first().click();
+        await expect(page.locator('.mapcard')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('#bmF svg')).toBeVisible();
+        await expect(page.locator('#bmB svg')).toBeVisible();
+        await expect(page.locator('#bmF path.mz.lvl3[data-a=back]').first()).toBeVisible();
+        await expect(page.locator('#bmF path.mz.lvl2[data-a=chest]')).toHaveCount(2);
+        await expect(page.locator('.infocol .lgi')).toHaveCount(2);
+        await expect(page.locator('.mapcard .statgrid.map3 .sg')).toHaveCount(3);
+    });
+});
