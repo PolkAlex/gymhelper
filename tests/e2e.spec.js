@@ -9153,3 +9153,5 @@ test.describe('[APP-S1] вход вне Telegram', function () {
         expect(await page.locator('#aLogin').inputValue()).toBe(inj);
     });
 });
+
+/* [APP-S1] CI retrigger marker (05.12.2026): PR #442 не получил ран при opened/synchronize */
