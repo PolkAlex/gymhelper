@@ -35,6 +35,11 @@ public class AccountsTest {
         Result l2 = acc.login("vasya", "wrongpassword", "test");
         check(!l2.ok && "invalid_credentials".equals(l2.error),
             "login: неверный пароль → invalid_credentials (401)");
+        /* timing-equal: НЕИЗВЕСТНЫЙ логин — тот же машинный код (фиктивный PBKDF2
+           с dummy-солью внутри; валидность соли проверяет статик-инициализация) */
+        Result unknown = acc.login("ghost-user", "supersecret1", "test");
+        check(!unknown.ok && "invalid_credentials".equals(unknown.error),
+            "login: неизвестный логин → invalid_credentials, контракт не поменялся");
         check(acc.resolve(r1.token) == r1.id, "resolve: свежий токен → id");
         check(acc.resolve("no-such-token") == -1, "resolve: неизвестный токен → -1");
 

@@ -6364,7 +6364,6 @@ function authHeaders() {
     if (!AUTH.mode || !AUTH.token) return undefined;
     return { 'Authorization': 'Bearer ' + AUTH.token };
 }
-function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* noop */ } }
 
 /* ============ [UX-I16] шейринг тренировки по ссылке ============ */
 /* шит «Картинка / Телеграм» (макет экран 3); «Картинка» [UX-S16] — серверный

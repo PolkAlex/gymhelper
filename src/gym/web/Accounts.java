@@ -47,6 +47,11 @@ public final class Accounts {
     private static final Pattern LOGIN = Pattern.compile("^[A-Za-z0-9_.-]{3,40}$");
     private static final int RATE_LIMIT = 5;
     private static final long RATE_WINDOW_MS = 60_000L;
+    /* защитный кап числа ключей карты rate-limit (см. rateAllow) */
+    private static final int RATE_MAP_CAP = 10_000;
+    /* постоянная dummy-соль для timing-equal ответа на неизвестный логин
+       (см. login) — 16 байт, зафиксированы константой */
+    private static final byte[] DUMMY_SALT = Base64.getDecoder().decode("p6QwYcXyPZ4WmMTL1BdPzg==");
 
     /* машинный код ошибки наружу (JSON {ok:false,error}) */
     public static final class Result {
@@ -105,13 +110,21 @@ public final class Accounts {
         return Result.authed(id, token, login);
     }
 
-    /* Вход: формат → rate-limit → проверка пароля (constant-time) → токен. */
+    /* Вход: формат → rate-limit → проверка пароля (constant-time) → токен.
+       Для НЕИЗВЕСТНОГО логина выполняется фиктивный PBKDF2 с той же итерационной
+       нагрузкой и постоянной dummy-солью (константа, один раз в static init) —
+       время ответа не отличается от проверки существующего логина, иначе по
+       таймингу перебором отличимы живые логины [APP-S1 ревью]. Результат
+       фиктивного расчёта выбрасывается, ответ прежний invalid_credentials. */
     public synchronized Result login(String login, String password, String ip) {
         if (!LOGIN.matcher(login == null ? "" : login).matches()) return Result.fail("bad_login");
         if (password == null || password.isEmpty()) return Result.fail("bad_password");
         if (!rateAllow(ip, login, "log")) return Result.fail("rate_limited");
         Map<String, Object> rec = logins.get(login);
-        if (rec == null) return Result.fail("invalid_credentials");
+        if (rec == null) {
+            pbkdf2(password, DUMMY_SALT);
+            return Result.fail("invalid_credentials");
+        }
         byte[] salt;
         byte[] expected;
         try {
@@ -166,20 +179,45 @@ public final class Accounts {
     /* ---------- internals ---------- */
 
     /* слайд-окно 60с, ключ scope|ip|login (у register и login свои бюджеты 5/мин,
-       чтобы registration не съедала попытки логина; логин в нижнем регистре —
-       регистр не обход лимит) */
+        чтобы registration не съедала попытки логина; логин в нижнем регистре —
+        регистр не обход лимит).
+        Гигиена карты [APP-S1 ревью]: опустошившиеся окна не хранятся (спам рандомными
+        логинами/ip не растит heap); защитный кап RATE_MAP_CAP — при превышении полная
+        чистка просроченных записей, а если всё ещё больше — clear() карты (разовый
+        сброс лимитов: безопаснее утечки, окно всего 60с — злоумышленник ничего не
+        выигрывает, честный пользователь лимит не заметит) */
     private boolean rateAllow(String ip, String login, String scope) {
         long now = System.currentTimeMillis();
         String key = scope + "|" + (ip == null ? "?" : ip) + "|" + (login == null ? "" : login.toLowerCase(Locale.ROOT));
         Deque<Long> q = rateHits.get(key);
         if (q == null) {
+            if (rateHits.size() >= RATE_MAP_CAP) purgeRateHits(now);
+            if (rateHits.size() >= RATE_MAP_CAP) {
+                /* кап не снялся полной чисткой (heap-атака живыми ключами) — обнуляем */
+                rateHits.clear();
+            }
             q = new ArrayDeque<>();
-            rateHits.put(key, q);
         }
         while (!q.isEmpty() && q.peekFirst() <= now - RATE_WINDOW_MS) q.pollFirst();
+        if (q.isEmpty()) {
+            /* окно опустело — ключ из карты убираем; актуальный deque вернётся put-ом ниже */
+            rateHits.remove(key);
+            q = new ArrayDeque<>();
+        }
         if (q.size() >= RATE_LIMIT) return false;
         q.addLast(now);
+        rateHits.put(key, q);
         return true;
+    }
+
+    /* полная чистка просроченных записей карты rate-limit */
+    private void purgeRateHits(long now) {
+        for (Map.Entry<String, Deque<Long>> e : rateHits.entrySet()) {
+            Deque<Long> q = e.getValue();
+            while (!q.isEmpty() && q.peekFirst() <= now - RATE_WINDOW_MS) q.pollFirst();
+            if (q.isEmpty()) e.setValue(null); /* null-значения вычищаются ниже */
+        }
+        rateHits.values().removeIf(java.util.Objects::isNull);
     }
 
     private long newId() {
