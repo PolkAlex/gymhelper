@@ -24,6 +24,12 @@ public final class Storage {
         this.backupDir = dir.resolve("backups");
     }
 
+    /* [APP-S1] каталог данных: accounts.json/tokens.json живут рядом с chat_*.json
+       (в gitignored data/), Accounts пользуется тем же каталогом */
+    public Path dir() {
+        return dir;
+    }
+
     public synchronized GymData load(long chatId) {
         try {
             Path f = dir.resolve("chat_" + chatId + ".json");

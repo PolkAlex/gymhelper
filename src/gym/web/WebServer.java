@@ -90,6 +90,8 @@ public final class WebServer {
     /* [UX-S16] TelegramApi для sendPhoto; инжект в пакетном конструкторе —
        контракт-тест подменяет заглушкой (реальной сети в тестах быть не должно) */
     private final TelegramApi api;
+    /* [APP-S1] собственный вход вне Telegram: аккаунты + bearer-токены (data/ рядом) */
+    private final Accounts accounts;
     private HttpServer server;
 
     public WebServer(String token, Storage storage, Path webDir, Stats stats) {
@@ -118,6 +120,8 @@ public final class WebServer {
         while (wu.endsWith("/")) wu = wu.substring(0, wu.length() - 1);
         this.cardUrlBase = wu;
         this.api = api;
+        /* [APP-S1] файлы accounts.json/tokens.json живут в том же каталоге данных (gitignored) */
+        this.accounts = new Accounts(storage.dir());
     }
 
     public void start(int port) throws IOException {
@@ -193,6 +197,40 @@ public final class WebServer {
                     return;
                 }
                 handleCard(ex);
+                return;
+            }
+            /* [APP-S1] собственный вход вне Telegram: регистрация/логин/логаут/me.
+                Bearer-токен из ответов используется во всех /api/* (resolveUserId) */
+            if ("/api/register".equals(path)) {
+                if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                    sendJson(ex, 405, Map.of("ok", false, "error", "bad_request"));
+                    return;
+                }
+                handleRegister(ex);
+                return;
+            }
+            if ("/api/login".equals(path)) {
+                if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                    sendJson(ex, 405, Map.of("ok", false, "error", "bad_request"));
+                    return;
+                }
+                handleLogin(ex);
+                return;
+            }
+            if ("/api/logout".equals(path)) {
+                if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+                    sendJson(ex, 405, Map.of("ok", false, "error", "bad_request"));
+                    return;
+                }
+                handleLogout(ex);
+                return;
+            }
+            if ("/api/me".equals(path)) {
+                if (!"GET".equalsIgnoreCase(ex.getRequestMethod())) {
+                    sendJson(ex, 405, Map.of("ok", false, "error", "bad_request"));
+                    return;
+                }
+                handleMe(ex);
                 return;
             }
             /* [UX-I16] публичная страница тренировки — БЕЗ initData (до авторизационного
@@ -313,6 +351,107 @@ public final class WebServer {
         return null;
     }
 
+    /* ============ [APP-S1] собственный вход вне Telegram ============ */
+
+    /* авторизация /api/*: приоритет у Authorization: Bearer <token> (токен-режим
+       вне Telegram); заголовка нет — initData (Telegram-путь без изменений).
+       Bearer есть, но не резолвится (протух/удалён/logout) → -1 → 401: молча
+       откатываться к initData нельзя, клиент должен увидеть протухший токен */
+    private long resolveUserId(HttpExchange ex, String initData) {
+        List<String> ah = ex.getRequestHeaders().get("Authorization");
+        if (ah != null) {
+            for (String h : ah) {
+                if (h != null && h.startsWith("Bearer ")) {
+                    return accounts.resolve(h.substring(7).trim());
+                }
+            }
+        }
+        return validateInitData(initData == null ? "" : initData, token);
+    }
+
+    /* ip для rate-limit: за nginx/CDN оператор может прокинуть X-Forwarded-For
+       (первое значение); на прямых соединениях — адрес сокета */
+    private static String clientAddr(HttpExchange ex) {
+        List<String> fwd = ex.getRequestHeaders().get("X-Forwarded-For");
+        if (fwd != null && !fwd.isEmpty() && fwd.get(0) != null && !fwd.get(0).isBlank()) {
+            String first = fwd.get(0).split(",")[0].trim();
+            if (!first.isEmpty()) return first;
+        }
+        try {
+            return ex.getRemoteAddress().getAddress().getHostAddress();
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    /* статус по машинному коду ошибки Accounts */
+    private static int authStatus(String code) {
+        if ("login_taken".equals(code)) return 409;
+        if ("rate_limited".equals(code)) return 429;
+        if ("invalid_credentials".equals(code)) return 401;
+        return 400;
+    }
+
+    private void sendAuthResult(HttpExchange ex, Accounts.Result r) throws IOException {
+        if (r.ok) sendJson(ex, 200, Map.of("ok", true, "token", r.token, "id", r.id));
+        else sendJson(ex, authStatus(r.error), Map.of("ok", false, "error", r.error));
+    }
+
+    private void handleRegister(HttpExchange ex) throws IOException {
+        Map<String, Object> body = readJsonBody(ex);
+        if (body == null) {
+            sendJson(ex, 400, Map.of("ok", false, "error", "bad_request"));
+            return;
+        }
+        sendAuthResult(ex, accounts.register((String) body.get("login"), (String) body.get("password"), clientAddr(ex)));
+    }
+
+    private void handleLogin(HttpExchange ex) throws IOException {
+        Map<String, Object> body = readJsonBody(ex);
+        if (body == null) {
+            sendJson(ex, 400, Map.of("ok", false, "error", "bad_request"));
+            return;
+        }
+        sendAuthResult(ex, accounts.login((String) body.get("login"), (String) body.get("password"), clientAddr(ex)));
+    }
+
+    /* POST /api/logout {token} — запись токена удаляется; идемпотентно (неизвестный
+       токен тоже ok:true — не раскрываем существование) */
+    private void handleLogout(HttpExchange ex) throws IOException {
+        Map<String, Object> body = readJsonBody(ex);
+        if (body == null) {
+            sendJson(ex, 400, Map.of("ok", false, "error", "bad_request"));
+            return;
+        }
+        accounts.logout((String) body.get("token"));
+        sendJson(ex, 200, Map.of("ok", true));
+    }
+
+    /* GET /api/me (Authorization: Bearer X) → {ok, id, login} — проверка живого токена */
+    private void handleMe(HttpExchange ex) throws IOException {
+        List<String> ah = ex.getRequestHeaders().get("Authorization");
+        String bearer = null;
+        if (ah != null) {
+            for (String h : ah) {
+                if (h != null && h.startsWith("Bearer ")) {
+                    bearer = h.substring(7).trim();
+                    break;
+                }
+            }
+        }
+        long id = accounts.resolve(bearer == null ? "" : bearer);
+        if (id <= 0) {
+            sendJson(ex, 401, Map.of("ok", false, "error", "unauthorized"));
+            return;
+        }
+        String login = accounts.loginOf(id);
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("ok", true);
+        resp.put("id", id);
+        resp.put("login", login == null ? "" : login);
+        sendJson(ex, 200, resp);
+    }
+
     private void handleInit(HttpExchange ex) throws IOException {
         Map<String, Object> body = readJsonBody(ex);
         if (body == null) {
@@ -320,7 +459,7 @@ public final class WebServer {
             return;
         }
         String initData = (String) body.get("initData");
-        long userId = validateInitData(initData == null ? "" : initData, token);
+        long userId = resolveUserId(ex, initData);
         if (userId <= 0) {
             System.out.println("[warn] init rejected: initDataLen=" + (initData == null ? -1 : initData.length()));
             sendJson(ex, 401, Map.of("ok", false));
@@ -348,7 +487,7 @@ public final class WebServer {
             return;
         }
         String initData = (String) body.get("initData");
-        long userId = validateInitData(initData == null ? "" : initData, token);
+        long userId = resolveUserId(ex, initData);
         if (userId <= 0) {
             System.out.println("[warn] save rejected: initDataLen=" + (initData == null ? -1 : initData.length()));
             sendJson(ex, 401, Map.of("ok", false));
@@ -533,7 +672,7 @@ public final class WebServer {
             return;
         }
         String initData = (String) body.get("initData");
-        long userId = validateInitData(initData == null ? "" : initData, token);
+        long userId = resolveUserId(ex, initData);
         if (userId <= 0) {
             System.out.println("[warn] track rejected: initDataLen=" + (initData == null ? -1 : initData.length()));
             sendJson(ex, 401, Map.of("ok", false));
@@ -583,7 +722,7 @@ public final class WebServer {
             return;
         }
         String initData = (String) body.get("initData");
-        long userId = validateInitData(initData == null ? "" : initData, token);
+        long userId = resolveUserId(ex, initData);
         if (userId <= 0) {
             System.out.println("[warn] share rejected: initDataLen=" + (initData == null ? -1 : initData.length()));
             sendJson(ex, 401, Map.of("ok", false));
@@ -688,7 +827,7 @@ public final class WebServer {
             return;
         }
         String initData = (String) body.get("initData");
-        long userId = validateInitData(initData == null ? "" : initData, token);
+        long userId = resolveUserId(ex, initData);
         if (userId <= 0) {
             System.out.println("[warn] card rejected: initDataLen=" + (initData == null ? -1 : initData.length()));
             sendJson(ex, 401, Map.of("ok", false));

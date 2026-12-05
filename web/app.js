@@ -85,6 +85,13 @@ let srvState = '';    /* проверка сервера: '' | 'checking' | 'ok'
 let wnOpen = false;   /* модалка «Что нового» */
 let wnRel = null;     /* показываемый релиз {ver, items:[{t, d}]} */
 let BOT_NAME = 'MyHelperGymBot'; /* [ONB-T6][UX-B14] deep-link feedback; сервер может прислать свой в /api/init (фолбэк — настоящий юзернейм бота, старый GymHelper_bot — чужой) */
+/* [APP-S1] собственный вход вне Telegram: токен-режим. mode=true — работаем с
+   Bearer-токеном (localStorage gymToken) вместо initData; экран входа — renderAuthScreen */
+let AUTH = { mode: false, token: '', id: 0, login: '' };
+let AUTH_TAB = 'login';   /* вкладка экрана входа: 'login' | 'register' */
+let AUTH_ERR = '';        /* человекочитаемая ошибка последней попытки */
+let AUTH_BUSY = false;    /* запрос в полёте — кнопку не дублируем */
+let AUTH_LOGIN_SAVE = ''; /* логин живёт между переключениями вкладок/ошибками */
 
 const DOW = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -562,6 +569,7 @@ async function doSave() {
     try {
         const r = await fetch('/api/save', {
             method: 'POST',
+            headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, rev: G.rev || 0, data: goalsToWire(G) })
         });
         let j = {};
@@ -596,6 +604,7 @@ async function reloadSilently(force, adoptServer) {
     try {
         const r = await fetch('/api/init', {
             method: 'POST',
+            headers: authHeaders(),
             body: JSON.stringify({ initData: INIT })
         });
         const j = await r.json();
@@ -1676,6 +1685,27 @@ const ACTIONS = {
     /* [GOA-S1] подсказка цели по истории (§5) */
     goalHintTake: function () { goalHintTake(); },
     goalHintDismiss: function () { goalHintDismiss(); },
+    /* [APP-S1] экран входа вне Telegram: переключение вкладки (логин сохраняется,
+       ошибка сбрасывается) и сабмит; выход из Настроек — только в токен-режиме */
+    authTab: function (a) {
+        if (a !== 'login' && a !== 'register') return;
+        AUTH_TAB = a;
+        AUTH_ERR = '';
+        renderAuthScreen();
+    },
+    authSubmit: function () { authSubmit(); },
+    settingsLogout: async function () {
+        const token = AUTH.token;
+        AUTH.mode = false;
+        AUTH.token = '';
+        AUTH.id = 0;
+        AUTH.login = '';
+        lsDel('gymToken');
+        try {
+            await fetch('/api/logout', { method: 'POST', body: JSON.stringify({ token: token }) });
+        } catch (e) { /* токен локально снят в любом случае; серверная запись истечёт по TTL */ }
+        renderAuthScreen();
+    },
     faqToggle: function (a) { helpFaq = (helpFaq === +a) ? -1 : +a; render(); },
     /* [ONB-T4] повтор туториала из Помощи (решение 3) */
     replayTut: function () { tutStart(); },
@@ -4621,7 +4651,14 @@ function renderSettings() {
         swToggleHtml(wnOn, 'wnToggle', null, 'Сообщать об обновлениях') + '</div>' +
         '<p class="meta">Окно «Что нового» после значимых релизов</p>' +
         '<button class="arow" data-act="openPrivacy"><span class="aico">' + ICONS.shield + '</span>Политика конфиденциальности' +
-        '<span class="chevr">' + ICONS.chevR + '</span></button></div>';
+        '<span class="chevr">' + ICONS.chevR + '</span></button>' +
+        /* [APP-S1] выход — только в токен-режиме (в Telegram авторизация initData, выхода нет) */
+        (AUTH.mode ? '<div class="hr"></div>' +
+            '<button class="arow" data-act="settingsLogout"><span class="aico">🚪</span>Выход из аккаунта' +
+            '<span class="chevr">' + ICONS.chevR + '</span></button>' +
+            '<p class="meta">Вход по логину' + (AUTH.login ? ' «' + escAttr(AUTH.login) + '»' : '') +
+            ' · выход отзывает токен на этом устройстве</p>' : '') +
+        '</div>';
     return h;
 }
 
@@ -6321,6 +6358,13 @@ function lsOk() {
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* noop */ } }
 function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* noop */ } }
+/* [APP-S1] токен-режим: ко всем /api/* добавляется Authorization: Bearer; body
+   остаётся как есть (INIT=''). Вне токен-режима — undefined, fetch как раньше */
+function authHeaders() {
+    if (!AUTH.mode || !AUTH.token) return undefined;
+    return { 'Authorization': 'Bearer ' + AUTH.token };
+}
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* noop */ } }
 
 /* ============ [UX-I16] шейринг тренировки по ссылке ============ */
 /* шит «Картинка / Телеграм» (макет экран 3); «Картинка» [UX-S16] — серверный
@@ -6369,6 +6413,7 @@ async function shareTelegramGo(wid) {
            клиент payload-имя не шлёт (ревью №3: server-owned ПДн) */
         const r = await fetch('/api/share', {
             method: 'POST',
+            headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, wid: wid, shareName: !!G.shareName })
         });
         const j = await r.json();
@@ -6423,6 +6468,7 @@ async function shareCardGo(wid) {
     try {
         const r = await fetch('/api/card', {
             method: 'POST',
+            headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, wid: wid })
         });
         const j = await r.json();
@@ -6443,7 +6489,7 @@ async function shareCardGo(wid) {
    (белый список сервера); каждое вхождение считается — дедупа нет (не онбординг) */
 function trackShare(name) {
     try {
-        fetch('/api/track', { method: 'POST', body: JSON.stringify({ initData: INIT, events: [name] }), keepalive: true })
+        fetch('/api/track', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ initData: INIT, events: [name] }), keepalive: true })
             .catch(function () { /* аналитика не роняет шеринг */ });
     } catch (e) { /* noop */ }
 }
@@ -6456,7 +6502,7 @@ function trackOnb(name) {
     if (!lsOk() || lsGet('gymOnbEv' + name) === '1') return;
     lsSet('gymOnbEv' + name, '1');
     try {
-        fetch('/api/track', { method: 'POST', body: JSON.stringify({ initData: INIT, events: [name] }), keepalive: true })
+        fetch('/api/track', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ initData: INIT, events: [name] }), keepalive: true })
             .catch(function () { /* noop: аналитика не должна ронять онбординг */ });
     } catch (e) { /* noop */ }
 }
@@ -6800,10 +6846,18 @@ async function init() {
             }
         }
     }
+    /* [APP-S1] вне Telegram — токен-режим: gymToken из localStorage добавляется как
+       Bearer ко всем /api/*. Запрос выполняется всегда: прод без токена ответит 401
+       → экран входа; стаб/e2e принимают initData:'' → приложение грузится как раньше */
+    if (!INIT) {
+        AUTH.token = lsGet('gymToken') || '';
+        AUTH.mode = !!AUTH.token;
+    }
     let failMsg = '';
     try {
         const r = await fetch('/api/init', {
             method: 'POST',
+            headers: authHeaders(),
             body: JSON.stringify({ initData: INIT })
         });
         let j = {};
@@ -6833,6 +6887,15 @@ async function init() {
             if (typeof j.botUsername === 'string' && j.botUsername) BOT_NAME = j.botUsername;
             render();
             onbGate(); /* [ONB] приветствие/«Что нового» — после первого рендера приложения */
+        } else if (!INIT) {
+            /* [APP-S1] токен протух/удалён (или сервер недоступен с 401): чистим и
+               показываем экран входа — ошибка сети сюда не попадает (исключение ловится ниже) */
+            AUTH.mode = false;
+            AUTH.token = '';
+            AUTH.id = 0;
+            lsDel('gymToken');
+            renderAuthScreen();
+            return;
         } else {
             failMsg = 'HTTP ' + r.status;
         }
@@ -6849,6 +6912,81 @@ async function init() {
             '<br><br>Открой приложение через меню бота (кнопка ☰ → «🏋️ Дневник»).</p>';
     }
 }
+/* ---------- [APP-S1] экран входа вне Telegram ---------- */
+/* человекочитаемые тексты машинных кодов сервера: 400 (валидация логина/пароля),
+   401 (неверные креды), 409 (логин занят), 429 (rate-limit 5/мин) */
+function authErrorText(status) {
+    if (status === 409) return 'Логин занят — придумай другой.';
+    if (status === 429) return 'Слишком много попыток — подожди минуту.';
+    if (status === 401) return 'Неверный логин или пароль.';
+    return 'Проверь логин (3–40 символов: буквы, цифры, . _ -) и пароль (от 8 символов).';
+}
+
+function renderAuthScreen() {
+    const app = document.getElementById('app');
+    const reg = AUTH_TAB === 'register';
+    app.innerHTML = '<div class="authwrap"><div class="card authcard">' +
+        '<p class="t1">🏋️ GymHelper</p>' +
+        '<p class="meta">Дневник тренировок — теперь и без Telegram</p>' +
+        '<div class="seg authseg" role="group" aria-label="Вход или регистрация">' +
+        '<button class="seg-btn' + (!reg ? ' on' : '') + '" data-act="authTab" data-a="login">Вход</button>' +
+        '<button class="seg-btn' + (reg ? ' on' : '') + '" data-act="authTab" data-a="register">Регистрация</button>' +
+        '</div>' +
+        '<label class="alab" for="aLogin">Логин</label>' +
+        '<input id="aLogin" class="ainput" maxlength="40" autocomplete="username" ' +
+        'placeholder="буквы, цифры, . _ -" value="' + escAttr(AUTH_LOGIN_SAVE) + '">' +
+        '<label class="alab" for="aPass">Пароль</label>' +
+        '<input id="aPass" class="ainput" type="password" maxlength="100" ' +
+        'autocomplete="' + (reg ? 'new-password' : 'current-password') + '" placeholder="' + (reg ? 'от 8 символов' : 'пароль') + '">' +
+        (AUTH_ERR ? '<p class="aerr">' + esc(AUTH_ERR) + '</p>' : '') +
+        '<button class="btn prime wide" data-act="authSubmit">' + (reg ? 'Создать аккаунт' : 'Войти') + '</button>' +
+        '<p class="meta ahint">Пароль хранится только в виде хеша (PBKDF2) — политика: ⚙️ Настройки → «Политика конфиденциальности».</p>' +
+        '</div></div>';
+    /* Enter в полях = сабмит (как форма, но без <form> — приложение без форм) */
+    const submit = function () { ACTIONS.authSubmit(); };
+    document.getElementById('aPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    document.getElementById('aLogin').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('aPass').focus(); });
+}
+
+/* сабмит: /api/login или /api/register → токен в localStorage → полный init с Bearer
+   (переиспользует init()-путь: G/ревизии/миграции — без дублирования кода) */
+async function authSubmit() {
+    if (AUTH_BUSY) return;
+    const loginEl = document.getElementById('aLogin');
+    const passEl = document.getElementById('aPass');
+    const login = loginEl ? loginEl.value.trim() : '';
+    const password = passEl ? passEl.value : '';
+    AUTH_LOGIN_SAVE = login;
+    AUTH_BUSY = true;
+    AUTH_ERR = '';
+    try {
+        const r = await fetch(AUTH_TAB === 'register' ? '/api/register' : '/api/login', {
+            method: 'POST',
+            body: JSON.stringify({ login: login, password: password })
+        });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (r.ok && j.ok && j.token) {
+            AUTH.mode = true;
+            AUTH.token = j.token;
+            AUTH.id = j.id;
+            AUTH.login = login;
+            lsSet('gymToken', j.token);
+            AUTH_ERR = '';
+            AUTH_LOGIN_SAVE = '';
+            /* полный bootstrap: init() прочитает gymToken и загрузит данные с Bearer */
+            location.reload();
+            return;
+        }
+        AUTH_ERR = authErrorText(r.status);
+    } catch (e) {
+        AUTH_ERR = 'Нет связи с сервером — попробуй ещё раз.';
+    } finally {
+        AUTH_BUSY = false;
+        renderAuthScreen();
+    }
+}
+
 init();
 
 /* ============ тестовый крюк (используется tests/render-smoke.js) ============ */

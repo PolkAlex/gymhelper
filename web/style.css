@@ -2897,3 +2897,36 @@ details.plain[open] summary .chev, details.warn[open] summary .chev { transform:
 .resicon.ok { background: rgba(61,220,151,.12); border: 1px solid rgba(61,220,151,.35); color: #3ddc97; }
 .resicon.bad { background: rgba(255,107,94,.10); border: 1px solid rgba(255,107,94,.30); color: var(--danger); }
 .resttl { text-align: center; font-size: 17px; font-weight: 800; margin: 0 0 2px; }
+
+/* ============ [APP-S1] экран входа вне Telegram ============ */
+/* центр на экране; карточка Amber Glass как у соседних (.card), сегмент — общий .seg */
+.authwrap {
+    min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+}
+.authcard { width: 100%; max-width: 340px; padding: 20px 16px 16px; }
+.authcard .t1 { text-align: center; }
+.authseg { margin: 12px 0 4px; }
+.alab { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; margin: 12px 0 4px; }
+.ainput {
+    width: 100%;
+    border: 1px solid var(--field-brd); border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    background: var(--field); color: var(--text);
+    outline: none;
+}
+.ainput:focus { border-color: var(--accent); }
+.aerr {
+    margin: 10px 0 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(226,85,72,.10);
+    border: 1px solid rgba(226,85,72,.30);
+    color: var(--danger);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+.authcard .btn.prime { margin-top: 14px; }
+.ahint { margin-top: 12px; line-height: 1.45; }
