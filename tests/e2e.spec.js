@@ -5932,6 +5932,36 @@ test.describe('GOA-S1 цели', function () {
         await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
         await expect(page.locator('.prof .goalsw .wrow', { hasText: EXG })).toBeVisible({ timeout: 5000 });
     });
+/* [GOA-T7 добор тестера] частотные цели (тип 2) в виджете Профиля + переполнение
+       «Ещё N» (слайс 3 — общая логика виджета Статистики/Профиля): силуэт строки
+       «N тренировок до дата»; тап-цель карточки живёт на смешанном наборе */
+    test('Профиль: частотная цель в виджете и «Ещё N» при 4 активных; тап в «Цели»', async ({ page, request }) => {
+        const day = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            rev: 1, nextId: 2,
+            profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, day, EXG, '100', 1)],
+            goals: [
+                { id: 1, type: 1, ex: EXG, target: 140, start: day, end: '2030-01-07', status: 1, doneDate: '', doneValue: 0 },
+                { id: 2, type: 2, target: 2, start: day, end: '2030-01-07', status: 1, doneDate: '', doneValue: 0 },
+                { id: 3, type: 2, target: 3, start: day, end: '2030-01-07', status: 1, doneDate: '', doneValue: 0 },
+                { id: 4, type: 2, target: 4, start: day, end: '2030-01-07', status: 1, doneDate: '', doneValue: 0 }
+            ]
+        } } });
+        await openApp(page);
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        /* слайс 3: силовая + 2 частотные; четвёртая — строкой «Ещё 1» */
+        const rows = page.locator('.prof .goalsw .wrow');
+        await expect(rows).toHaveCount(3, { timeout: 5000 });
+        await expect(rows.filter({ hasText: EXG }).first()).toContainText('140 кг');
+        await expect(rows.filter({ hasText: 'тренировки до' }).first()).toBeVisible();
+        await expect(page.locator('.prof .goalsw', { hasText: 'Ещё 1' })).toBeVisible();
+        /* тап по карточке ведёт в «Цели» и на смешанном наборе; «Назад» — в Профиль */
+        await page.locator('.prof .goalsw .rec-l').click();
+        await expect(page.locator('#app')).toContainText('Активные · 4 из 5', { timeout: 5000 });
+        await page.locator('[data-act=closeGoals]').first().click();
+        await expect(page.locator('#pfWeight')).toBeVisible({ timeout: 5000 });
+    });
 });
 
 /* ============ [UX-I16] шейринг тренировки по ссылке ============ */
