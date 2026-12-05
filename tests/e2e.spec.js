@@ -9038,4 +9038,118 @@ test.describe('[APP-S1] вход вне Telegram', function () {
         await page.locator('[data-act="authSubmit"]').click();
         await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
     });
+
+    /* [APP-S1 добор тестера] 3 неверных пароля подряд (в пределах rate-limit 5/мин):
+       ошибка каждый раз, бюджет не исчерпан; 4-я попытка с верным паролем — успех */
+    test('вход: 3 неверных пароля подряд — ошибка; 4-я попытка верная — успех', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerViaUi(page, AU);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await page.locator('[data-act=settingsLogout]').click();
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+        for (let i = 0; i < 3; i++) {
+            const done = page.waitForResponse(function (r) { return r.url().indexOf('/api/login') >= 0; });
+            /* маркер перерендера authcard ДО клика: renderAuthScreen пересоздаёт поле,
+               сентинел исчезает ровно на перерендере (значение не маркер: WebKit-autofill
+               может возвращать пароль в новое поле) */
+            await page.evaluate(function () { document.getElementById('aPass').__old = 1; });
+            await page.locator('#aLogin').fill(AU);
+            await page.locator('#aPass').fill('wrong-pass-' + i);
+            await page.locator('[data-act=authSubmit]').click();
+            expect((await done).status()).toBe(401);
+            await page.waitForFunction(function () {
+                const el = document.getElementById('aPass');
+                return !!el && el.__old !== 1;
+            }, { timeout: 5000 });
+        }
+        const okLogin = page.waitForResponse(function (r) { return r.url().indexOf('/api/login') >= 0; });
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act=authSubmit]').click();
+        expect((await okLogin).status()).toBe(200);
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+    });
+
+    /* [APP-S1 добор тестера] Telegram-путь: непустой initData (fallback tgWebAppData из
+       hash, как в реальном запуске из бота) — вход-экран НЕ показывается (boot:
+       else-if (!INIT) — в Telegram авторизация initData), «Выход из аккаунта» тоже нет */
+    test('Telegram-путь: непустой initData — без вход-экрана и без выхода в Настройках', async ({ page, request }) => {
+        await page.goto('/#tgWebAppData=user%3D%257B%2522id%2522%253A42%257D');
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+        await expect(page.locator('.authcard')).toHaveCount(0);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await expect(page.locator('[data-act=settingsLogout]')).toHaveCount(0);
+    });
+
+    /* [APP-S1 добор тестера] «Выход из аккаунта» виден ТОЛЬКО в токен-режиме:
+       в стаб-режиме (initData:'' принят, токена нет) строки нет; после регистрации —
+       есть, с мета-строкой логина */
+    test('выход из аккаунта в Настройках виден только в токен-режиме', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await openApp(page);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await expect(page.locator('[data-act=settingsLogout]')).toHaveCount(0);
+        await registerViaUi(page, AU);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await expect(page.locator('[data-act=settingsLogout]')).toHaveCount(1);
+        await expect(page.locator('#app')).toContainText('Вход по логину', { timeout: 5000 });
+    });
+
+    /* [APP-S1 добор тестера] экран входа: 320px без overflow, тёмная тема рендерится,
+       Enter в логине переводит фокус в пароль, Enter в пароле сабмитит (без <form>) */
+    test('экран входа: 320px без overflow, тёмная тема, Enter-фокус и Enter-сабмит', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerViaUi(page, AU);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await page.locator('[data-act=settingsLogout]').click();
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.addInitScript(function () {
+            try { localStorage.setItem('gymTheme', 'dark'); } catch (e) { /* noop */ }
+        });
+        await openAuthScreen(page);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+        const ov = await page.evaluate(function () {
+            const vw = window.innerWidth, bad = [];
+            ['.authcard', '.authseg', '#aLogin', '#aPass', '[data-act=authSubmit]'].forEach(function (sel) {
+                document.querySelectorAll(sel).forEach(function (el) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) bad.push(sel);
+                });
+            });
+            return { sw: document.documentElement.scrollWidth, vw: vw, bad: bad };
+        });
+        expect(ov.sw).toBeLessThanOrEqual(ov.vw + 1);
+        expect(ov.bad).toEqual([]);
+        /* Enter в логине → фокус в пароль; Enter в пароле → сабмит и вход */
+        await page.locator('#aLogin').fill(AU);
+        await page.locator('#aLogin').press('Enter');
+        const focus = await page.evaluate(function () { return document.activeElement && document.activeElement.id; });
+        if (focus !== 'aPass') throw new Error('Enter в логине не перевёл фокус в пароль: ' + focus);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('#aPass').press('Enter');
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+    });
+
+    /* [APP-S1 добор тестера] XSS-проба: логин-инъекция при регистрации → сервер 400
+       bad_login, esc() на экране — текст не интерпретируется как разметка */
+    test('XSS-проба: логин-инъекция при регистрации — bad_login, esc() не интерпретирует', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        const dialogs = [];
+        page.on('dialog', function (d) { dialogs.push(d.type()); return d.dismiss().catch(function () { /* noop */ }); });
+        await openAuthScreen(page);
+        await page.locator('.authseg .seg-btn', { hasText: 'Регистрация' }).click();
+        const inj = '<img src=x onerror=window.__xss=1>';
+        await page.locator('#aLogin').fill(inj);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act=authSubmit]').click();
+        await expect(page.locator('.aerr')).toHaveText('Проверь логин (3–40 символов: буквы, цифры, . _ -) и пароль (от 8 символов).', { timeout: 5000 });
+        const xss = await page.evaluate(function () {
+            return { xss: window.__xss, rawImg: document.querySelector('.authcard').innerHTML.indexOf('<img') >= 0 };
+        });
+        if (xss.xss !== undefined) throw new Error('onerror исполнился: XSS');
+        if (xss.rawImg) throw new Error('разметка интерпретирована внутри .authcard');
+        if (dialogs.length) throw new Error('диалоги: ' + dialogs.join(','));
+        /* инъекция осталась в поле как текст */
+        expect(await page.locator('#aLogin').inputValue()).toBe(inj);
+    });
 });
