@@ -486,11 +486,13 @@ test.describe('GymHelper e2e', function () {
         await page.locator('[aria-label="Настройки"]').click();
         const row = page.locator('#app button', { hasText: 'Мы в Instagram' });
         await expect(row).toBeVisible({ timeout: 5000 });
+        /* внешний сайт не нужен и опасен для детерминизма (CI/гео-редиректы Instagram
+           на /accounts/login): перехватываем instagram.com в контексте и отдаём заглушку —
+           popup остаётся на исходном URL, network не участвует */
+        await page.context().route('**instagram.com/**', function (route) { return route.fulfill({ status: 200, contentType: 'text/html', body: '' }); });
         const popupPromise = page.waitForEvent('popup');
         await row.click();
         const popup = await popupPromise;
-        /* URL проверяем сразу, без ожидания загрузки/редиректов внешнего сайта
-           (instagram.com редиректит на www. — в шаблоне это учтено) */
         const url = popup.url();
         if (!/^https:\/\/(www\.)?instagram\.com\/gymhelper\.app\/?$/.test(url)) throw new Error('Instagram-профиль: ' + url);
     });
