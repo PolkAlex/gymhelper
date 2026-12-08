@@ -389,6 +389,7 @@ public final class WebServer {
         if ("login_taken".equals(code)) return 409;
         if ("rate_limited".equals(code)) return 429;
         if ("invalid_credentials".equals(code)) return 401;
+        if ("save_failed".equals(code)) return 500; /* [APP-T5] сбой записи accounts/tokens */
         return 400;
     }
 

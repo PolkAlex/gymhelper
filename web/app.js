@@ -92,6 +92,7 @@ let AUTH_TAB = 'login';   /* вкладка экрана входа: 'login' | '
 let AUTH_ERR = '';        /* человекочитаемая ошибка последней попытки */
 let AUTH_BUSY = false;    /* запрос в полёте — кнопку не дублируем */
 let AUTH_LOGIN_SAVE = ''; /* логин живёт между переключениями вкладок/ошибками */
+let AUTH_GONE = false;    /* [APP-T5] 401-редирект уже выполнен — повторные глушатся молча */
 
 const DOW = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -579,6 +580,8 @@ async function doSave() {
         });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
+        /* [APP-T5] 401 — токен отозван/истёк: очистка + экран входа вместо тоста ошибки */
+        if (authGuard(r.status)) return 'gone';
         if (j.ok && typeof j.rev === 'number') { G.rev = j.rev; return 'ok'; }
         if (r.status === 409) {
             /* [ONB-T2] сервер пуст (rev 0): данные были удалены /delete_my_data, а вкладка
@@ -613,6 +616,8 @@ async function reloadSilently(force, adoptServer) {
             body: JSON.stringify({ initData: INIT })
         });
         const j = await r.json();
+        /* [APP-T5] 401 в фоне (переключение вкладки/возврат) — тот же редирект */
+        if (authGuard(r.status)) return;
         if (j.ok && j.data) {
             /* не теряем локальные тренировки, которых сервер ещё не видел (сбой сохранения);
                [ONB-T2] adoptServer (409 после удаления) — наоборот: серверное состояние
@@ -1757,6 +1762,10 @@ const ACTIONS = {
 
 /* ============ каркас ============ */
 function render() {
+    /* [APP-T5] после 401-редиректа экран занят входом: поздние render() из очередей
+       сохранений/закрытия модалок его не затирают; выход — только повторный вход
+       (authSubmit делает location.reload, AUTH_GONE сбрасывается) */
+    if (AUTH_GONE) return;
     const app = document.getElementById('app');
     let h = topbarHtml();
     /* [UX-T27] Настройки — подэкран поверх вкладки: контент вкладки и backbar карточки
@@ -5795,6 +5804,9 @@ async function saveEntry() {
         }
     });
     const r = await save();
+    /* [APP-T5] 401: экран входа — таймер/рендер не трогаем; модалку записи закрываем,
+       если редирект случился мимо гварда (гвард уже глух: AUTH_GONE) */
+    if (r === 'gone') { closeModal(); return; }
     /* таймер отдыха: автозапуск только для НОВОГО блока незавершённой тренировки [UX-T4];
        «выкл» (restSec=0) отсчёт не запускает [UX-T13] */
     if (setIdx < 0 && w && !w.finished) { const dur = restDur(); if (dur > 0) restStart(dur, name); }
@@ -6067,6 +6079,7 @@ function confirmYes() {
     if (p && typeof ACTIONS[p.fn] === 'function') ACTIONS[p.fn](p.id);
 }
 function openModal(html) {
+    if (AUTH_GONE) return; /* [APP-T5] после 401-редиректа модалки не открываются поверх экрана входа */
     const m = document.getElementById('modal');
     const mb = document.getElementById('modalBox');
     mb.innerHTML = html;
@@ -6381,6 +6394,27 @@ function authHeaders() {
     return { 'Authorization': 'Bearer ' + AUTH.token };
 }
 
+/* [APP-T5] авто-выход при 401 в середине сессии: токен отозван (logout на другом
+   устройстве) или истёк по TTL. Первый 401 в токен-режиме снимает токен и один раз
+   показывает экран входа (с закрытием модалки); повторные 401 глушатся молча
+   (AUTH_GONE — редирект один на жизнь токена, без миганий). Telegram-режим (initData)
+   гвард не трогает: false → прежние тосты ошибок сохранения. */
+function authGuard(status) {
+    if (status !== 401) return false;
+    if (AUTH_GONE) return true;
+    if (!AUTH.mode) return false;
+    AUTH_GONE = true;
+    AUTH.mode = false;
+    AUTH.token = '';
+    AUTH.id = 0;
+    AUTH.login = '';
+    lsDel('gymToken');
+    toast('Сессия истекла — войди заново', true);
+    closeModal();
+    renderAuthScreen();
+    return true;
+}
+
 /* ============ [UX-I16] шейринг тренировки по ссылке ============ */
 /* шит «Картинка / Телеграм» (макет экран 3); «Картинка» [UX-S16] — серверный
    постер v2 (рендер на сервере + sendPhoto ботом в чат), поток shareCardGo ниже */
@@ -6432,6 +6466,8 @@ async function shareTelegramGo(wid) {
             body: JSON.stringify({ initData: INIT, wid: wid, shareName: !!G.shareName })
         });
         const j = await r.json();
+        /* [APP-T5] 401 — токен отозван: экран входа вместо «Нет связи» */
+        if (authGuard(r.status)) { setBusy(false); return; }
         if (r.ok && j.ok && j.url) url = j.url;
     } catch (e) { /* сеть/сервер — тост ниже */ }
     if (!url) {
@@ -6487,6 +6523,8 @@ async function shareCardGo(wid) {
             body: JSON.stringify({ initData: INIT, wid: wid })
         });
         const j = await r.json();
+        /* [APP-T5] 401 — токен отозван: экран входа вместо тоста ошибки постера */
+        if (authGuard(r.status)) { setBusy(false); return; }
         if (r.ok && j.ok) {
             trackShare('cardOk');
             toast('🖼 Постер отправлен в чат с ботом — перешлите друзьям 💪');
@@ -6505,6 +6543,7 @@ async function shareCardGo(wid) {
 function trackShare(name) {
     try {
         fetch('/api/track', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ initData: INIT, events: [name] }), keepalive: true })
+            .then(function (r) { authGuard(r.status); }) /* [APP-T5] 401 — тот же редирект */
             .catch(function () { /* аналитика не роняет шеринг */ });
     } catch (e) { /* noop */ }
 }
@@ -6518,6 +6557,7 @@ function trackOnb(name) {
     lsSet('gymOnbEv' + name, '1');
     try {
         fetch('/api/track', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ initData: INIT, events: [name] }), keepalive: true })
+            .then(function (r) { authGuard(r.status); }) /* [APP-T5] 401 — тот же редирект */
             .catch(function () { /* noop: аналитика не должна ронять онбординг */ });
     } catch (e) { /* noop */ }
 }
@@ -6900,6 +6940,17 @@ async function init() {
             if (snSaved != null) G.shareName = snSaved === '1';
             /* [ONB-T6] username бота для deep-link «Написать разработчику» — из /api/init */
             if (typeof j.botUsername === 'string' && j.botUsername) BOT_NAME = j.botUsername;
+            /* [APP-T5] мета «Вход по логину „X"» в Настройках: AUTH.login живёт в памяти
+               только после /api/login — после перезагрузки имя пропадало. Достаём из
+               GET /api/me по живому Bearer (токен уже подтверждён успешным /api/init);
+               сбой/401 здесь не критичны — мета просто останется без имени */
+            if (AUTH.mode && !AUTH.login) {
+                try {
+                    const mr = await fetch('/api/me', { headers: authHeaders() });
+                    const mj = await mr.json();
+                    if (mr.ok && mj.ok && mj.login) AUTH.login = mj.login;
+                } catch (e5) { /* мета без имени */ }
+            }
             render();
             onbGate(); /* [ONB] приветствие/«Что нового» — после первого рендера приложения */
         } else if (!INIT) {
@@ -6934,6 +6985,8 @@ function authErrorText(status) {
     if (status === 409) return 'Логин занят — придумай другой.';
     if (status === 429) return 'Слишком много попыток — подожди минуту.';
     if (status === 401) return 'Неверный логин или пароль.';
+    /* [APP-T5] save_failed: сервер не смог записать accounts/tokens — не ok по недослованному файлу */
+    if (status === 500) return 'Сервер не смог сохранить аккаунт — попробуй позже.';
     return 'Проверь логин (3–40 символов: буквы, цифры, . _ -) и пароль (от 8 символов).';
 }
 
@@ -7029,6 +7082,8 @@ if (typeof globalThis !== 'undefined' && globalThis.__gymExpose) {
         RELNOTES: RELNOTES,
         wnAuto: wnAuto,
         /* [PRO-T1] e2e: состояние интеграции analytics SDK ('off'|'ok'|'error') */
-        tmaState: function () { return tmaState; }
+        tmaState: function () { return tmaState; },
+        /* [APP-T5] e2e: повторный 401 после редиректа — гвард молчит (AUTH_GONE) */
+        authGuard401: function () { return authGuard(401); }
     });
 }

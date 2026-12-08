@@ -27,7 +27,8 @@ import javax.crypto.spec.PBEKeySpec;
      accounts.json — {"logins": {login: {id, salt, hash, created}}}
      tokens.json   — {"tokens": {token: {id, expiresAt}}}
    Запись — атомарная (tmp + move), чтение — при старте в память, дальше
-   synchronized-методы (HTTP-пул WebServer — 4 потока).
+   synchronized-методы (HTTP-пул WebServer — 4 потока). Сбой записи не глотается: register/login отдают save_failed (500)
+   и не выдают ok+токен по недослованному файлу ([APP-T5], ревью №3).
 
    Пароль НИКОГДА не хранится и не логируется: PBKDF2WithHmacSHA256, соль 16 байт
    SecureRandom, 120000 итераций, 32 байта; сравнение — MessageDigest.isEqual
@@ -104,8 +105,14 @@ public final class Accounts {
         rec.put("hash", hashPassword(password, salt));
         rec.put("created", System.currentTimeMillis());
         logins.put(login, rec);
-        saveAccounts();
+        if (!saveAccounts()) {
+            /* [APP-T5] диск не принял файл — аккаунта «нет»: откат памяти (логин не
+               остаётся занятым), клиенту save_failed вместо ok по недослованному файлу */
+            logins.remove(login);
+            return Result.fail("save_failed");
+        }
         String token = issueToken(id);
+        if (token == null) return Result.fail("save_failed"); /* [APP-T5] tokens.json не записан */
         System.out.println("[auth] register id=" + id + " login=" + mask(login));
         return Result.authed(id, token, login);
     }
@@ -137,6 +144,7 @@ public final class Accounts {
         if (!MessageDigest.isEqual(actual, expected)) return Result.fail("invalid_credentials");
         long id = Json.lng(rec.get("id"));
         String token = issueToken(id);
+        if (token == null) return Result.fail("save_failed"); /* [APP-T5] tokens.json не записан */
         System.out.println("[auth] login id=" + id + " login=" + mask(login));
         return Result.authed(id, token, login);
     }
@@ -236,6 +244,8 @@ public final class Accounts {
         return ID_BASE + logins.size() + 1;
     }
 
+    /* null — сбой записи tokens.json: токен не выдаётся ([APP-T5] — иначе клиент
+       получил бы «рабочий» токен, которого нет на диске и который умрёт при рестарте) */
     private String issueToken(long id) {
         byte[] b = new byte[TOKEN_BYTES];
         rnd.nextBytes(b);
@@ -244,7 +254,10 @@ public final class Accounts {
         rec.put("id", id);
         rec.put("expiresAt", System.currentTimeMillis() + TOKEN_TTL_MS);
         tokens.put(token, rec);
-        saveTokens();
+        if (!saveTokens()) {
+            tokens.remove(token); /* память = диск: несохранённого токена нет */
+            return null;
+        }
         return token;
     }
 
@@ -292,16 +305,21 @@ public final class Accounts {
         }
     }
 
-    private synchronized void saveAccounts() {
-        atomicWrite(dir.resolve("accounts.json"), Json.write(Map.of("logins", logins)));
+    private synchronized boolean saveAccounts() {
+        return atomicWrite(dir.resolve("accounts.json"), Json.write(Map.of("logins", logins)));
     }
 
-    private synchronized void saveTokens() {
-        atomicWrite(dir.resolve("tokens.json"), Json.write(Map.of("tokens", tokens)));
+    private synchronized boolean saveTokens() {
+        /* результат игнорируется в logout/resolve осознанно: удаление из памяти —
+           живое отключение токена, лаг диска (до следующей успешной записи) логируется
+           внутри atomicWrite; наружу сбой важен только для register/login [APP-T5] */
+        return atomicWrite(dir.resolve("tokens.json"), Json.write(Map.of("tokens", tokens)));
     }
 
-    /* атомарная запись: tmp рядом + move (ATOMIC_MOVE, fallback на обычный move) */
-    private void atomicWrite(Path file, String json) {
+    /* атомарная запись: tmp рядом + move (ATOMIC_MOVE, fallback на обычный move).
+       false — сбой записи (диск/путь): вызывающий код обязан НЕ отдавать клиенту
+       ok по недослованному файлу ([APP-T5], ревью №3) */
+    private boolean atomicWrite(Path file, String json) {
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
         try {
             Files.createDirectories(dir);
@@ -311,8 +329,10 @@ public final class Accounts {
             } catch (java.nio.file.AtomicMoveNotSupportedException e) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
             }
+            return true;
         } catch (Exception e) {
             System.out.println("[warn] accounts save: " + e.getMessage());
+            return false;
         }
     }
 }

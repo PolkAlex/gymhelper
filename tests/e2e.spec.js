@@ -9400,6 +9400,94 @@ test.describe('[APP-S1] вход вне Telegram', function () {
         /* инъекция осталась в поле как текст */
         expect(await page.locator('#aLogin').inputValue()).toBe(inj);
     });
+
+    /* [APP-T5] мета «Вход по логину „X"» живёт после перезагрузки: AUTH.login раньше
+       был только в памяти (после /api/login) — boot теперь доставает из GET /api/me */
+    test('мета логина в Настройках переживает перезагрузку (boot достаёт из /api/me)', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        const tok = await registerViaUi(page, AU);
+        if (!tok) throw new Error('нет токена после регистрации');
+        const meResponses = [];
+        page.on('response', function (r) {
+            if (r.url().indexOf('/api/me') >= 0) meResponses.push(r.status());
+        });
+        /* регистрация завершается reload-ом (authSubmit → location.reload):
+           мета сразу после неё — уже путь boot-/api/me */
+        await page.locator('.topbar [data-act="openSettings"]').click();
+        await expect(page.locator('#app')).toContainText('Вход по логину «' + AU + '»', { timeout: 5000 });
+        /* явная перезагрузка: логин остаётся, /api/me при boot запрошен и 200 */
+        await page.reload();
+        await openApp(page);
+        await page.locator('.topbar [data-act="openSettings"]').click();
+        await expect(page.locator('#app')).toContainText('Вход по логину «' + AU + '»', { timeout: 5000 });
+        if (!meResponses.length) throw new Error('boot не запросил /api/me');
+        if (meResponses.some(function (c) { return c !== 200; })) {
+            throw new Error('/api/me при boot не 200: ' + meResponses.join(','));
+        }
+    });
+
+    /* [APP-T5] авто-редирект: 401 на /api/save в середине сессии (токен отозван на
+       другом устройстве) → один раз очистка токена + экран входа (без тоста «Ошибка
+       сохранения»); повторный 401 глушится молча (AUTH_GONE) — экран не перерисовывается */
+    test('401 на save в середине сессии → экран входа; повторный 401 не дублирует редирект', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerViaUi(page, AU);
+        await startAndPick(page, EX);
+        await page.locator('#mWeight').fill('50');
+        await page.locator('#mSets').fill('3');
+        await page.locator('#mReps').fill('10');
+        /* route ПЕРЕД самым сохранением записи: автосейв старта тренировки и init
+           проходят к стабу живыми, 401 ловит ровно save записи ([APP-T5] сценарий) */
+        await page.route('**/api/save', function (route) {
+            return route.fulfill({
+                status: 401,
+                contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: false, error: 'unauthorized' })
+            });
+        });
+        await page.locator('[data-act="saveEntry"]').click();
+        /* редирект: экран входа, токен снят, модалка записи закрыта, объясняющий тост */
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
+        if (await page.evaluate(function () { return localStorage.getItem('gymToken'); }) !== null) {
+            throw new Error('401-редирект не снял gymToken');
+        }
+        await expect(page.locator('.toast.show')).toHaveText('Сессия истекла — войди заново', { timeout: 5000 });
+        await expect(page.locator('.toast.show.err', { hasText: 'Ошибка сохранения' })).toHaveCount(0);
+        /* повторный 401 через тот же гвард: редирект не дублируется — тот же инстанс
+           .authcard (сентинел выжил), гвард вернул true (тихо), повторов тоста нет */
+        const again = await page.evaluate(function () {
+            const card = document.querySelector('.authcard');
+            card.__mark = 1;
+            const handled = window.__gym && window.__gym.authGuard401 ? window.__gym.authGuard401() : null;
+            return { handled: handled, same: document.querySelector('.authcard') === card };
+        });
+        if (again.handled !== true) throw new Error('повторный 401 не распознан гвардом: ' + again.handled);
+        if (!again.same) throw new Error('повторный 401 перерисовал экран входа (мигание)');
+        await expect(page.locator('.authcard')).toBeVisible();
+    });
+
+    /* [APP-T5] Telegram-путь (initData): 401 на /api/save НЕ выбрасывает на экран
+       входа — гвард только в токен-режиме (AUTH.mode), прежний тост ошибки сохранения */
+    test('Telegram-путь: 401 на save не выкидывает на экран входа (гвард только в токен-режиме)', async ({ page }) => {
+        await page.route('**/api/save', function (route) {
+            return route.fulfill({
+                status: 401,
+                contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: false, error: 'unauthorized' })
+            });
+        });
+        await page.goto('/#tgWebAppData=user%3D%257B%2522id%2522%253A42%257D');
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+        await startAndPick(page, EX);
+        await page.locator('#mWeight').fill('50');
+        await page.locator('#mSets').fill('3');
+        await page.locator('#mReps').fill('10');
+        await page.locator('[data-act="saveEntry"]').click();
+        /* прежнее поведение: тост ошибки сохранения, приложения не покидаем */
+        await expect(page.locator('.toast.show.err')).toContainText('Ошибка сохранения', { timeout: 5000 });
+        await expect(page.locator('.authcard')).toHaveCount(0);
+    });
 });
 
 /* [APP-S1] CI retrigger marker (05.12.2026): PR #442 не получил ран при opened/synchronize */

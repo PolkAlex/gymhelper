@@ -12,10 +12,11 @@ import java.util.Set;
 /* [APP-S1] юнит-тесты собственного входа: hash/verify roundtrip, неверный пароль,
    детерминированность хеша на соли и уникальность солей, валидация логина/пароля,
    уникальность id, TTL токена (истёкший не резолвится и удаляется), logout
-   (идемпотентный), rate-limit 5/мин на ip+login. Хендлеры HttpExchange не
-   тестируются здесь (высокий уровень) — их покрывает e2e на стабе server-test.js.
-   Файлы аккаунтов пишутся во временные каталоги — data/ и прод-файлы не трогаются.
-   Запуск: gradlew accountsTest (входит в check). */
+   (идемпотентный), rate-limit 5/мин на ip+login, сбой записи наружу ([APP-T5]:
+   register/login на «мёртвом диске» → save_failed без ok+токена, откат памяти).
+   Хендлеры HttpExchange не тестируются здесь (высокий уровень) — их покрывает e2e
+   на стабе server-test.js. Файлы аккаунтов пишутся во временные каталоги — data/
+   и прод-файлы не трогаются. Запуск: gradlew accountsTest (входит в check). */
 public class AccountsTest {
     static void check(boolean b, String m) {
         if (!b) throw new AssertionError("UNIT FAIL: " + m);
@@ -138,6 +139,35 @@ public class AccountsTest {
         check("va***".equals(Accounts.mask("vasya")), "mask: первые 2 символа + ***");
         check("***".equals(Accounts.mask(null)) && "***".equals(Accounts.mask("")),
             "mask: null/пустой → ***");
+
+        /* === 10. [APP-T5] сбой записи accounts.json наружу: atomicWrite не глотает
+           ошибку — регистрация на «мёртвом диске» (каталог = файл) отдаёт save_failed,
+           не ok; откат памяти (логин не остаётся «занятым») === */
+        Path ioParent = Files.createTempDirectory("accounts-test-iofail");
+        Path notDir = ioParent.resolve("not-a-dir");
+        Files.writeString(notDir, "файл вместо каталога — atomicWrite обязан упасть");
+        Accounts broken = new Accounts(notDir);
+        Result bf = broken.register("diskfail", "supersecret1", "io");
+        check(!bf.ok && "save_failed".equals(bf.error),
+            "iofail: регистрация с мёртвым диском → save_failed, клиент не получает ok");
+        check(bf.token == null, "iofail: токен при сбое записи не выдан");
+        check("save_failed".equals(broken.register("diskfail", "supersecret1", "io2").error),
+            "iofail: откат памяти — логин не остался занятым после сбоя записи");
+        check(!broken.login("diskfail", "supersecret1", "io").ok
+                && "invalid_credentials".equals(broken.login("diskfail", "supersecret1", "io2").error),
+            "iofail: несохранённый аккаунт не логинится (rollback подтверждён)");
+
+        /* === 11. [APP-T5] сбой записи tokens.json: login живого аккаунта не выдаёт
+           токен (save_failed) — клиент не получает ok по недослованному файлу === */
+        Path tokDir = Files.createTempDirectory("accounts-test-tokfail");
+        Accounts accTok = new Accounts(tokDir);
+        check(accTok.register("tokuser", "supersecret1", "tf").ok,
+            "tokfail: регистрация прошла (диск жив, токен записан)");
+        Files.createDirectory(tokDir.resolve("tokens.json.tmp")); /* tmp-путь занят каталогом — writeString падает */
+        Result lf = accTok.login("tokuser", "supersecret1", "tf");
+        check(!lf.ok && "save_failed".equals(lf.error),
+            "tokfail: сбой записи tokens.json → save_failed");
+        check(lf.token == null, "tokfail: токен при сбое записи не выдан");
 
         System.out.println("UNIT OK");
     }
