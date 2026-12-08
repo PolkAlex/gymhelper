@@ -379,6 +379,70 @@ try {
 } catch (e) {
     fails.push('юниты Strong-парсера не выполняются: ' + e.message);
 }
+
+/* [APP-T3] PWA-статика: манифест (валидный JSON, GymHelper, standalone, иконки на диске
+   с совпадающими PNG-размерами), мета index.html, гвард gymSwOff, network-only
+   /api/* и telegram-web-app.js в sw.js, офлайн-страница */
+try {
+    const idx = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8');
+    const sw = fs.readFileSync(path.join(root, 'web', 'sw.js'), 'utf8');
+    const man = JSON.parse(fs.readFileSync(path.join(root, 'web', 'manifest.webmanifest'), 'utf8'));
+
+    if (man.name !== 'GymHelper' || man.short_name !== 'GymHelper') {
+        fails.push('manifest: name/short_name должны быть GymHelper');
+    }
+    if (man.display !== 'standalone') fails.push('manifest: display должен быть standalone');
+    if (!man.start_url) fails.push('manifest: нет start_url');
+
+    /* PNG-размеры лежат в IHDR: магия + width/height big-endian по смещениям 16/20 */
+    function pngDims(file) {
+        const b = fs.readFileSync(file);
+        if (b.length < 24 || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
+        return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+    }
+    const icons = Array.isArray(man.icons) ? man.icons : [];
+    const has192 = icons.some(function (i) { return String(i.sizes).indexOf('192x192') >= 0; });
+    const has512 = icons.some(function (i) { return String(i.sizes).indexOf('512x512') >= 0 && i.purpose !== 'maskable'; });
+    const hasMask = icons.some(function (i) { return i.purpose === 'maskable' && String(i.sizes).indexOf('512x512') >= 0; });
+    if (!has192 || !has512 || !hasMask) fails.push('manifest: нужны иконки 192/512 + 512 maskable');
+    for (const ic of icons) {
+        const file = path.join(root, 'web', String(ic.src || '').replace(/^\//, ''));
+        if (!fs.existsSync(file)) { fails.push('manifest: нет файла иконки ' + ic.src); continue; }
+        const d = pngDims(file);
+        if (!d) { fails.push('manifest: ' + ic.src + ' — не PNG'); continue; }
+        const expected = String(ic.sizes).split('x').map(Number);
+        if (d.w !== expected[0] || d.h !== expected[1]) {
+            fails.push('manifest: ' + ic.src + ' — размер ' + d.w + 'x' + d.h + ', ожидался ' + ic.sizes);
+        }
+    }
+    const appleFile = path.join(root, 'web', 'icons', 'apple-touch-icon.png');
+    if (!fs.existsSync(appleFile)) {
+        fails.push('нет web/icons/apple-touch-icon.png (180)');
+    } else {
+        const d = pngDims(appleFile);
+        if (!d || d.w !== 180 || d.h !== 180) {
+            fails.push('apple-touch-icon.png: размер ' + (d ? d.w + 'x' + d.h : 'не PNG') + ', ожидался 180x180');
+        }
+    }
+
+    if (idx.indexOf('rel="manifest" href="/manifest.webmanifest"') < 0) fails.push('index.html: не подключён манифест');
+    const dark = idx.match(/<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="([^"]+)"/);
+    const light = idx.match(/<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="([^"]+)"/);
+    if (!dark || dark[1] !== '#101114') fails.push('index.html: нет theme-color тёмной темы #101114');
+    if (!light || light[1] !== '#f6f6f4') fails.push('index.html: нет theme-color светлой темы #f6f6f4');
+    if (idx.indexOf('rel="apple-touch-icon"') < 0) fails.push('index.html: нет apple-touch-icon');
+    if (idx.indexOf('name="apple-mobile-web-app-capable" content="yes"') < 0) fails.push('index.html: нет apple-mobile-web-app-capable');
+    if (idx.indexOf('gymSwOff') < 0) fails.push('index.html: нет гвара регистрации SW (gymSwOff) — e2e останется без защиты от cache-first');
+
+    if (!/CACHE_VERSION\s*=\s*'v\d+'/.test(sw)) fails.push('sw.js: нет константы CACHE_VERSION (v1+), бампится при релизах');
+    if (sw.indexOf("url.pathname === '/telegram-web-app.js'") < 0 || sw.indexOf("url.pathname.startsWith('/api/')") < 0) {
+        fails.push('sw.js: telegram-web-app.js и /api/* обязаны быть network-only');
+    }
+    if (sw.indexOf("OFFLINE_URL = '/offline.html'") < 0) fails.push('sw.js: офлайн-заглушка offline.html не подключена');
+    if (!fs.existsSync(path.join(root, 'web', 'offline.html'))) fails.push('нет web/offline.html');
+} catch (e) {
+    fails.push('PWA-статика не проверяется: ' + e.message);
+}
 if (fails.length) {
     console.error('ПРОВАЛ (' + fails.length + '):\n - ' + fails.join('\n - '));
     process.exit(1);
