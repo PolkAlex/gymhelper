@@ -26,6 +26,63 @@ const staticGzipCache = new Map();
 let trackedEvents = [];
 /* [UX-S16] режим отказа /api/card для негативного e2e (ставится /api/reset?cardfail=1) */
 let cardFail = false;
+/* [APP-S1] мок аккаунтов (зеркало Java Accounts/WebServer): in-memory, файлы не пишет.
+   Отличия от прода: данные пользователей общие (глобальный store тестового чата) —
+   в e2e это и нужно; initData:'' без Bearer резолвится как раньше (старые тесты не
+   ломаются), Bearer с невалидным токеном → 401 на всех /api/* */
+let accounts = {};      // login -> {id, salt, hash, created}
+let tokens = {};        // token -> {id, expiresAt}
+let authAttempts = {};  // 'ip|login' -> [timestamps]
+const AUTH_LIMIT = 5;
+const AUTH_WINDOW_MS = 60_000;
+
+function authIp(req) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (fwd) { const first = String(fwd).split(',')[0].trim(); if (first) return first; }
+    return (req.socket && req.socket.remoteAddress) || 'test';
+}
+function authRateAllow(ip, login, scope) {
+    const key = scope + '|' + ip + '|' + String(login || '').toLowerCase();
+    const now = Date.now();
+    const q = (authAttempts[key] || []).filter(function (t) { return t > now - AUTH_WINDOW_MS; });
+    if (q.length >= AUTH_LIMIT) { authAttempts[key] = q; return false; }
+    q.push(now);
+    authAttempts[key] = q;
+    return true;
+}
+function validLogin(l) { return typeof l === 'string' && /^[A-Za-z0-9_.-]{3,40}$/.test(l); }
+function validPass(p) { return typeof p === 'string' && p.length >= 8 && p.length <= 100; }
+function pbkdfHash(password, saltB64) {
+    return crypto.pbkdf2Sync(password, Buffer.from(saltB64, 'base64'), 120000, 32, 'sha256').toString('base64');
+}
+function newAccountId() {
+    for (;;) {
+        const id = 700000000 + Math.floor(Math.random() * 900000000);
+        if (!Object.values(accounts).some(function (a) { return a.id === id; })) return id;
+    }
+}
+function newToken() { return crypto.randomBytes(32).toString('base64url'); }
+function bearerToken(req) {
+    const h = req.headers['authorization'];
+    if (!h) return null;
+    const m = /^Bearer (.+)$/.exec(h);
+    return m ? m[1].trim() : '';
+}
+function resolveToken(token) {
+    const t = tokens[token];
+    if (!t) return -1;
+    if (t.expiresAt <= Date.now()) { delete tokens[token]; return -1; }
+    return t.id;
+}
+/* Bearer-guard: заголовок есть, но токен не резолвится → 401 (initData-путь не тронут) */
+function authReject(req, res) {
+    const bt = bearerToken(req);
+    if (bt !== null && resolveToken(bt) <= 0) {
+        sendJson(res, 401, { ok: false, error: 'unauthorized' });
+        return true;
+    }
+    return false;
+}
 
 const types = {
     '.html': 'text/html; charset=utf-8',
@@ -128,6 +185,10 @@ function handle(req, res) {
     if (req.method === 'POST' && url === '/api/reset') {
         store = initialStore();
         trackedEvents = [];
+        /* [APP-S1] аккаунты/токены тоже тестовое состояние — изоляция сценариев */
+        accounts = {};
+        tokens = {};
+        authAttempts = {};
         /* [UX-S16] /api/reset?cardfail=1 — сброс + /api/card отвечает 429
            (негативная ветка «Картинки»); обычный /api/reset флаг снимает */
         cardFail = (raw.split('?')[1] || '').indexOf('cardfail') >= 0;
@@ -140,6 +201,7 @@ function handle(req, res) {
     /* [ANA-T5] мок /api/track: события онбординга (прод: белой список имён + Stats.inc
        за валидацией initData; здесь подпись не проверяем, только собираем) */
     if (req.method === 'POST' && url === '/api/track') {
+        if (authReject(req, res)) return;
         let body = '';
         req.on('data', function (ch) { body += ch; });
         req.on('end', function () {
@@ -167,13 +229,70 @@ function handle(req, res) {
         sendJson(res, 200, { ok: true, uptimeSec: 42, chats: 1 });
         return;
     }
+    /* [APP-S1] мок /api/register|login|logout|me — семантика Java Accounts/WebServer */
+    if (req.method === 'POST' && (url === '/api/register' || url === '/api/login')) {
+        let body = '';
+        req.on('data', function (ch) { body += ch; });
+        req.on('end', function () {
+            let j;
+            try { j = JSON.parse(body); } catch (e) { sendJson(res, 400, { ok: false, error: 'bad_request' }); return; }
+            const login = j.login, password = j.password;
+            const ip = authIp(req);
+            if (!validLogin(login)) { sendJson(res, 400, { ok: false, error: 'bad_login' }); return; }
+            if (url === '/api/register' && !validPass(password)) { sendJson(res, 400, { ok: false, error: 'bad_password' }); return; }
+            if (!authRateAllow(ip, login, url === '/api/register' ? 'reg' : 'log')) { sendJson(res, 429, { ok: false, error: 'rate_limited' }); return; }
+            if (url === '/api/register') {
+                if (accounts[login]) { sendJson(res, 409, { ok: false, error: 'login_taken' }); return; }
+                const id = newAccountId();
+                const salt = crypto.randomBytes(16).toString('base64');
+                accounts[login] = { id: id, salt: salt, hash: pbkdfHash(password, salt), created: Date.now() };
+                const token = newToken();
+                tokens[token] = { id: id, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 };
+                sendJson(res, 200, { ok: true, token: token, id: id });
+                return;
+            }
+            const rec = accounts[login];
+            if (!rec || typeof password !== 'string' || pbkdfHash(password, rec.salt) !== rec.hash) {
+                sendJson(res, 401, { ok: false, error: 'invalid_credentials' });
+                return;
+            }
+            const token = newToken();
+            tokens[token] = { id: rec.id, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 };
+            sendJson(res, 200, { ok: true, token: token, id: rec.id });
+        });
+        return;
+    }
+    if (req.method === 'POST' && url === '/api/logout') {
+        let body = '';
+        req.on('data', function (ch) { body += ch; });
+        req.on('end', function () {
+            try {
+                const j = JSON.parse(body);
+                if (j && typeof j.token === 'string') delete tokens[j.token];
+                sendJson(res, 200, { ok: true });
+            } catch (e) {
+                sendJson(res, 400, { ok: false, error: 'bad_request' });
+            }
+        });
+        return;
+    }
+    if (req.method === 'GET' && url === '/api/me') {
+        const bt = bearerToken(req);
+        const id = bt ? resolveToken(bt) : -1;
+        if (id <= 0) { sendJson(res, 401, { ok: false, error: 'unauthorized' }); return; }
+        const login = Object.keys(accounts).find(function (l) { return accounts[l].id === id; }) || '';
+        sendJson(res, 200, { ok: true, id: id, login: login });
+        return;
+    }
     if (req.method === 'POST' && url === '/api/init') {
+        if (authReject(req, res)) return;
         sendJson(res, 200, { ok: true, userId: 1, rev: store.rev, botUsername: 'GymHelper_bot', data: store });
         return;
     }
     /* [UX-I16] мок /api/share: shareId создаётся лениво на завершённой тренировке,
        повторный вызов возвращает тот же (§4.2). Прод: WebServer.handleShare */
     if (req.method === 'POST' && url === '/api/share') {
+        if (authReject(req, res)) return;
         let body = '';
         req.on('data', function (ch) { body += ch; });
         req.on('end', function () {
@@ -200,6 +319,7 @@ function handle(req, res) {
        CardRender + data/cards + sendPhoto); здесь — фиксированный ok или отказ
        429 при cardFail (негативная ветка e2e) */
     if (req.method === 'POST' && url === '/api/card') {
+        if (authReject(req, res)) return;
         let body = '';
         req.on('data', function (ch) { body += ch; });
         req.on('end', function () {
@@ -232,6 +352,7 @@ function handle(req, res) {
         return;
     }
     if (req.method === 'POST' && url === '/api/save') {
+        if (authReject(req, res)) return;
         let body = '';
         req.on('data', function (ch) { body += ch; });
         req.on('end', function () {

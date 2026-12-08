@@ -68,7 +68,16 @@ tasks.register('botLogicTest', JavaExec) {
     mainClass = 'gym.BotLogicTest'
 }
 
-// проверка: gradlew check -> build + контрактный тест + юнит-тесты логики
+// юнит-тесты собственного входа [APP-S1]: tests/AccountsTest.java (PBKDF2/токены/TTL/
+// rate-limit; файлы во временных каталогах — data/ не трогается)
+tasks.register('accountsTest', JavaExec) {
+    group = 'verification'
+    description = 'Юнит-тесты Accounts (регистрация/логин/токены/rate-limit).'
+    classpath = sourceSets.contractTest.runtimeClasspath
+    mainClass = 'gym.AccountsTest'
+}
+
+// проверка: gradlew check -> build + контрактный тест + юнит-тесты (логика + Accounts)
 tasks.named('check') {
-    dependsOn 'contractTest', 'botLogicTest'
+    dependsOn 'contractTest', 'botLogicTest', 'accountsTest'
 }

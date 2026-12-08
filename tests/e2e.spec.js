@@ -8915,3 +8915,273 @@ test.describe('[FIT-T4] добор: соло-метрики, точки, про�
         await expect(page.locator('.mapcard .statgrid.map3 .sg')).toHaveCount(3);
     });
 });
+
+/* ============ [APP-S1] собственный вход вне Telegram (docs: эпик [APP-E1]) ============
+   Стаб server-test.js повторяет семантику Java WebServer/Accounts: initData:'' без
+   Bearer резолвится как раньше (старые тесты не ломаются); Bearer с невалидным
+   токеном → 401; /api/register|login|logout|me + rate-limit 5/мин — in-memory. */
+test.describe('[APP-S1] вход вне Telegram', function () {
+
+    const AU = 'e2euser';
+    const AP = 'supersecret1';
+
+    /* прод-семантика сервера: без initData/token /api/init отвечает 401 → экран входа.
+       Стаб намеренно принимает initData:'' (старые тесты не ломаются), поэтому 401
+       эмулируется перехватом ПЕРВОГО /api/init (times:1 — после регистрации/логина
+       init проходит к серверу уже с Bearer) */
+    async function openAuthScreen(page) {
+        await page.route('**/api/init', function (route) {
+            return route.fulfill({
+                status: 401,
+                contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: false, error: 'unauthorized' })
+            });
+        }, { times: 1 });
+        await page.goto('/');
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 10000 });
+    }
+
+    /* UI-регистрация: экран входа → вкладка «Регистрация» → поля → сабмит →
+       автологин (reload + init с Bearer) → приложение; возвращает токен */
+    async function registerViaUi(page, login) {
+        await openAuthScreen(page);
+        await page.locator('.authseg .seg-btn', { hasText: 'Регистрация' }).click();
+        await expect(page.locator('[data-act="authSubmit"]')).toHaveText('Создать аккаунт');
+        await page.locator('#aLogin').fill(login);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act="authSubmit"]').click();
+        /* успех: токен в localStorage → полный bootstrap → приложение */
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+        const tok = await page.evaluate(function () { return localStorage.getItem('gymToken'); });
+        if (!tok) throw new Error('gymToken не сохранён после регистрации');
+        return tok;
+    }
+
+    test('регистрация → автологин → save с Bearer → init возвращает те же данные; /api/me жив', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        const tok = await registerViaUi(page, AU);
+        /* /api/me по токену: id и логин совпадают */
+        const me = await page.evaluate(async function (t) {
+            const r = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + t } });
+            return { code: r.status, body: await r.json() };
+        }, tok);
+        if (me.code !== 200 || !me.body.ok || me.body.login !== AU) {
+            throw new Error('/api/me не тот: ' + JSON.stringify(me));
+        }
+        /* save с Bearer (как из приложения): создаём тренировку UI-путём */
+        await startAndPick(page, EX);
+        await page.locator('#mWeight').fill('50');
+        await page.locator('#mSets').fill('3');
+        await page.locator('#mReps').fill('10');
+        await page.locator('[data-act="saveEntry"]').click();
+        await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
+        /* init с Bearer возвращает те же данные (reload + boot-путь приложения) */
+        await page.reload();
+        await openApp(page);
+        await expect(page.locator('.pcard', { hasText: EX }).first()).toBeVisible({ timeout: 10000 });
+        const st = await (await request.get('/api/state')).json();
+        if (!st.workouts || !st.workouts.length) throw new Error('save с Bearer не доехал до стаба');
+    });
+
+    test('вход: неверный пароль → человекочитаемая ошибка; логин занят → 409-текст', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerViaUi(page, AU);
+        /* выход: Настройки → «Выход из аккаунта» → экран входа, токен снят */
+        await page.locator('.topbar [data-act="openSettings"]').click();
+        await expect(page.locator('[data-act="settingsLogout"]')).toBeVisible({ timeout: 5000 });
+        await page.locator('[data-act="settingsLogout"]').click();
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+        if (await page.evaluate(function () { return localStorage.getItem('gymToken'); }) !== null) {
+            throw new Error('выход не снял gymToken');
+        }
+        /* вкладка «Вход»: неверный пароль → 401-текст */
+        await page.locator('#aLogin').fill(AU);
+        await page.locator('#aPass').fill('wrong-pass-123');
+        await page.locator('[data-act="authSubmit"]').click();
+        await expect(page.locator('.aerr')).toHaveText('Неверный логин или пароль.', { timeout: 5000 });
+        /* вкладка «Регистрация» с тем же логином → 409-текст; логин сохранён в поле */
+        await page.locator('.authseg .seg-btn', { hasText: 'Регистрация' }).click();
+        await expect(page.locator('#aLogin')).toHaveValue(AU);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act="authSubmit"]').click();
+        await expect(page.locator('.aerr')).toHaveText('Логин занят — придумай другой.', { timeout: 5000 });
+        /* переключение вкладки сбрасывает ошибку */
+        await page.locator('.authseg .seg-btn', { hasText: 'Вход' }).click();
+        await expect(page.locator('.aerr')).toHaveCount(0);
+    });
+
+    test('rate-limit: 5 логинов подряд ok, 6-й → 429 (стаб считает, зеркалит Java)', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await page.goto('/');
+        const codes = await page.evaluate(async function () {
+            const reg = await fetch('/api/register', { method: 'POST', body: JSON.stringify({ login: 'rluser', password: 'supersecret1' }) });
+            if (reg.status !== 200) return [reg.status];
+            const out = [];
+            for (let i = 0; i < 6; i++) {
+                const r = await fetch('/api/login', { method: 'POST', body: JSON.stringify({ login: 'rluser', password: 'supersecret1' }) });
+                out.push(r.status);
+            }
+            return out;
+        });
+        if (codes.length === 1) throw new Error('регистрация не удалась: ' + codes[0]);
+        const bad = [];
+        for (let i = 0; i < 6; i++) {
+            const want = i < 5 ? 200 : 429;
+            if (codes[i] !== want) bad.push('#' + (i + 1) + '=' + codes[i] + (', ждали ' + want));
+        }
+        if (bad.length) throw new Error('rate-limit: ' + bad.join('; '));
+        /* /api/me с невалидным Bearer → 401 (после rate-limit токены живы, проверяем чужой) */
+        const code = await page.evaluate(async function () {
+            const r = await fetch('/api/me', { headers: { 'Authorization': 'Bearer bogus-token' } });
+            return r.status;
+        });
+        if (code !== 401) throw new Error('/api/me с bogus-токеном: ' + code + ', ждали 401');
+    });
+
+    test('logout отзывает токен на сервере: save со старым Bearer → 401', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        const tok = await registerViaUi(page, AU);
+        /* выход через Настройки (UI-путь: ACTION зовёт /api/logout и снимает токен локально) */
+        await page.locator('.topbar [data-act="openSettings"]').click();
+        await page.locator('[data-act="settingsLogout"]').click();
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+        /* старый токен больше не работает: save и init с ним → 401 */
+        const res = await page.evaluate(async function (t) {
+            const save = await fetch('/api/save', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + t },
+                body: JSON.stringify({ initData: '', rev: 0, data: { workouts: [] } })
+            });
+            const init = await fetch('/api/init', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + t },
+                body: JSON.stringify({ initData: '' })
+            });
+            return { save: save.status, init: init.status };
+        }, tok);
+        if (res.save !== 401 || res.init !== 401) {
+            throw new Error('старый токен не отозван: ' + JSON.stringify(res));
+        }
+        /* повторный вход с тем же аккаунтом работает (данные аккаунта на месте) */
+        await page.locator('#aLogin').fill(AU);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act="authSubmit"]').click();
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+    });
+
+    /* [APP-S1 добор тестера] 3 неверных пароля подряд (в пределах rate-limit 5/мин):
+       ошибка каждый раз, бюджет не исчерпан; 4-я попытка с верным паролем — успех */
+    test('вход: 3 неверных пароля подряд — ошибка; 4-я попытка верная — успех', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerViaUi(page, AU);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await page.locator('[data-act=settingsLogout]').click();
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+        for (let i = 0; i < 3; i++) {
+            const done = page.waitForResponse(function (r) { return r.url().indexOf('/api/login') >= 0; });
+            /* маркер перерендера authcard ДО клика: renderAuthScreen пересоздаёт поле,
+               сентинел исчезает ровно на перерендере (значение не маркер: WebKit-autofill
+               может возвращать пароль в новое поле) */
+            await page.evaluate(function () { document.getElementById('aPass').__old = 1; });
+            await page.locator('#aLogin').fill(AU);
+            await page.locator('#aPass').fill('wrong-pass-' + i);
+            await page.locator('[data-act=authSubmit]').click();
+            expect((await done).status()).toBe(401);
+            await page.waitForFunction(function () {
+                const el = document.getElementById('aPass');
+                return !!el && el.__old !== 1;
+            }, { timeout: 5000 });
+        }
+        const okLogin = page.waitForResponse(function (r) { return r.url().indexOf('/api/login') >= 0; });
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act=authSubmit]').click();
+        expect((await okLogin).status()).toBe(200);
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+    });
+
+    /* [APP-S1 добор тестера] Telegram-путь: непустой initData (fallback tgWebAppData из
+       hash, как в реальном запуске из бота) — вход-экран НЕ показывается (boot:
+       else-if (!INIT) — в Telegram авторизация initData), «Выход из аккаунта» тоже нет */
+    test('Telegram-путь: непустой initData — без вход-экрана и без выхода в Настройках', async ({ page, request }) => {
+        await page.goto('/#tgWebAppData=user%3D%257B%2522id%2522%253A42%257D');
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+        await expect(page.locator('.authcard')).toHaveCount(0);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await expect(page.locator('[data-act=settingsLogout]')).toHaveCount(0);
+    });
+
+    /* [APP-S1 добор тестера] «Выход из аккаунта» виден ТОЛЬКО в токен-режиме:
+       в стаб-режиме (initData:'' принят, токена нет) строки нет; после регистрации —
+       есть, с мета-строкой логина */
+    test('выход из аккаунта в Настройках виден только в токен-режиме', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await openApp(page);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await expect(page.locator('[data-act=settingsLogout]')).toHaveCount(0);
+        await registerViaUi(page, AU);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await expect(page.locator('[data-act=settingsLogout]')).toHaveCount(1);
+        await expect(page.locator('#app')).toContainText('Вход по логину', { timeout: 5000 });
+    });
+
+    /* [APP-S1 добор тестера] экран входа: 320px без overflow, тёмная тема рендерится,
+       Enter в логине переводит фокус в пароль, Enter в пароле сабмитит (без <form>) */
+    test('экран входа: 320px без overflow, тёмная тема, Enter-фокус и Enter-сабмит', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerViaUi(page, AU);
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await page.locator('[data-act=settingsLogout]').click();
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.addInitScript(function () {
+            try { localStorage.setItem('gymTheme', 'dark'); } catch (e) { /* noop */ }
+        });
+        await openAuthScreen(page);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+        const ov = await page.evaluate(function () {
+            const vw = window.innerWidth, bad = [];
+            ['.authcard', '.authseg', '#aLogin', '#aPass', '[data-act=authSubmit]'].forEach(function (sel) {
+                document.querySelectorAll(sel).forEach(function (el) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) bad.push(sel);
+                });
+            });
+            return { sw: document.documentElement.scrollWidth, vw: vw, bad: bad };
+        });
+        expect(ov.sw).toBeLessThanOrEqual(ov.vw + 1);
+        expect(ov.bad).toEqual([]);
+        /* Enter в логине → фокус в пароль; Enter в пароле → сабмит и вход */
+        await page.locator('#aLogin').fill(AU);
+        await page.locator('#aLogin').press('Enter');
+        const focus = await page.evaluate(function () { return document.activeElement && document.activeElement.id; });
+        if (focus !== 'aPass') throw new Error('Enter в логине не перевёл фокус в пароль: ' + focus);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('#aPass').press('Enter');
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+    });
+
+    /* [APP-S1 добор тестера] XSS-проба: логин-инъекция при регистрации → сервер 400
+       bad_login, esc() на экране — текст не интерпретируется как разметка */
+    test('XSS-проба: логин-инъекция при регистрации — bad_login, esc() не интерпретирует', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        const dialogs = [];
+        page.on('dialog', function (d) { dialogs.push(d.type()); return d.dismiss().catch(function () { /* noop */ }); });
+        await openAuthScreen(page);
+        await page.locator('.authseg .seg-btn', { hasText: 'Регистрация' }).click();
+        const inj = '<img src=x onerror=window.__xss=1>';
+        await page.locator('#aLogin').fill(inj);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act=authSubmit]').click();
+        await expect(page.locator('.aerr')).toHaveText('Проверь логин (3–40 символов: буквы, цифры, . _ -) и пароль (от 8 символов).', { timeout: 5000 });
+        const xss = await page.evaluate(function () {
+            return { xss: window.__xss, rawImg: document.querySelector('.authcard').innerHTML.indexOf('<img') >= 0 };
+        });
+        if (xss.xss !== undefined) throw new Error('onerror исполнился: XSS');
+        if (xss.rawImg) throw new Error('разметка интерпретирована внутри .authcard');
+        if (dialogs.length) throw new Error('диалоги: ' + dialogs.join(','));
+        /* инъекция осталась в поле как текст */
+        expect(await page.locator('#aLogin').inputValue()).toBe(inj);
+    });
+});
+
+/* [APP-S1] CI retrigger marker (05.12.2026): PR #442 не получил ран при opened/synchronize */
