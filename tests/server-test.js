@@ -91,7 +91,8 @@ const types = {
     '.json': 'application/json; charset=utf-8',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
-    '.png': 'image/png'
+    '.png': 'image/png',
+    '.webmanifest': 'application/manifest+json' /* [APP-T3] PWA-манифест */
 };
 
 function sendJson(res, code, obj) {
@@ -433,11 +434,16 @@ function handle(req, res) {
        на ?v= версионной статики), остальная статика — годовой immutable (JS/CSS с ?v=-бампом
        + неизменяемые img/ассеты); раньше: /img/ и /landing/assets/ — неделя [EXR-T6],
        прочее — no-store.
+       [APP-T3] sw.js — тоже no-cache, зеркало прод-WebServer: воркер обязан
+       ре-валидироваться при каждом заходе (immutable здесь = навсегда старый воркер);
+       манифест/иконки/offline.html — по общим правилам (.html no-cache, остальное immutable).
        [EXR-T7] зеркало прод-gzip: клиенту с Accept-Encoding: gzip текстовая статика
        сжимается (Content-Encoding: gzip + Vary, Content-Length — сжатого размера), без
        Accept-Encoding — сырые байты; картинки и HEAD — без сжатия */
     const ct = types[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    const cc = ('/' + rel).endsWith('.html') ? 'no-cache' : 'public, max-age=31536000, immutable';
+    const cc = ('/' + rel).endsWith('.html') || rel === 'sw.js'
+        ? 'no-cache'
+        : 'public, max-age=31536000, immutable';
     /* gzipSync крупной статики блокирует однопоточный мок на каждый запрос (на CI —
        десятки мс × десятки загрузок страниц) — байты из кэша, как в prod */
     let staticRaw = staticGzipCache.get('raw:' + rel);
