@@ -57,6 +57,9 @@ C:\Users\Lenovo\gymhelper-play\
 
 ```powershell
 # 0) один раз: положить пароли в переменные окружения сессии
+#    ⚠️ не вставляй пароль в команды в открытом виде — PowerShell (PSReadLine)
+#    пишет history в файл на диске; сначала $pass = Read-Host -AsSecureString
+#    или скопируй в переменную из менеджера паролей
 $pass = "<пароль из PASSWORDS.txt>"
 $env:JAVA_HOME = "C:\Users\Lenovo\.jdks\corretto-17.0.11"
 $env:BUBBLEWRAP_KEYSTORE_PASSWORD = $pass
