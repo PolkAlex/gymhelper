@@ -33,6 +33,11 @@ description: Деплой GymHelper на прод (VPS, Docker). Использ�
    Последний ран на main — success. **Ранний pull запрещён**: до завершения Docker
    job `docker compose pull` молча вытянет старый образ («Already exists»).
 
+   Перед merge — PWA-чек [APP-T3]: если релиз правил `web/sw.js`, `web/offline.html`,
+   `web/manifest.webmanifest` или менял иконку под старым именем (`web/icons/*`) —
+   убедиться, что забамплен `CACHE_VERSION` в `sw.js` (иначе пользователи останутся
+   на старом воркере до года; конвенция — AGENTS.md, docs/static-caching.md).
+
 2) Обновить контейнер на VPS:
 
    ```powershell

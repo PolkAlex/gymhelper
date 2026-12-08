@@ -1213,8 +1213,15 @@ public final class WebServer {
            неизменяемыми именами) — годовой immutable-кэш. Раньше вся статика была
            no-store: Mini App перекачивал ~660KB при каждом открытии (UX-B17).
            Релиз без бампа ?v= = устаревшая статика у пользователей до истечения max-age —
-           docs/static-caching.md, контроль — ревьюер */
-        String cachePolicy = path.endsWith(".html")
+           docs/static-caching.md, контроль — ревьюер.
+           [APP-T3] исключения — sw.js и manifest.webmanifest: service worker обязан
+           ре-валидироваться при каждом заходе, иначе застрявший на год immutable-воркер
+           навсегда держит у клиентов старую схему кэша (грабль immutable-кэша v66);
+           манифест — входная точка PWA (~450 Б, ре-валидация дешёвая), его no-cache
+           заодно делает фоновое обновление SW-кэша реальным (см. шапку web/sw.js).
+           Иконки — long-cache по конвенции «новая иконка = новое имя файла». */
+        String cachePolicy = path.endsWith(".html") || path.equals("/sw.js")
+            || path.endsWith(".webmanifest")
             ? "no-cache"
             : "public, max-age=31536000, immutable";
         /* [EXR-T7] gzip-клиенту текстовая статика отдаётся сжатой — из кэша байтов (precompressed:
@@ -1244,6 +1251,8 @@ public final class WebServer {
         if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
         if (p.endsWith(".ico")) return "image/x-icon";
         if (p.endsWith(".json")) return "application/json; charset=utf-8";
+        /* [APP-T3] PWA-манифест */
+        if (p.endsWith(".webmanifest")) return "application/manifest+json";
         return "application/octet-stream";
     }
 

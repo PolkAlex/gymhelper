@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>🏋️ Дневник тренировок</title>
+<!-- [APP-T3] PWA: манифест, тема браузера/ОС по системной схеме (цвета --bg из style.css),
+     иконка домашнего экрана iOS и standalone-режим. apple-touch-icon — без ?v=: имя файла
+     неизменяемо, замена иконки = новый файл (бамп вручную при редизайне). -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101114">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f4">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GymHelper">
 <script src="telegram-web-app.js"></script>
 <link rel="stylesheet" href="style.css?v=59">
 </head>
@@ -28,5 +37,25 @@
 <script src="importstrong.js?v=1"></script>
 <script src="bodymap.js?v=1"></script>
 <script src="app.js?v=73"></script>
+<!-- [APP-T3] регистрация service worker (офлайн-оболочка, web/sw.js).
+     ГВАРД ДЛЯ E2E (выбранная схема, см. sw.js): e2e-сетап (tests/e2e.spec.js,
+     addInitScript) ставит localStorage gymSwOff=1 ДО загрузки страницы — SW в
+     прогонах не регистрируется и cache-first не ломает тесты устаревшей статикой
+     и route-моками /api/*. Параметр ?swOff=1 — ручной дубль гвара. Ошибки
+     регистрации глушатся (file:// и старые webview без SW не должны шуметь). -->
+<script>
+(function () {
+    try {
+        var off = false;
+        try {
+            off = localStorage.getItem('gymSwOff') === '1' || /[?&]swOff=1/.test(location.search);
+        } catch (e) { /* localStorage недоступен — регистрируем как обычно */ }
+        if (off || !('serviceWorker' in navigator)) return;
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function () { /* no-op */ });
+        });
+    } catch (e) { /* no-op */ }
+})();
+</script>
 </body>
 </html>

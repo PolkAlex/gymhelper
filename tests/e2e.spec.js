@@ -21,6 +21,10 @@ test.beforeEach(async function ({ context }) {
             /* [UX-T55] шаг cadence существующим — один раз: в тестах «уже спрошен»
                (сценарии самого шага снимают флаг вторым initScript) */
             localStorage.setItem('gymCadenceAsk', '1');
+            /* [APP-T3] гвард service worker: SW в e2e не регистрируется — cache-first
+               не отдаёт устаревшую статику между прогонами и не глотает route-моки
+               /api/* (решение описано в комментарии регистрации в index.html) */
+            localStorage.setItem('gymSwOff', '1');
         } catch (e) { /* noop */ }
     });
 });
@@ -5310,6 +5314,9 @@ async function cleanOnb(page) {
             if (sessionStorage.getItem('__onbCleaned')) return;
             sessionStorage.setItem('__onbCleaned', '1');
             localStorage.clear();
+            /* [APP-T3] clear() стирает гвард из общего сетапа — ставим обратно,
+               иначе в онбординг-тестах регистрируется service worker */
+            localStorage.setItem('gymSwOff', '1');
         } catch (e) { /* noop */ }
     });
 }
@@ -6636,6 +6643,164 @@ test.describe('UX-B17: кэш и gzip статики', function () {
         if (body.length !== 0) throw new Error('HEAD вернул тело: ' + body.length + ' байт');
         if (!h.headers()['content-type']) throw new Error('HEAD без Content-Type');
         if (!h.headers()['cache-control']) throw new Error('HEAD без Cache-Control');
+    });
+});
+
+/* ===== [APP-T3] PWA: манифест, иконки, meta, service worker (офлайн-оболочка) ===== */
+test.describe('[APP-T3] PWA: манифест, иконки, meta, service worker', function () {
+
+    test('index.html подключает манифест, theme-color (тёмная/светлая) и apple-мету', async ({ request }) => {
+        const r = await request.get('/');
+        if (r.status() !== 200) throw new Error('GET / — ' + r.status());
+        const html = await r.text();
+        if (html.indexOf('rel="manifest" href="/manifest.webmanifest"') < 0) {
+            throw new Error('index.html: нет ссылки на манифест');
+        }
+        if (!/<meta name="theme-color" media="\(prefers-color-scheme: dark\)" content="#101114">/.test(html)) {
+            throw new Error('index.html: нет theme-color тёмной темы #101114');
+        }
+        if (!/<meta name="theme-color" media="\(prefers-color-scheme: light\)" content="#f6f6f4">/.test(html)) {
+            throw new Error('index.html: нет theme-color светлой темы #f6f6f4');
+        }
+        if (html.indexOf('rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png"') < 0) {
+            throw new Error('index.html: нет apple-touch-icon 180');
+        }
+        if (html.indexOf('name="apple-mobile-web-app-capable" content="yes"') < 0) {
+            throw new Error('index.html: нет apple-mobile-web-app-capable');
+        }
+        /* acceptance: подключается не только манифест, но и регистрация SW */
+        if (html.indexOf("navigator.serviceWorker.register('/sw.js')") < 0) {
+            throw new Error("index.html: нет вызова navigator.serviceWorker.register('/sw.js')");
+        }
+        /* гвард e2e: регистрация SW выключается флагом gymSwOff (ставится в addInitScript
+           beforeEach — cache-first воркера не должен ломать тесты и route-моки /api/*) */
+        if (html.indexOf('gymSwOff') < 0) throw new Error('index.html: нет гвара gymSwOff');
+    });
+
+    test('sw.js отдаётся с Cache-Control no-cache (воркер не должен застрять в immutable-кэше) и network-only /api/*', async ({ request }) => {
+        const r = await request.get('/sw.js');
+        if (r.status() !== 200) throw new Error('GET /sw.js — ' + r.status());
+        const cc = r.headers()['cache-control'] || '';
+        if (cc !== 'no-cache') throw new Error('sw.js cache-control: ' + JSON.stringify(cc) + ', ожидался no-cache');
+        const ct = r.headers()['content-type'] || '';
+        if (ct.indexOf('application/javascript') !== 0) throw new Error('sw.js content-type: ' + JSON.stringify(ct));
+        const body = await r.text();
+        if (!/CACHE_VERSION\s*=\s*'v\d+'/.test(body)) throw new Error('sw.js: нет константы CACHE_VERSION');
+        if (body.indexOf("startsWith('/api/')") < 0 || body.indexOf("'/telegram-web-app.js'") < 0) {
+            throw new Error('sw.js: нет network-only для /api/* и telegram-web-app.js');
+        }
+        if (body.indexOf('/offline.html') < 0) throw new Error('sw.js: не подключена офлайн-заглушка');
+    });
+
+    test('manifest.webmanifest — application/manifest+json, GymHelper standalone; иконки 200 + image/png', async ({ request }) => {
+        const r = await request.get('/manifest.webmanifest');
+        if (r.status() !== 200) throw new Error('GET /manifest.webmanifest — ' + r.status());
+        if ((r.headers()['content-type'] || '').indexOf('application/manifest+json') !== 0) {
+            throw new Error('content-type: ' + JSON.stringify(r.headers()['content-type']) + ', ожидался application/manifest+json');
+        }
+        /* [APP-T3 ревью №2] манифест — входная точка PWA: ре-валидация, не immutable */
+        if (r.headers()['cache-control'] !== 'no-cache') {
+            throw new Error('manifest cache-control: ' + JSON.stringify(r.headers()['cache-control']) + ', ожидался no-cache');
+        }
+        const man = JSON.parse(await r.text());
+        if (man.name !== 'GymHelper' || man.short_name !== 'GymHelper') {
+            throw new Error('name/short_name: ' + JSON.stringify([man.name, man.short_name]));
+        }
+        if (man.display !== 'standalone') throw new Error('display: ' + JSON.stringify(man.display));
+        /* acceptance «цвета Amber Glass»: тёмная плитка #101114 — та же, что theme-color
+           тёмной темы в index.html */
+        if (man.background_color !== '#101114' || man.theme_color !== '#101114') {
+            throw new Error('цвета манифеста: ' + JSON.stringify([man.background_color, man.theme_color])
+                + ', ожидался #101114 (Amber Glass)');
+        }
+        const srcs = (man.icons || []).map(function (i) { return i.src; });
+        if (!srcs.includes('/icons/icon-192.png') || !srcs.includes('/icons/icon-512.png')
+            || !srcs.includes('/icons/maskable-512.png')) {
+            throw new Error('в манифесте нет иконок 192/512/maskable: ' + JSON.stringify(srcs));
+        }
+        for (const src of srcs) {
+            const ic = await request.get(src);
+            if (ic.status() !== 200) throw new Error('GET ' + src + ' — ' + ic.status());
+            if ((ic.headers()['content-type'] || '').indexOf('image/png') !== 0) {
+                throw new Error(src + ' content-type: ' + JSON.stringify(ic.headers()['content-type']));
+            }
+        }
+        const apple = await request.get('/icons/apple-touch-icon.png');
+        if (apple.status() !== 200) throw new Error('GET /icons/apple-touch-icon.png — ' + apple.status());
+    });
+
+    test('offline.html — 200, html, самодостаточная (без script/link/img — работает при отключённой сети)', async ({ request }) => {
+        const r = await request.get('/offline.html');
+        if (r.status() !== 200) throw new Error('GET /offline.html — ' + r.status());
+        if ((r.headers()['content-type'] || '').indexOf('text/html') !== 0) {
+            throw new Error('content-type: ' + JSON.stringify(r.headers()['content-type']));
+        }
+        const body = await r.text();
+        if (/<script|<link|<img/i.test(body)) throw new Error('offline.html тянет внешние ресурсы — не переживёт офлайн');
+        if (body.indexOf('Нет соединения') < 0) throw new Error('offline.html: нет заголовка заглушки');
+    });
+
+    /* поведенческий acceptance гварда: общий beforeEach ставит gymSwOff=1 — воркера быть
+       не должно ни в одном прогоне (иначе cache-first молча ломает соседние тесты) */
+    test('гвард: при gymSwOff=1 service worker не регистрируется', async ({ page }) => {
+        await page.goto('/');
+        const swOk = await page.evaluate(function () { return 'serviceWorker' in navigator; });
+        test.skip(!swOk, 'service worker не поддерживается этим движком');
+        /* регистрация вешается на window load: goto уже дождался load — даём тик */
+        await page.waitForTimeout(1500);
+        const n = await page.evaluate(function () {
+            return navigator.serviceWorker.getRegistrations().then(function (regs) { return regs.length; });
+        });
+        if (n !== 0) throw new Error('при gymSwOff=1 зарегистрировано SW: ' + n + ' — гвард сломан');
+    });
+
+    /* поведенческий acceptance SW: офлайн — статика из cache-first, навигация — заглушка */
+    test('SW офлайн: статика из кэша, навигация без сети отдаёт offline.html («Нет соединения»)', async ({ page }) => {
+        /* второй initScript отрабатывает ПОСЛЕ общего (beforeEach) и снимает гвард —
+           здесь нужен настоящий service worker */
+        await page.addInitScript(function () {
+            try { localStorage.setItem('gymSwOff', '0'); } catch (e) { /* noop */ }
+        });
+        await page.goto('/');
+        const swOk = await page.evaluate(function () {
+            if (!('serviceWorker' in navigator)) return false;
+            return navigator.serviceWorker.ready.then(function () { return true; })
+                .catch(function () { return false; });
+        });
+        test.skip(!swOk, 'service worker не поддерживается этим движком');
+        /* ждём активного воркера, контролирующего страницу (install → skipWaiting → claim) */
+        await page.evaluate(function () {
+            return new Promise(function (resolve) {
+                if (navigator.serviceWorker.controller) return resolve();
+                navigator.serviceWorker.addEventListener('controllerchange', function () { resolve(); });
+                setTimeout(resolve, 5000); /* страховка */
+            });
+        });
+        /* URL статики и имя кэша берём из живой страницы — не ломается от бампа ?v=
+           и CACHE_VERSION */
+        const target = await page.evaluate(function () {
+            const s = Array.prototype.slice.call(document.querySelectorAll('script[src]'))
+                .map(function (x) { return x.getAttribute('src'); })
+                .filter(function (u) { return u.split('?')[0] === 'app.js'; })[0]; /* точное имя: 'telegram-web-app.js' тоже содержит 'app.js' как подстроку */
+            return caches.keys().then(function (keys) {
+                return { src: s, cache: keys.filter(function (n) { return n.indexOf('gym-static-') === 0; })[0] };
+            });
+        });
+        if (!target.src || !target.cache) {
+            throw new Error('нет app.js в DOM или gym-static-кэша: ' + JSON.stringify(target));
+        }
+        /* детерминированно кладём статику в SW-кэш, пока сеть жива */
+        await page.evaluate(function (t) {
+            return caches.open(t.cache).then(function (c) { return c.add(t.src); });
+        }, target);
+        /* рвём сеть: статика приходит из cache-first, навигация — офлайн-заглушка */
+        await page.context().setOffline(true);
+        const fromCache = await page.evaluate(function (u) {
+            return fetch(u).then(function (r) { return r.ok; }).catch(function () { return false; });
+        }, target.src);
+        if (!fromCache) throw new Error('офлайн fetch ' + target.src + ' не отдался из SW-кэша');
+        await page.goto('/');
+        await expect(page.locator('h1', { hasText: 'Нет соединения' })).toBeVisible();
     });
 });
 
