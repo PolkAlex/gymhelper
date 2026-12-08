@@ -1220,9 +1220,14 @@ public final class WebServer {
            навсегда держит у клиентов старую схему кэша (грабль immutable-кэша v66);
            манифест — входная точка PWA (~450 Б, ре-валидация дешёвая), его no-cache
            заодно делает фоновое обновление SW-кэша реальным (см. шапку web/sw.js).
-           Иконки — long-cache по конвенции «новая иконка = новое имя файла». */
+           Иконки — long-cache по конвенции «новая иконка = новое имя файла».
+           [APP-T4] /.well-known/assetlinks.json — тоже no-cache: Digital Asset Links для
+           Android TWA пере-читается Google/Android при проверке App Links и меняется при
+           смене ключа подписи — годовой immutable-кэш сломал бы смену ключа (старый
+           fingerprint висел бы у ресолверов до года). */
         String cachePolicy = path.endsWith(".html") || path.equals("/sw.js")
             || path.endsWith(".webmanifest")
+            || path.equals("/.well-known/assetlinks.json") /* [APP-T4]: DAL меняется при смене ключа подписи */
             ? "no-cache"
             : "public, max-age=31536000, immutable";
         /* [EXR-T7] gzip-клиенту текстовая статика отдаётся сжатой — из кэша байтов (precompressed:

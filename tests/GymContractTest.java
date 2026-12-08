@@ -1201,6 +1201,55 @@ public class GymContractTest {
             throw new AssertionError("CONTRACT FAIL: traversal " + travErr);
         }
 
+        /* [APP-T4] Android TWA: /.well-known/assetlinks.json — Digital Asset Links для
+           App Links (пакет com.polkalex.gymhelper). Точка в имени каталога .well-known —
+           НЕ traversal: гвард запрещает только сегменты «..». Файл меняется при смене
+           ключа подписи — кэш no-cache, Content-Type application/json. Реальный
+           WebServer на эфемерном порту. */
+        try {
+            java.nio.file.Path tmpA = java.nio.file.Files.createTempDirectory("gymalink");
+            java.nio.file.Files.createDirectories(tmpA.resolve(".well-known"));
+            java.nio.file.Files.writeString(tmpA.resolve(".well-known").resolve("assetlinks.json"),
+                "[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"android_app\",\"package_name\":\"com.polkalex.gymhelper\",\"sha256_cert_fingerprints\":[\"AA:BB\"]}}]",
+                java.nio.charset.StandardCharsets.UTF_8);
+            Storage stA = new Storage(tmpA);
+            WebServer wsA = new WebServer("contract-test-token", stA, tmpA, new Stats(tmpA.resolve("stats.json")));
+            java.net.ServerSocket probeA = new java.net.ServerSocket(0);
+            int portA = probeA.getLocalPort();
+            probeA.close();
+            wsA.start(portA);
+
+            java.net.http.HttpResponse<String> dal = get(portA, "/.well-known/assetlinks.json");
+            check(dal.statusCode() == 200, "assetlinks: GET /.well-known/assetlinks.json — 200, а не " + dal.statusCode());
+            check(dal.headers().firstValue("Content-Type").orElse("").startsWith("application/json"),
+                "assetlinks: Content-Type application/json, а не " + dal.headers().firstValue("Content-Type").orElse("—"));
+            check("no-cache".equals(dal.headers().firstValue("Cache-Control").orElse(null)),
+                "assetlinks: Cache-Control no-cache (меняется при смене ключа), а не "
+                    + dal.headers().firstValue("Cache-Control").orElse("—"));
+            java.util.List<Object> statements = Json.list(Json.parse(dal.body()));
+            check(statements != null && statements.size() == 1,
+                "assetlinks: массив из одного statement, а не " + (statements == null ? "null" : statements.size()));
+            Map<String, Object> st0 = statements == null || statements.isEmpty() ? null : Json.map(statements.get(0));
+            check(st0 != null, "assetlinks: statement читается как объект");
+            java.util.List<Object> rel = st0 == null ? null : Json.list(st0.get("relation"));
+            check(rel != null && rel.contains("delegate_permission/common.handle_all_urls"),
+                "assetlinks: relation содержит delegate_permission/common.handle_all_urls");
+            Map<String, Object> tgt = st0 == null ? null : Json.map(st0.get("target"));
+            check(tgt != null && "android_app".equals(Json.str(tgt, "namespace")),
+                "assetlinks: target.namespace=android_app");
+            check(tgt != null && "com.polkalex.gymhelper".equals(Json.str(tgt, "package_name")),
+                "assetlinks: package_name=com.polkalex.gymhelper (решение [APP-T4])");
+
+            /* каталог без файла и traversal-путь — по-прежнему 404 (точка в имени — не «..») */
+            check(get(portA, "/.well-known/").statusCode() == 404,
+                "assetlinks: GET /.well-known/ (каталог) — 404");
+            check(rawStatus(portA, "/.well-known/%2e%2e/assetlinks.json") == 404,
+                "assetlinks: traversal /.well-known/%2e%2e/assetlinks.json — 404");
+        } catch (Exception alErr) {
+            throw new AssertionError("CONTRACT FAIL: assetlinks " + alErr);
+        }
+
+
         /* [CNT-T1] лендинг: GET /landing, /landing/ и /landing/index.html отдают
            web/landing/index.html (безредиректный рерайт, как у / и /app), просмотры
            считаются анонимным счётчиком landingViews (агрегат без ПДн, /stats) — ровно
