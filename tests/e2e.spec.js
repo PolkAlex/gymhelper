@@ -469,11 +469,14 @@ test.describe('GymHelper e2e', function () {
        ещё не создан ([PRO-T4]); с хэндлом строка есть, тап уходит на профиль без собаки
        (в тестовом браузере — window.open → popup, т.к. Telegram.WebApp нет) */
     test('[PRO-T5] Настройки: «Мы в Instagram» скрыта без хэндла, с хэндлом ведёт на профиль', async ({ page }) => {
+        /* прод-константа = gym___helper (владелец 08.12): ветку «скрыта» проверяем явным
+           пустым швом — гасим хэндл ДО загрузки app.js */
+        await page.addInitScript(function () { window.GYM_INSTAGRAM_HANDLE = ''; });
         await openApp(page);
         await page.locator('[aria-label="Настройки"]').click();
         await expect(page.locator('.tb-title')).toContainText('Настройки', { timeout: 5000 });
         await expect(page.locator('#app button', { hasText: 'Мы в Instagram' })).toHaveCount(0);
-        /* хэндл до загрузки app.js — продовый шов после [PRO-T4] (константа читает window) */
+        /* хэндл до загрузки app.js — шов константы (window.GYM_INSTAGRAM_HANDLE) */
         await page.addInitScript(function () { window.GYM_INSTAGRAM_HANDLE = '@gymhelper.app'; });
         await page.goto('/');
         await page.locator('[aria-label="Настройки"]').click();
