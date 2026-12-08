@@ -1,4 +1,3 @@
-'result strict';
 /* [PRO-T6] Reels-пакет №1 «Дневник за 20 секунд» — рендер: скринкаст Mini App (путь Б).
    Запуск из корня репо: node docs/marketing/reels/01-dnevnik-20s/render.mjs
    Пайплайн: тест-сервер (мок API) → сид данных → скринкаст Playwright (360×640 ×dpr3
@@ -100,14 +99,15 @@ async function main() {
     /* 1. тест-сервер + сид */
     const srv = spawn(process.execPath, ['tests/server-test.js'],
         { cwd: ROOT, env: { ...process.env, GYM_TEST_PORT: String(PORT) }, stdio: 'ignore' });
-    await waitForHealth();
-    await fetch(BASE + '/api/save', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ initData: '', rev: 1, data: seedData() })
-    });
-    log('сервер на ' + PORT + ', сид записан');
-
     const browser = await chromium.launch();
+    try {
+        await waitForHealth();
+        const saveRes = await fetch(BASE + '/api/save', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ initData: '', rev: 1, data: seedData() })
+        });
+        if (!saveRes.ok) throw new Error('seed /api/save: HTTP ' + saveRes.status);
+        log('сервер на ' + PORT + ', сид записан');
 
     /* 2. интро/аутро → PNG */
     const introHtml = path.join(TMP, 'intro.html'), outroHtml = path.join(TMP, 'outro.html');
@@ -188,9 +188,11 @@ async function main() {
     const size = (fs.statSync(path.join(OUT, 'reel.mp4')).size / 1024 / 1024).toFixed(1);
     log('reel.mp4: ' + probe.replace(/\r?\n/g, ' × ') + ' | ' + size + ' MB');
 
-    await browser.close();
-    srv.kill();
-    fs.rmSync(TMP, { recursive: true, force: true });   /* промежуточные файлы — не для репо */
+    } finally {
+        try { await browser.close(); } catch (e) { /* уже закрыт */ }
+        srv.kill();
+        fs.rmSync(TMP, { recursive: true, force: true });   /* промежуточные файлы — не для репо */
+    }
     log('готово: ' + path.join(OUT, 'reel.mp4'));
 }
 

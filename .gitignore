@@ -63,3 +63,6 @@ docs/dashboard-config.js
 
 ### Исходники кадров от владельца (обработанные лежат в web/landing/assets/shots) ###
 docs/screen for landing/
+
+### Промежуточные файлы рендера Reels (кадры/видео/шрифт — не для репо) ###
+docs/marketing/reels/**/*.tmp/
