@@ -1037,3 +1037,11 @@ docs/test-plan.md, «Бот-часть спринта 1»). После отма�
 
 | 08.12 | #352 [FIT-S2] | Ready To Deploy | Done | решение владельца «закрываем Done»: работа на проде давно — T1/T2 в релизе 1.43 (24.11), T4 (PR #428) 02.12; тикет завис в RtD из-за нереализованного «хвоста» (мягкий скролл к карте, решение 23.11 — проверено, в main отсутствует); хвост вынесен в новый тикет [FIT-T5] #445 (Backlog, prio 35, auto_test), #352 закрыт с комментом «что сделано» |
 | 08.12 | #445 [FIT-T5] (новый Task) | - | Backlog | мягкий скролл к карте мышц после «✓ Завершить» — только если карта целиком за кадром (getBoundingClientRect + smooth scrollTo); позиция при видимой карте не меняется, scrollKeeper не трогаем; FIT, prio 35, auto_test, Backlog БЕЗ спринта (не в работе); кодер/тесты — по явной команде владельца (п.13) |
+
+### Взятие в работу [PRO-I2] «Ссылка на Instagram» (08.12.2026)
+
+| Дата | Тикеты | Было | Стало | Примечание |
+|---|---|---|---|---|
+| 08.12 | #444 [PRO-I2] (Idea-контейнер), #446 [PRO-E2], #447 [PRO-S4], #448 [PRO-T5] | - | Backlog / Todo | владелец взял в работу идею «Ссылка на Instagram в приложении» ([PRO-I2], оформлена этой сессией; решение: размещение в Настройках): семья Idea→Epic→Story→Task — мелкая идея, Epic вырожден в одну одноимённую Story с одним Task, SP=1 (предложение lead'а); Направление PRO, prio 70, спринт Iteration 3 ВСЕЙ семье (вкл. Idea-контейнер, п.14); sub-issues связаны нативно (--parent/addSubIssue); Idea #444 остаётся в Backlog (потомки не Done) |
+| 08.12 | #448 [PRO-T5] + родители #446/#447 | Todo | In Dev | кодер начал в worktree MyHelper-wt448 (ветка feature/448-instagram-link от main b683b2a): строка «📸 Мы в Instagram» в «О приложении» Настроек (паттерн .arow [ONB-T5]), константа INSTAGRAM_HANDLE (пусто → строка скрыта до [PRO-T4]; @ срезается; тест-шов window.GYM_INSTAGRAM_HANDLE), ACTIONS.openInstagram (openLink в Telegram / window.open вне; без custom scheme — универсальные ссылки), e2e [PRO-T5] (скрыта без хэндла / с хэндлом popup → instagram.com/<handle>), test-plan строка, cache-bust app.js v73→v74 |
+| 08.12 | #448 [PRO-T5] + родители #446/#447 | In Dev | Code Review | кодер сдал (PR #449): verify ✅ (JS-статика + compileJava JDK17), e2e desktop **303 passed / 0 failed / 2 skipped**; дифф 4 файла (+40/−1); reviewer запущен |
