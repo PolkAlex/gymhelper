@@ -6781,7 +6781,7 @@ test.describe('[APP-T3] PWA: манифест, иконки, meta, service worke
         const target = await page.evaluate(function () {
             const s = Array.prototype.slice.call(document.querySelectorAll('script[src]'))
                 .map(function (x) { return x.getAttribute('src'); })
-                .filter(function (u) { return u.indexOf('app.js') >= 0; })[0];
+                .filter(function (u) { return u.split('?')[0] === 'app.js'; })[0]; /* точное имя: 'telegram-web-app.js' тоже содержит 'app.js' как подстроку */
             return caches.keys().then(function (keys) {
                 return { src: s, cache: keys.filter(function (n) { return n.indexOf('gym-static-') === 0; })[0] };
             });
