@@ -5314,6 +5314,9 @@ async function cleanOnb(page) {
             if (sessionStorage.getItem('__onbCleaned')) return;
             sessionStorage.setItem('__onbCleaned', '1');
             localStorage.clear();
+            /* [APP-T3] clear() стирает гвард из общего сетапа — ставим обратно,
+               иначе в онбординг-тестах регистрируется service worker */
+            localStorage.setItem('gymSwOff', '1');
         } catch (e) { /* noop */ }
     });
 }
@@ -6690,6 +6693,10 @@ test.describe('[APP-T3] PWA: манифест, иконки, meta, service worke
         if (r.status() !== 200) throw new Error('GET /manifest.webmanifest — ' + r.status());
         if ((r.headers()['content-type'] || '').indexOf('application/manifest+json') !== 0) {
             throw new Error('content-type: ' + JSON.stringify(r.headers()['content-type']) + ', ожидался application/manifest+json');
+        }
+        /* [APP-T3 ревью №2] манифест — входная точка PWA: ре-валидация, не immutable */
+        if (r.headers()['cache-control'] !== 'no-cache') {
+            throw new Error('manifest cache-control: ' + JSON.stringify(r.headers()['cache-control']) + ', ожидался no-cache');
         }
         const man = JSON.parse(await r.text());
         if (man.name !== 'GymHelper' || man.short_name !== 'GymHelper') {

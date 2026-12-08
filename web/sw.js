@@ -4,16 +4,23 @@
    - /api/* и telegram-web-app.js — network-only (никогда не кэшируются);
    - навигации (вход в приложение) — сеть, при отказе — офлайн-заглушка offline.html;
    - остальная same-origin статика (JS/CSS с ?v=, img/, иконки, манифест) —
-     cache-first с фоновой ревалидацией (stale-while-revalidate).
+     cache-first с фоновым обновлением кэша.
+   Честно про «ревалидацию»: у immutable-статики (?v=, иконки) фоновый fetch
+   возвращает ТЕ ЖЕ байты из годового HTTP-кэша браузера — сеть он не пробивает;
+   свежий контент доезжает только с новым URL (?v=-бамп) или после бампа
+   CACHE_VERSION (activate выкидывает старый кэш целиком). Манифест — исключение:
+   сервер отдаёт его с no-cache, его фоновое обновление реально бьётся в сеть.
    Обновление статики: версии в index.html бампятся ?v= (docs/static-caching.md),
-   при релизах со сменой набора файлов бампится CACHE_VERSION — старые кэши
-   удаляются в activate. Файл отдаётся с Cache-Control: no-cache (WebServer),
-   чтобы браузер ре-валидировал воркер и не застревал на старой версии.
+   при релизах со сменой набора файлов бампится CACHE_VERSION. Файл отдаётся с
+   Cache-Control: no-cache (WebServer), чтобы браузер ре-валидировал воркер и
+   не застревал на старой версии.
    ============================================================ */
 const CACHE_VERSION = 'v1';
 const CACHE_NAME = 'gym-static-' + CACHE_VERSION;
 const OFFLINE_URL = '/offline.html';
-/* статика по расширению: cache-first с ревалидацией; manifest — тоже (long-cache) */
+/* статика по расширению: cache-first с фоновым обновлением; манифест тоже здесь
+   (SW-кэш от заголовков не зависит: серверный no-cache даёт его фоновому fetch'у
+   реальную сеть, см. шапку) */
 const STATIC_EXT = /\.(js|css|png|jpg|jpeg|svg|webp|ico|gif|woff2?|ttf|otf|webmanifest)$/;
 
 self.addEventListener('install', function (event) {
@@ -51,7 +58,8 @@ self.addEventListener('fetch', function (event) {
         return;
     }
 
-    /* статика: из кэша мгновенно, сеть параллельно обновляет кэш (ревалидация) */
+    /* статика: из кэша мгновенно; фоновый fetch обновляет кэш (для immutable-ресурсов —
+       те же байты из HTTP-кэша браузера, см. шапку файла) */
     if (STATIC_EXT.test(url.pathname)) {
         event.respondWith(
             caches.match(request).then(function (hit) {

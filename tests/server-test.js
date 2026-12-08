@@ -434,14 +434,15 @@ function handle(req, res) {
        на ?v= версионной статики), остальная статика — годовой immutable (JS/CSS с ?v=-бампом
        + неизменяемые img/ассеты); раньше: /img/ и /landing/assets/ — неделя [EXR-T6],
        прочее — no-store.
-       [APP-T3] sw.js — тоже no-cache, зеркало прод-WebServer: воркер обязан
-       ре-валидироваться при каждом заходе (immutable здесь = навсегда старый воркер);
-       манифест/иконки/offline.html — по общим правилам (.html no-cache, остальное immutable).
+       [APP-T3] sw.js и manifest.webmanifest — тоже no-cache, зеркало прод-WebServer:
+       воркер обязан ре-валидироваться при каждом заходе (immutable здесь = навсегда
+       старый воркер), манифест — входная точка PWA; иконки/offline.html — по общим
+       правилам (.html no-cache, картинки immutable).
        [EXR-T7] зеркало прод-gzip: клиенту с Accept-Encoding: gzip текстовая статика
        сжимается (Content-Encoding: gzip + Vary, Content-Length — сжатого размера), без
        Accept-Encoding — сырые байты; картинки и HEAD — без сжатия */
     const ct = types[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    const cc = ('/' + rel).endsWith('.html') || rel === 'sw.js'
+    const cc = ('/' + rel).endsWith('.html') || rel === 'sw.js' || rel === 'manifest.webmanifest'
         ? 'no-cache'
         : 'public, max-age=31536000, immutable';
     /* gzipSync крупной статики блокирует однопоточный мок на каждый запрос (на CI —
@@ -454,8 +455,11 @@ function handle(req, res) {
         return;
     }
     const ae = String(req.headers['accept-encoding'] || '');
+    /* [APP-T3 фикс №6] зеркало прод-compressible: application/json — с начала строки
+       (indexOf === 0); раньше indexOf('json') >= 0 цеплял и manifest+json, который
+       прод не жмёт — мок обязан повторять прод-политику байт-в-байт */
     const gz = ae.indexOf('gzip') >= 0
-        && (ct.indexOf('text/') === 0 || ct.indexOf('javascript') >= 0 || ct.indexOf('json') >= 0);
+        && (ct.indexOf('text/') === 0 || ct.indexOf('javascript') >= 0 || ct.indexOf('application/json') === 0);
     if (gz) {
         let gzBody = staticGzipCache.get('gz:' + rel);
         if (!gzBody) { gzBody = zlib.gzipSync(staticRaw); staticGzipCache.set('gz:' + rel, gzBody); }
