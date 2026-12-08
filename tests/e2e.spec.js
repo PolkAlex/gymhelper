@@ -9488,6 +9488,32 @@ test.describe('[APP-S1] вход вне Telegram', function () {
         await expect(page.locator('.toast.show.err')).toContainText('Ошибка сохранения', { timeout: 5000 });
         await expect(page.locator('.authcard')).toHaveCount(0);
     });
+
+    /* [APP-T5 добор тестера] acceptance «сбой атомарной записи — клиент НЕ получает ok»:
+       серверная сторона (save_failed при мёртвом диске + откат регистрации / удаление
+       недослованного токена) покрыта AccountsTest §10–11 и маппингом 500 в WebServer;
+       здесь клиент: 500 от register — человекочитаемый текст вместо общего «Проверь
+       логин…», без входа и без токена */
+    test('регистрация при 500 (save_failed) — «Сервер не смог сохранить аккаунт», без входа', async ({ page }) => {
+        await page.route('**/api/register', function (route) {
+            return route.fulfill({
+                status: 500,
+                contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: false, error: 'save_failed' })
+            });
+        });
+        await openAuthScreen(page);
+        await page.locator('.authseg .seg-btn', { hasText: 'Регистрация' }).click();
+        await page.locator('#aLogin').fill(AU);
+        await page.locator('#aPass').fill(AP);
+        await page.locator('[data-act=authSubmit]').click();
+        await expect(page.locator('.aerr')).toHaveText('Сервер не смог сохранить аккаунт — попробуй позже.', { timeout: 5000 });
+        /* клиент не вошёл: экран входа на месте, токена нет */
+        await expect(page.locator('.authcard')).toBeVisible();
+        if (await page.evaluate(function () { return localStorage.getItem('gymToken'); }) !== null) {
+            throw new Error('500 при регистрации не должен оставлять gymToken');
+        }
+    });
 });
 
 /* [APP-S1] CI retrigger marker (05.12.2026): PR #442 не получил ран при opened/synchronize */
