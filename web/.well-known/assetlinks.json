@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.polkalex.gymhelper",
+    "sha256_cert_fingerprints": [
+      "4E:54:D5:EE:BB:2B:85:92:8B:A1:08:6A:3E:6C:C5:5C:B7:D6:38:6F:D5:22:28:6A:D9:B1:6C:1E:EE:AD:1F:10"
+    ]
+  }
+}]

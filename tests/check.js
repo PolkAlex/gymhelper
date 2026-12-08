@@ -443,6 +443,36 @@ try {
 } catch (e) {
     fails.push('PWA-статика не проверяется: ' + e.message);
 }
+
+/* [APP-T4] /.well-known/assetlinks.json — Digital Asset Links для Android TWA:
+   валидный JSON-statement, пакет com.polkalex.gymhelper (решение тикета,
+   docs/app-android-play.md), fingerprint в формате SHA-256 (64 hex, двоеточия,
+   верхний регистр). Файл отдаётся прод-сервером по
+   https://gym-helper.com/.well-known/assetlinks.json — Google/Android читают его
+   при проверке App Links; меняется при смене ключа подписи (кэш no-cache) */
+try {
+    const dal = JSON.parse(fs.readFileSync(path.join(root, 'web', '.well-known', 'assetlinks.json'), 'utf8'));
+    if (!Array.isArray(dal) || dal.length < 1) {
+        fails.push('assetlinks: ожидался непустой массив statements');
+    }
+    const st = dal && dal[0];
+    if (!st || !Array.isArray(st.relation) || !st.relation.includes('delegate_permission/common.handle_all_urls')) {
+        fails.push('assetlinks: relation без delegate_permission/common.handle_all_urls');
+    }
+    const t = st && st.target;
+    if (!t || t.namespace !== 'android_app') fails.push('assetlinks: target.namespace должен быть android_app');
+    if (!t || t.package_name !== 'com.polkalex.gymhelper') {
+        fails.push('assetlinks: package_name должен быть com.polkalex.gymhelper');
+    }
+    const fps = (t && Array.isArray(t.sha256_cert_fingerprints)) ? t.sha256_cert_fingerprints : [];
+    if (!fps.length) fails.push('assetlinks: пустой sha256_cert_fingerprints');
+    const FP = /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/;
+    for (const f of fps) {
+        if (!FP.test(String(f))) fails.push('assetlinks: fingerprint не в формате XX:XX:… (64 hex, верхний регистр): ' + f);
+    }
+} catch (e) {
+    fails.push('assetlinks.json не читается/не парсится: ' + e.message);
+}
 if (fails.length) {
     console.error('ПРОВАЛ (' + fails.length + '):\n - ' + fails.join('\n - '));
     process.exit(1);
