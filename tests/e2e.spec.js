@@ -465,6 +465,29 @@ test.describe('GymHelper e2e', function () {
         if (!body.includes('Политика конфиденциальности')) throw new Error('privacy.html без заголовка политики');
     });
 
+    /* [PRO-T5] «Мы в Instagram» в Настройках ([PRO-I2]): без хэндла строки нет — аккаунт
+       ещё не создан ([PRO-T4]); с хэндлом строка есть, тап уходит на профиль без собаки
+       (в тестовом браузере — window.open → popup, т.к. Telegram.WebApp нет) */
+    test('[PRO-T5] Настройки: «Мы в Instagram» скрыта без хэндла, с хэндлом ведёт на профиль', async ({ page }) => {
+        await openApp(page);
+        await page.locator('[aria-label="Настройки"]').click();
+        await expect(page.locator('.tb-title')).toContainText('Настройки', { timeout: 5000 });
+        await expect(page.locator('#app button', { hasText: 'Мы в Instagram' })).toHaveCount(0);
+        /* хэндл до загрузки app.js — продовый шов после [PRO-T4] (константа читает window) */
+        await page.addInitScript(function () { window.GYM_INSTAGRAM_HANDLE = '@gymhelper.app'; });
+        await page.goto('/');
+        await page.locator('[aria-label="Настройки"]').click();
+        const row = page.locator('#app button', { hasText: 'Мы в Instagram' });
+        await expect(row).toBeVisible({ timeout: 5000 });
+        const popupPromise = page.waitForEvent('popup');
+        await row.click();
+        const popup = await popupPromise;
+        /* URL проверяем сразу, без ожидания загрузки/редиректов внешнего сайта
+           (instagram.com редиректит на www. — в шаблоне это учтено) */
+        const url = popup.url();
+        if (!/^https:\/\/(www\.)?instagram\.com\/gymhelper\.app\/?$/.test(url)) throw new Error('Instagram-профиль: ' + url);
+    });
+
     /* [ONB-T2] регресс блокер-фикса 488c110: вкладка открыта в момент /delete_my_data из бота —
        её save получает 409 {ok:false, rev:0} (сервер пуст). Клиент НЕ сохраняет старые данные
        поверх удаления: тост «Данные были удалены — приложение обновлено» + тихий ре-init с

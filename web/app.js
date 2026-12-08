@@ -109,6 +109,10 @@ const OLD_THEME_DARK = ['forest', 'khaki', 'pine', 'graphite', 'midnight', 'stoc
 const APP_VERSION = '1.44';
 const APP_BUILD = '26.11.2026';
 const SUPPORT_EMAIL = 'support.gymhelper@gmail.com';
+/* [PRO-I2] «Мы в Instagram» в Настройках: хэндл подставляется сюда после создания
+   аккаунта ([PRO-T4]); пусто → строка скрыта. Собака в начале срезается — хэндл
+   можно вставить как есть из профиля. Тест-шов e2e: window.GYM_INSTAGRAM_HANDLE */
+const INSTAGRAM_HANDLE = String(window.GYM_INSTAGRAM_HANDLE || '').trim().replace(/^@/, '');
 /* слайды приветствия (макет, экраны 1–3, решение 1 — вариант B «Карусель») */
 const OB_SLIDES = [
     { ico: '🏋', title: 'Дневник за секунды', text: 'Вес, подходы и повторения — в несколько тапов. Кнопки подсказывают значения с прошлой тренировки, ничего не нужно вводить с нуля.' },
@@ -1587,6 +1591,14 @@ const ACTIONS = {
     /* [ONB-T2] политика конфиденциальности: openLink внутри Telegram, иначе обычная вкладка */
     openPrivacy: function () {
         const url = 'https://gym-helper.com/privacy.html';
+        if (tg && tg.openLink) tg.openLink(url);
+        else window.open(url, '_blank');
+    },
+    /* [PRO-I2] Instagram: openLink внутри Telegram, иначе обычная вкладка —
+       универсальная ссылка instagram.com открывает приложение Instagram само (где установлено) */
+    openInstagram: function () {
+        if (!INSTAGRAM_HANDLE) return;
+        const url = 'https://instagram.com/' + INSTAGRAM_HANDLE;
         if (tg && tg.openLink) tg.openLink(url);
         else window.open(url, '_blank');
     },
@@ -4652,6 +4664,9 @@ function renderSettings() {
         '<p class="meta">Окно «Что нового» после значимых релизов</p>' +
         '<button class="arow" data-act="openPrivacy"><span class="aico">' + ICONS.shield + '</span>Политика конфиденциальности' +
         '<span class="chevr">' + ICONS.chevR + '</span></button>' +
+        /* [PRO-I2] «Мы в Instagram» — строка только с заданным хэндлом (аккаунт создаётся в [PRO-T4]) */
+        (INSTAGRAM_HANDLE ? '<button class="arow" data-act="openInstagram"><span class="aico" aria-hidden="true">📸</span>Мы в Instagram' +
+            '<span class="chevr">' + ICONS.chevR + '</span></button>' : '') +
         /* [APP-S1] выход — только в токен-режиме (в Telegram авторизация initData, выхода нет) */
         (AUTH.mode ? '<div class="hr"></div>' +
             '<button class="arow" data-act="settingsLogout"><span class="aico">🚪</span>Выход из аккаунта' +
