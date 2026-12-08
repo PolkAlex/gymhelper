@@ -9403,3 +9403,59 @@ test.describe('[APP-S1] вход вне Telegram', function () {
 });
 
 /* [APP-S1] CI retrigger marker (05.12.2026): PR #442 не получил ран при opened/synchronize */
+
+/* ===== [APP-T4] Android TWA: /.well-known/assetlinks.json (Digital Asset Links) ===== */
+test.describe('[APP-T4] Android TWA: assetlinks.json', function () {
+
+    test('assetlinks.json: 200, application/json, no-cache, валидный statement с package_name com.polkalex.gymhelper', async ({ request }) => {
+        const r = await request.get('/.well-known/assetlinks.json');
+        if (r.status() !== 200) throw new Error('GET /.well-known/assetlinks.json — ' + r.status());
+        if ((r.headers()['content-type'] || '').indexOf('application/json') !== 0) {
+            throw new Error('content-type: ' + JSON.stringify(r.headers()['content-type']) + ', ожидался application/json');
+        }
+        /* [APP-T4] файл меняется при смене ключа подписи — ре-валидация, не immutable */
+        if (r.headers()['cache-control'] !== 'no-cache') {
+            throw new Error('cache-control: ' + JSON.stringify(r.headers()['cache-control']) + ', ожидался no-cache');
+        }
+        const dal = JSON.parse(await r.text());
+        if (!Array.isArray(dal) || !dal.length) throw new Error('ожидался непустой массив statements');
+        const st = dal[0];
+        if (!Array.isArray(st.relation) || !st.relation.includes('delegate_permission/common.handle_all_urls')) {
+            throw new Error('relation: ' + JSON.stringify(st.relation));
+        }
+        const t = st.target || {};
+        if (t.namespace !== 'android_app') throw new Error('target.namespace: ' + JSON.stringify(t.namespace));
+        /* пакет предложен в [APP-T4] и зафиксирован в docs/app-android-play.md */
+        if (t.package_name !== 'com.polkalex.gymhelper') throw new Error('package_name: ' + JSON.stringify(t.package_name));
+        const fps = Array.isArray(t.sha256_cert_fingerprints) ? t.sha256_cert_fingerprints : [];
+        if (!fps.length) throw new Error('sha256_cert_fingerprints пуст');
+        for (const f of fps) {
+            if (!/^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/.test(String(f))) {
+                throw new Error('fingerprint не в формате XX:XX:… (64 hex, верхний регистр): ' + f);
+            }
+        }
+    });
+
+    /* точка в имени каталога (.well-known) — не traversal: гвард запрещает только «..».
+       %2e%2e не декодируется ни undici, ни браузером — до сервера доезжает как есть,
+       сервер декодирует сам и отсекает (как прод-WebServer, [EXR-T8]) */
+    test('traversal-гвард: точка в имени .well-known легитимна (200), %2e%2e/каталог/чужой файл — 404', async ({ request }) => {
+        const ok = await request.get('/.well-known/assetlinks.json');
+        if (ok.status() !== 200) throw new Error('точка в имени каталога легитимна: ожидали 200, получили ' + ok.status());
+        const trav = await request.get('/.well-known/%2e%2e/assetlinks.json');
+        if (trav.status() !== 404) throw new Error('traversal в .well-known: ожидали 404, получили ' + trav.status());
+        const dir = await request.get('/.well-known/');
+        if (dir.status() !== 404) throw new Error('GET /.well-known/ (каталог): ожидали 404, получили ' + dir.status());
+        const garbage = await request.get('/.well-known/nope.json');
+        if (garbage.status() !== 404) throw new Error('отсутствующий файл в .well-known: ожидали 404, получили ' + garbage.status());
+    });
+
+    /* зеркало прод-gzip: application/json — compressible, клиенту с Accept-Encoding жмётся */
+    test('assetlinks.json отдаётся с gzip при Accept-Encoding: gzip', async ({ request }) => {
+        const r = await request.get('/.well-known/assetlinks.json', { headers: { 'Accept-Encoding': 'gzip' } });
+        if (r.status() !== 200) throw new Error('GET — ' + r.status());
+        const enc = r.headers()['content-encoding'] || '';
+        if (enc !== 'gzip') throw new Error('content-encoding: ' + JSON.stringify(enc) + ', ожидался gzip');
+    });
+});
+

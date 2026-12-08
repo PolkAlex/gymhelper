@@ -443,6 +443,7 @@ function handle(req, res) {
        Accept-Encoding — сырые байты; картинки и HEAD — без сжатия */
     const ct = types[path.extname(file).toLowerCase()] || 'application/octet-stream';
     const cc = ('/' + rel).endsWith('.html') || rel === 'sw.js' || rel === 'manifest.webmanifest'
+        || rel === '.well-known/assetlinks.json' /* [APP-T4]: DAL меняется при смене ключа подписи — зеркало prod */
         ? 'no-cache'
         : 'public, max-age=31536000, immutable';
     /* gzipSync крупной статики блокирует однопоточный мок на каждый запрос (на CI —
