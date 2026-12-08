@@ -488,6 +488,31 @@ test.describe('GymHelper e2e', function () {
         if (!/^https:\/\/(www\.)?instagram\.com\/gymhelper\.app\/?$/.test(url)) throw new Error('Instagram-профиль: ' + url);
     });
 
+    /* [PRO-T5] прод-путь в Telegram (доп. покрытие tester): внутри Mini App ссылка уходит
+       через tg.openLink — SDK кладёт web_app_open_link в клиент Telegram (вне Telegram
+       SDK сам фолбэчится в window.open). Спай ставим на тот же объект WebApp, который
+       app.js захватил в tg (паттерн ONB-T6); deep-link в нативное приложение Instagram
+       в headless не проверить — проверяем именно URL, полученный openLink, и что
+       window.open молчит (нет двойного открытия) */
+    test('[PRO-T5] «Мы в Instagram» в Telegram: ссылка через tg.openLink, window.open молчит', async ({ page }) => {
+        await page.addInitScript(function () { window.GYM_INSTAGRAM_HANDLE = '@gymhelper.app'; });
+        await openApp(page);
+        await page.locator('[aria-label="Настройки"]').click();
+        await expect(page.locator('.tb-title')).toContainText('Настройки', { timeout: 5000 });
+        await page.evaluate(function () {
+            window.__openChan = [];
+            if (window.Telegram && window.Telegram.WebApp) {
+                window.Telegram.WebApp.openLink = function (u) { window.__openChan.push('openLink:' + String(u)); };
+            }
+            window.open = function (u) { window.__openChan.push('window.open:' + String(u)); return null; };
+        });
+        await page.locator('#app button', { hasText: 'Мы в Instagram' }).click();
+        const chan = await page.evaluate(function () { return window.__openChan; });
+        if (chan.length !== 1 || chan[0] !== 'openLink:https://instagram.com/gymhelper.app') {
+            throw new Error('ожидался ровно один tg.openLink с https://instagram.com/gymhelper.app, было: ' + JSON.stringify(chan));
+        }
+    });
+
     /* [ONB-T2] регресс блокер-фикса 488c110: вкладка открыта в момент /delete_my_data из бота —
        её save получает 409 {ok:false, rev:0} (сервер пуст). Клиент НЕ сохраняет старые данные
        поверх удаления: тост «Данные были удалены — приложение обновлено» + тихий ре-init с
