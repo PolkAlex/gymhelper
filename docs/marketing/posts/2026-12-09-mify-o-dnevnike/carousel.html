@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>GymHelper — карусель «Мифы о дневнике»</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #14100c; font-family: 'Segoe UI', 'Inter', Arial, sans-serif; }
+  .slide {
+    width: 1080px; height: 1350px;
+    background: linear-gradient(160deg, #14100c 0%, #241a10 60%, #14100c 100%);
+    color: #f2eadd;
+    padding: 90px 84px;
+    position: relative;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .slide + .slide { margin-top: 8px; }
+  .accent { color: #f5b942; }
+  .badge {
+    display: inline-block; align-self: flex-start;
+    font-size: 30px; font-weight: 600; letter-spacing: 1px;
+    color: #f5b942; border: 2px solid #8a6d2a; border-radius: 999px;
+    padding: 12px 28px; margin-bottom: 70px;
+    background: rgba(245, 185, 66, 0.08);
+  }
+  h1 { font-size: 96px; line-height: 1.12; font-weight: 800; }
+  h2 { font-size: 76px; line-height: 1.15; font-weight: 800; margin-bottom: 44px; }
+  .lead { font-size: 44px; line-height: 1.42; color: #d8ccb4; margin-top: 48px; }
+  .big {
+    font-size: 64px; font-weight: 800; line-height: 1.2;
+    background: rgba(245, 185, 66, 0.10);
+    border-left: 10px solid #f5b942;
+    border-radius: 20px; padding: 44px 48px; margin-top: 56px;
+  }
+  .formula {
+    font-size: 58px; font-weight: 800; text-align: center;
+    background: #1a150c; border: 3px solid #8a6d2a; border-radius: 24px;
+    padding: 56px 40px; margin-top: 64px;
+    letter-spacing: 1px;
+  }
+  .example {
+    font-size: 46px; color: #d8ccb4; line-height: 1.5;
+    margin-top: 48px; text-align: center;
+  }
+  .cta-box {
+    margin-top: auto; margin-bottom: 40px;
+    background: rgba(245, 185, 66, 0.10);
+    border: 3px solid #8a6d2a; border-radius: 28px;
+    padding: 52px 48px; text-align: center;
+  }
+  .cta-box .kw { font-size: 56px; font-weight: 800; color: #f5b942; }
+  .cta-box .sub { font-size: 36px; color: #d8ccb4; margin-top: 20px; line-height: 1.4; }
+  .num {
+    position: absolute; right: 56px; bottom: 44px;
+    font-size: 120px; font-weight: 800; color: rgba(242, 234, 221, 0.06);
+  }
+  .brand {
+    position: absolute; left: 84px; bottom: 52px;
+    font-size: 34px; font-weight: 700; color: #b8a88f;
+  }
+  .cta .brand { color: #d8ccb4; }
+</style>
+</head>
+<body>
+
+<!-- Слайд 1. Обложка = миф 1 -->
+<div class="slide">
+  <div class="badge">Мифы о дневнике</div>
+  <h1>Дневник — <span class="accent">только для профи?</span></h1>
+  <p class="lead">Миф 1 из 3 — самый живучий. Дальше ещё два.</p>
+  <div class="num">01</div>
+  <div class="brand">@gym___helper</div>
+</div>
+
+<!-- Слайд 2. Правда 1 -->
+<div class="slide">
+  <div class="badge">Мифы о дневнике</div>
+  <h2>Правда 1: прогресс — <span class="accent">в цифрах</span></h2>
+  <p class="lead">Прогрессия — это вес и повторы выше, чем на прошлой тренировке.</p>
+  <div class="big">Рост не виден без записей: «примерно» — это не цифра.</div>
+  <div class="num">02</div>
+  <div class="brand">@gym___helper</div>
+</div>
+
+<!-- Слайд 3. Миф 2 -->
+<div class="slide">
+  <div class="badge">Мифы о дневнике</div>
+  <h2>Миф 2: записывать <span class="accent">подходы — долго</span></h2>
+  <p class="lead">Кажется, запись съедает отдых между подходами.</p>
+  <div class="num">03</div>
+  <div class="brand">@gym___helper</div>
+</div>
+
+<!-- Слайд 4. Правда 2 -->
+<div class="slide">
+  <div class="badge">Мифы о дневнике</div>
+  <h2>Правда 2: запись — <span class="accent">секунды</span></h2>
+  <p class="lead">Вес и повторы — одна строка.</p>
+  <div class="big">Секунды, а не отчёт. Отдых между подходами длиннее.</div>
+  <div class="num">04</div>
+  <div class="brand">@gym___helper</div>
+</div>
+
+<!-- Слайд 5. Миф 3 -->
+<div class="slide">
+  <div class="badge">Мифы о дневнике</div>
+  <h2>Миф 3: я и так <span class="accent">помню свои веса</span></h2>
+  <p class="lead">А теперь вспомни жим двухнедельной давности.</p>
+  <div class="num">05</div>
+  <div class="brand">@gym___helper</div>
+</div>
+
+<!-- Слайд 6. Правда 3 + CTA -->
+<div class="slide cta">
+  <div class="badge">Мифы о дневнике</div>
+  <h2>Правда 3: память врёт — <span class="accent">цифры нет</span></h2>
+  <p class="lead">GymHelper — Telegram-бот, дневник тренировок. Хранит каждый подход и ведёт рекорды 1ПМ. Бесплатно, без регистрации.</p>
+  <div class="cta-box">
+    <div class="kw">Сохрани, чтобы не потерять</div>
+    <div class="sub">Бот — в шапке профиля<br>@gym___helper</div>
+  </div>
+  <div class="num">06</div>
+  <div class="brand">@gym___helper</div>
+</div>
+
+</body>
+</html>
