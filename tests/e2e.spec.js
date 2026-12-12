@@ -9726,3 +9726,5 @@ test.describe('[APP-T4] Android TWA: assetlinks.json', function () {
     });
 });
 
+
+/* [TRN rollback] CI retrigger marker (12.12.2026, PR #474) */
