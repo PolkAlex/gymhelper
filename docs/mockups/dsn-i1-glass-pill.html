@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[DSN-I1] #461 · Стеклянная пилюля-навигация + glass-гайдлайн · Amber Glass</title>
+<style>
+/* ============ страница-презентация ============ */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body.page {
+    background: #08090b;
+    font-family: -apple-system, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+    color: #c9ccd2;
+    padding: 28px 12px 90px;
+}
+.stage { max-width: 760px; margin: 0 auto; }
+.h1 { max-width: 640px; margin: 0 auto 10px; font-size: 21px; font-weight: 800; color: #f2f3f5; letter-spacing: .2px; }
+.h1 span { color: #ffc220; }
+.intro { max-width: 640px; margin: 0 auto 18px; font-size: 13.5px; color: #7d838e; line-height: 1.65; }
+.intro b { color: #a9aeb8; }
+.intro code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 1px 4px; }
+
+/* переключатели: тема / ширина / blur-фолбэк */
+.controls { max-width: 640px; margin: 0 auto 30px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.controls .lbl { font-size: 12.5px; color: #7d838e; margin-right: 2px; }
+.cbtn {
+    padding: 7px 16px; border-radius: 999px; border: 1px solid #2a2d34; cursor: pointer;
+    background: rgba(255,255,255,.04); color: #c9ccd2; font-size: 13px; font-weight: 600; font-family: inherit;
+}
+.cbtn.on { background: #ffc220; border-color: #ffc220; color: #14120a; }
+body.w390 .phone { max-width: 390px; }
+body.w360 .phone { max-width: 360px; }
+
+.caption { margin: 46px auto 12px; max-width: 640px; font-size: 15px; font-weight: 700; color: #f2f3f5; }
+.caption span.cap { color: #ffc220; font-weight: 600; font-size: 12px; margin-left: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.hbadge {
+    display: inline-block; margin-left: 10px; padding: 2px 9px; border-radius: 999px; vertical-align: 2px;
+    background: rgba(255,194,32,.10); border: 1px solid rgba(255,194,32,.28);
+    font-size: 11.5px; font-weight: 700; color: #ffc220; white-space: nowrap;
+}
+.note { margin: -4px auto 14px; max-width: 640px; font-size: 12.5px; color: #7d838e; line-height: 1.6; }
+.note b { color: #a9aeb8; font-weight: 600; }
+.note code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+.footblock {
+    max-width: 640px; margin: 40px auto 0; border: 1px solid #23262c; border-radius: 14px;
+    background: rgba(255,255,255,.03); padding: 14px 16px; font-size: 13px; color: #8f95a0; line-height: 1.65;
+}
+.footblock .t { font-size: 14px; font-weight: 700; color: #f2f3f5; margin-bottom: 8px; }
+.footblock b { color: #a9aeb8; }
+.footblock code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+
+/* ============ темы Amber Glass (значения из web/style.css + новые токены пилюли) ============ */
+.p, .tzone {
+    /* тёмная (базовая) */
+    --bg: #101114; --text: #f2f3f5; --muted: #9aa0aa;
+    --accent: #ffc220; --accent-deep: #ffb000; --on-accent: #14120a;
+    --glass: rgba(255,255,255,.055); --glass-brd: rgba(255,255,255,.10);
+    --glow-brd: rgba(255,194,32,.28);
+    --blik: rgba(255,255,255,.06);
+    /* новые токены пилюли [DSN-I1] */
+    --pill-a: rgba(255,255,255,.085);
+    --pill-b: rgba(255,255,255,.04);
+    --pill-brd: rgba(255,255,255,.14);
+    --blik-strong: rgba(255,255,255,.12);
+    --float-shadow: rgba(0,0,0,.40);
+    --tab-on: rgba(255,194,32,.13);
+    --card-shadow: rgba(0,0,0,.28);
+    --glow: rgba(255,194,32,.08);
+    --fab-shadow: rgba(255,194,32,.35);
+    --nested: rgba(0,0,0,.18); --nested-brd: rgba(255,255,255,.05);
+    --btn: rgba(255,255,255,.07); --btn-brd: rgba(255,255,255,.08);
+    --nav-idle: #6d737d;
+    --sheet: rgba(30,32,38,.92);
+    --toast-bg: rgba(36,39,45,.94);
+    --amb1: rgba(255,178,32,.15); --amb2: rgba(255,138,60,.09); --amb3: rgba(150,92,25,.18);
+    --busy-line: rgba(255,255,255,.07);
+}
+body[data-theme="light"] .p, body[data-theme="light"] .tzone {
+    --bg: #f6f6f4; --text: #16181b; --muted: #8a9099;
+    --accent: #ffb000; --accent-deep: #e09000; --on-accent: #14120a;
+    --glass: rgba(255,255,255,.6); --glass-brd: rgba(22,24,27,.08);
+    --glow-brd: rgba(255,176,0,.40);
+    --blik: rgba(255,255,255,.60);
+    --pill-a: rgba(255,255,255,.74);
+    --pill-b: rgba(255,255,255,.55);
+    --pill-brd: rgba(22,24,27,.10);
+    --blik-strong: rgba(255,255,255,.85);
+    --float-shadow: rgba(22,24,27,.16);
+    --tab-on: rgba(255,176,0,.15);
+    --card-shadow: rgba(22,24,27,.10);
+    --glow: rgba(255,176,0,.10);
+    --fab-shadow: rgba(255,176,0,.38);
+    --nested: rgba(22,24,27,.05); --nested-brd: rgba(22,24,27,.05);
+    --btn: rgba(255,255,255,.70); --btn-brd: rgba(22,24,27,.08);
+    /* idle-метки: предлагаю .42 → .48 (контраст на светлом стекле), см. спеку §6 */
+    --nav-idle: rgba(22,24,27,.48);
+    --sheet: rgba(250,250,248,.92);
+    --toast-bg: rgba(255,255,255,.94);
+    --amb1: rgba(255,176,0,.10); --amb2: rgba(255,138,60,.06); --amb3: rgba(150,92,25,.08);
+    --busy-line: rgba(22,24,27,.08);
+}
+
+/* ============ телефон ============ */
+.phone {
+    position: relative; width: 100%; margin: 0 auto;
+    height: 800px; border-radius: 36px; border: 1px solid #23262c;
+    overflow: hidden; background: #101114; box-shadow: 0 24px 70px rgba(0,0,0,.55);
+    transition: max-width .25s ease;
+}
+.p { position: relative; height: 100%; background: var(--bg); color: var(--text);
+    font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; overflow: hidden; }
+.pbg { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background:
+        radial-gradient(420px 300px at 85% -40px, var(--amb1), transparent 70%),
+        radial-gradient(380px 320px at -60px 30%, var(--amb2), transparent 70%),
+        radial-gradient(460px 360px at 110% 80%, var(--amb3), transparent 72%);
+}
+.sc { position: absolute; inset: 0; z-index: 1; overflow-y: auto;
+    padding: 10px 12px calc(92px + env(safe-area-inset-bottom));
+    scrollbar-width: none; }
+.sc::-webkit-scrollbar { display: none; }
+
+/* ---- topbar (как в продукте) ---- */
+.topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: linear-gradient(180deg, rgba(16,17,20,.96) 62%, rgba(16,17,20,.8));
+    border: 1px solid var(--glass-brd); border-radius: 16px;
+    padding: 10px 12px; margin: 0 0 12px;
+}
+body[data-theme="light"] .topbar { background: linear-gradient(180deg, rgba(246,246,244,.96) 62%, rgba(246,246,244,.8)); }
+.tb-title { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+.tb-ic { width: 32px; height: 32px; border-radius: 9px; background: var(--btn); border: 1px solid var(--btn-brd);
+    display: flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
+.tb-ic svg { width: 18px; height: 18px; }
+
+/* ---- карточки контента (макетные, по правилам гайдлайна) ---- */
+.card {
+    background: var(--glass); border: 1px solid var(--glass-brd); border-radius: 20px;
+    padding: 14px; margin-bottom: 10px;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow);
+}
+.card.glow { border-color: var(--glow-brd); box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow), 0 0 22px var(--glow); }
+.sub { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+.wt { font-size: 17px; font-weight: 800; margin-top: 3px; }
+.wmeta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.dchip { background: var(--btn); border: 1px solid var(--btn-brd); border-radius: 999px; padding: 4px 10px;
+    font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.dchip.k { color: var(--accent); background: rgba(255,194,32,.10); border-color: rgba(255,194,32,.2); }
+/* ---- пилюля упражнения [DSN-I1 ред.2]: подходы — СЛИТНЫЕ строки без подложек
+   (паттерн .expill/.entry продукта), «+ Подход» — инсет-строка внизу пилюли
+   (паттерн .ex-addset: nested-glass, hairline, тонкий плюс, скрытый хит ::after).
+   Ужимка к компакт-решению владельца: радиус 12px, паддинг 8px ---- */
+.exp { background: var(--nested); border: 1px solid var(--nested-brd); border-radius: 12px;
+    padding: 8px; margin-top: 8px; }
+.exp:first-of-type { margin-top: 10px; }
+.exp .exhead { display: flex; align-items: center; gap: 8px; }
+.exp .exhead .eico { width: 28px; height: 28px; border-radius: 9px; flex: none;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+    background: var(--glow); border: 1px solid var(--glow-brd); }
+.exp .exhead .en { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; }
+.exp .exhead .cur { font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.exp .entry { display: flex; align-items: center; gap: 8px; background: transparent;
+    padding: 4px 2px; margin-top: 2px; font-size: 13px; border-radius: 8px; }
+.exp .entry .n { width: 14px; flex: none; font-weight: 700; opacity: .75; }
+.exp .entry .ok { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 12px; white-space: nowrap; }
+.exp .entry.cur { background: var(--tab-on); } /* wash текущего подхода — как активная вкладка, §7.6 */
+.exp .addrow { margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px; background: var(--nested); border: 1px solid var(--nested-brd);
+    color: var(--muted); font-size: 12px; font-weight: 600; }
+.cta { display: block; width: 100%; border: none; cursor: pointer; margin-top: 12px;
+    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
+    color: var(--on-accent); border-radius: 16px; padding: 14px;
+    font-size: 15px; font-weight: 800; font-family: inherit;
+    box-shadow: 0 8px 26px var(--fab-shadow); }
+.drow { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.drow .ic { width: 40px; height: 40px; border-radius: 13px; flex: none; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; background: var(--glow); border: 1px solid var(--glow-brd); }
+.drow .dn { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; }
+.drow .dn small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+.drow .dv { font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+
+/* ============================================================
+   ПИЛЮЛЯ [DSN-I1] — ядро макета.
+   В продукте: position: fixed, left/right 12px,
+   bottom: calc(10px + env(safe-area-inset-bottom)), z-index 40.
+   В макете внутри телефона — absolute над скроллом (.sc),
+   физика та же: контент проходит ПОД стеклом.
+   ============================================================ */
+.pill {
+    height: 52px; /* компакт [DSN-I1 ред.2]: владелец выбрал 52 из 52/56/48 */
+    display: flex; align-items: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    border: 1px solid var(--pill-brd);
+    background: linear-gradient(180deg, var(--pill-a), var(--pill-b));
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: inset 0 1px 0 var(--blik-strong),
+                0 10px 28px var(--float-shadow),
+                0 2px 6px var(--card-shadow);
+}
+.p .pill { position: absolute; left: 12px; right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40; }
+.pill .nbtn {
+    flex: 1; min-width: 0; height: 44px; margin: 0 1px;
+    background: none; border: none; cursor: pointer; border-radius: 999px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: var(--nav-idle); font-size: 10px; font-weight: 600; font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .22s ease, color .22s ease, box-shadow .22s ease, transform .12s ease;
+}
+.pill .nbtn .nlabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pill .nbtn .nico { display: inline-flex; line-height: 1; }
+.pill .nbtn .nico svg { width: 18px; height: 18px; }
+.pill .nbtn.on {
+    color: var(--text);
+    background: var(--tab-on);
+    box-shadow: inset 0 0 0 1px var(--glow-brd), 0 0 14px var(--glow);
+}
+.pill .nbtn.on .nico { color: var(--accent); }
+.pill .nbtn:active { transform: scale(.96); }
+.pill .nfab {
+    position: relative;
+    flex: none; width: 40px; height: 40px; margin: 0 5px;
+    border-radius: 50%; border: none; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
+    color: var(--on-accent);
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 5px 16px var(--fab-shadow), inset 0 1px 0 rgba(255,255,255,.30);
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .12s ease;
+}
+.pill .nfab svg { width: 20px; height: 20px; stroke-width: 2.2; }
+/* скрытая хит-зона: 40px видимых + 6px со всех сторон = 52×52 ≥ 44px — паттерн .ex-addset */
+.pill .nfab::after { content: ''; position: absolute; inset: -6px; }
+.pill .nfab:active { transform: scale(.96); }
+
+/* пилюля вне телефона: демо-зоны */
+.tzone { position: relative; border-radius: 20px; border: 1px solid #23262c;
+    background: var(--bg); overflow: hidden; }
+.tzone .pill { position: relative; }
+.tzone .tinner { position: relative; z-index: 1; padding: 16px 14px 18px; }
+.tzone .pbg2 { position: absolute; inset: 0; pointer-events: none;
+    background:
+        radial-gradient(300px 200px at 85% 0%, var(--amb1), transparent 70%),
+        radial-gradient(260px 200px at 0% 100%, var(--amb3), transparent 72%); }
+
+/* busy-фон: имитация контента под стеклом (для полос-компоновок и blur-шкалы) */
+.busy { position: absolute; inset: 0; pointer-events: none;
+    background:
+        radial-gradient(220px 140px at 78% 22%, var(--amb1), transparent 70%),
+        radial-gradient(180px 130px at 8% 78%, var(--amb2), transparent 70%),
+        repeating-linear-gradient(180deg, var(--busy-line) 0 10px, transparent 10px 26px); }
+.strip { position: relative; height: 150px; border-radius: 20px; overflow: hidden;
+    border: 1px solid #23262c; background: var(--bg); max-width: 390px; margin: 0 auto; }
+.strip .pill { position: absolute; left: 12px; right: 12px; bottom: 10px; }
+/* вариант B: приподнятая FAB (статика, только для сравнения) */
+.strip.vB .nfab { transform: translateY(-8px); }
+/* вариант C: две капсулы (статика) */
+.strip.vC .split { position: absolute; left: 12px; right: 12px; bottom: 10px;
+    display: flex; align-items: center; gap: 8px; }
+.strip.vC .tabs {
+    flex: 1; height: 52px; display: flex; align-items: center; padding: 0 6px;
+    border-radius: 999px; border: 1px solid var(--pill-brd);
+    background: linear-gradient(180deg, var(--pill-a), var(--pill-b));
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: inset 0 1px 0 var(--blik-strong), 0 12px 32px var(--float-shadow), 0 2px 8px var(--card-shadow);
+}
+.strip.vC .fab2 {
+    flex: none; width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
+    color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px var(--fab-shadow), inset 0 1px 0 rgba(255,255,255,.30);
+    backdrop-filter: none;
+}
+.strip.vC .fab2 svg, .strip.vB .nfab svg { width: 20px; height: 20px; stroke-width: 2.2; }
+
+/* ============ свотчи токенов ============ */
+.swgrid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 700px) { .swgrid { grid-template-columns: 1fr 1fr; } }
+.sw { border: 1px solid #23262c; border-radius: 14px; background: rgba(255,255,255,.03);
+    padding: 12px 14px; }
+.sw .schipbox { position: relative; height: 62px; border-radius: 12px; overflow: hidden; }
+.sw .sname { font-size: 13px; font-weight: 700; color: #f2f3f5; margin-bottom: 8px; }
+.sw .sname code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; margin-left: 6px; }
+.sw .sval { margin-top: 8px; font-size: 11.5px; color: #8f95a0; line-height: 1.5; }
+.sw .sval code { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: #a9aeb8; }
+.sw .sval i { color: #6d737d; font-style: normal; }
+
+/* blur-шкала поверх «контента» */
+.blurbox { position: relative; border-radius: 12px; overflow: hidden; padding: 14px; }
+.blurbox .busy { z-index: 0; }
+.blurrow { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.blurchip { height: 46px; border-radius: 999px; border: 1px solid var(--pill-brd);
+    background: var(--pill-a);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--text); }
+.b14 { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.b16 { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.b18 { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.b24 { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+
+/* правила гайдлайна */
+.rules { border: 1px solid #23262c; border-radius: 14px; background: rgba(255,255,255,.03);
+    padding: 14px 16px; max-width: 640px; }
+.rules .rt { font-size: 13.5px; font-weight: 700; color: #f2f3f5; margin-bottom: 8px; }
+.rules ol { margin: 0; padding-left: 20px; }
+.rules li { font-size: 12.5px; color: #8f95a0; line-height: 1.6; margin-top: 5px; }
+.rules li b { color: #a9aeb8; }
+.rules code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+
+/* ============ носители: карточка / шит / тост ============ */
+.carriers { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 700px) { .carriers { grid-template-columns: 1fr 1fr; } }
+.pcard { background: var(--glass); border: 1px solid var(--glass-brd); border-radius: 20px;
+    padding: 14px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow); position: relative; z-index: 1; }
+.psheet { background: var(--sheet); border: 1px solid var(--glass-brd); border-radius: 22px;
+    padding: 14px; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 10px 30px var(--card-shadow); position: relative; z-index: 1; }
+.psheet .mt { font-size: 16px; font-weight: 700; }
+.psheet .mrow { display: flex; align-items: center; gap: 8px; background: var(--nested);
+    border: 1px solid var(--nested-brd); border-radius: 14px; padding: 9px 12px; margin-top: 8px; font-size: 13px; }
+.psheet .mrow .pick { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 12.5px; }
+.ptoast { display: inline-block; background: var(--toast-bg); color: var(--text);
+    border: 1px solid var(--glass-brd); border-radius: 14px; padding: 10px 18px;
+    font-size: 13.5px; font-weight: 600; box-shadow: 0 8px 28px var(--card-shadow);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); position: relative; z-index: 1; }
+.ctok { margin-top: 8px; font-size: 11px; color: #6d737d; }
+.ctok code { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+
+/* ============ карта слоёв z ============ */
+.zmap { border: 1px solid #23262c; border-radius: 14px; background: rgba(255,255,255,.03);
+    padding: 14px 16px; max-width: 640px; }
+.zrow { display: flex; align-items: center; gap: 10px; margin-top: 7px; font-size: 12.5px; }
+.zrow:first-of-type { margin-top: 2px; }
+.zrow .zn { width: 240px; color: #8f95a0; }
+.zrow .zv { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #a9aeb8; }
+.zrow.hi { color: #f2f3f5; }
+.zrow.hi .zn { color: #ffc220; font-weight: 700; }
+
+/* ============ фолбэк: симуляция отсутствия backdrop-filter ============ */
+body.noblur .pill, body.noblur .pcard, body.noblur .psheet, body.noblur .ptoast,
+body.noblur .card, body.noblur .blurchip {
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.noblur .pill { background: var(--sheet); }
+body.noblur .pcard, body.noblur .card, body.noblur .blurchip { background: var(--sheet); }
+</style>
+</head>
+<body class="page w390" data-theme="dark">
+<div class="stage">
+
+    <div class="h1">[DSN-I1] <span>Стеклянная пилюля-навигация</span> + glass-гайдлайн <span class="hbadge">#461 · ред. 2 · компакт 52px + expill</span></div>
+    <div class="intro">
+        Редизайн нижней навигации Mini App: полноширинная панель <code>.nav</code> превращается в
+        <b>плавающую стеклянную капсулу</b> с отступами от краёв, blur и бликом. Все 4 вкладки
+        (История / Статистика / Техника / Профиль) и янтарная FAB «Начать тренировку» сохранены —
+        это визуальный редизайн, без новых функций. Ниже — живой макет (пилюля над скроллящимся
+        контентом), отвергнутые компоновки, токены гайдлайна и примеры применения к карточке, шиту и тосту.
+        Спека: <code>docs/dsn-i1-glass-pill.md</code>.
+    </div>
+
+    <div class="controls">
+        <span class="lbl">Тема:</span>
+        <button class="cbtn on" id="btd" onclick="setTheme('dark')">Тёмная</button>
+        <button class="cbtn" id="btl" onclick="setTheme('light')">Светлая</button>
+        <span class="lbl" style="margin-left:14px">Ширина:</span>
+        <button class="cbtn on" id="bw390" onclick="setW('390')">390</button>
+        <button class="cbtn" id="bw360" onclick="setW('360')">360</button>
+        <span class="lbl" style="margin-left:14px">Blur:</span>
+        <button class="cbtn on" id="bb1" onclick="setBlur(true)">Есть</button>
+        <button class="cbtn" id="bb0" onclick="setBlur(false)">Нет (фолбэк)</button>
+    </div>
+
+    <!-- ============ 1. живой макет ============ -->
+    <div class="caption">Вариант A — единая капсула, FAB внутри <span class="cap">живой макет · скролльте</span></div>
+    <div class="note">
+        Пилюля висит над контентом: карточки уходят <b>под стекло</b> — видно blur, блик по верхней кромке
+        и янтарную подсветку активной вкладки. Вкладки в макете кликабельны. FAB — единственная
+        залитая янтарным кнопка на экране, иерархия «стекло × одна акцентная кнопка».
+    </div>
+
+    <div class="phone"><div class="p">
+        <div class="pbg"></div>
+        <div class="sc">
+            <div class="topbar">
+                <div class="tb-title">Дневник</div>
+                <div class="tb-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.8v3.2M12 18v3.2M2.8 12h3.2M18 12h3.2"/><path d="M5.4 5.4l2.2 2.2M16.4 16.4l2.2 2.2M18.6 5.4l-2.2 2.2M7.6 16.4l-2.2 2.2"/></svg></div>
+            </div>
+
+            <div class="card glow">
+                <div class="sub">Тренировка идёт</div>
+                <div class="wt">Нога + пресс</div>
+                <div class="wmeta">началась в 18:32 · первая тренировка за 6 дней — прогресс!</div>
+                <div class="chips">
+                    <span class="dchip k">4 упр</span>
+                    <span class="dchip">42 мин</span>
+                    <span class="dchip k">316 ккал</span>
+                </div>
+
+                <div class="exp">
+                    <div class="exhead"><span class="eico">🦵</span><span class="en">Приседания в тренажёре</span><span class="cur">85 кг</span></div>
+                    <div class="entry"><span class="n">1</span><span>80 кг × 12</span><span class="ok">✓</span></div>
+                    <div class="entry"><span class="n">2</span><span>82.5 кг × 12</span><span class="ok">✓</span></div>
+                    <div class="entry cur"><span class="n">3</span><span>85 кг × 12</span><span class="ok">текущий</span></div>
+                </div>
+
+                <div class="exp">
+                    <div class="exhead"><span class="eico">🏋️</span><span class="en">Жим ногами</span><span class="cur">110 кг</span></div>
+                    <div class="entry"><span class="n">1</span><span>105 кг × 10</span><span class="ok">✓</span></div>
+                    <div class="entry"><span class="n">2</span><span>110 кг × 10</span><span class="ok">✓ рекорд</span></div>
+                    <div class="addrow">+ Подход</div>
+                </div>
+
+                <div class="exp">
+                    <div class="exhead"><span class="eico">🚶</span><span class="en">Выпады с гантелью</span><span class="cur">2 × 12</span></div>
+                    <div class="entry"><span class="n">1</span><span>16 кг × 12</span><span class="ok">✓</span></div>
+                    <div class="addrow">+ Подход</div>
+                </div>
+
+                <button class="cta">Завершить тренировку</button>
+            </div>
+
+            <div class="card">
+                <div class="sub">Сегодня</div>
+                <div class="drow">
+                    <div class="ic">🏆</div>
+                    <div class="dn">Грудь + трицепс<small>08-12, Вт · 6 упр · 48 мин · 342 ккал</small></div>
+                    <div class="dv">2 рекорда</div>
+                </div>
+                <div class="drow">
+                    <div class="ic">🌙</div>
+                    <div class="dn">Спина + бицепс<small>07-12, Пн · 5 упр · 41 мин · 298 ккал</small></div>
+                    <div class="dv">−2 мин</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="sub">На этой неделе</div>
+                <div class="drow">
+                    <div class="ic">🔥</div>
+                    <div class="dn">4 тренировки · серия 6 дней<small>Цель «12 тренировок в месяц» — выполнено на 67%</small></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="sub">Раньше</div>
+                <div class="drow">
+                    <div class="ic">💪</div>
+                    <div class="dn">Плечи + кор<small>04-12, Чт · 5 упр · 37 мин</small></div>
+                </div>
+                <div class="drow">
+                    <div class="ic">🦵</div>
+                    <div class="dn">Ноги<small>02-12, Вт · 4 упр · 44 мин</small></div>
+                </div>
+            </div>
+
+            <!-- содержимого должно хватать, чтобы карточки прошли ПОД пилюлей -->
+            <div class="card">
+                <div class="sub">Ещё</div>
+                <div class="drow">
+                    <div class="ic">📈</div>
+                    <div class="dn">Приседания: +12.5 кг за месяц<small>Статистика → Упражнения</small></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ПИЛЮЛЯ: вкладки кликабельны -->
+        <div class="pill" data-live="1">
+            <button class="nbtn on"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5a7.5 7.5 0 11-7.5 7.5"/><path d="M2.9 13.6L4.5 12l1.6 1.6"/><path d="M12 7.5V12l3 1.8"/></svg></span><span class="nlabel">История</span></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 19.5V13"/><path d="M12 19.5v-15"/><path d="M18.5 19.5v-9"/><path d="M3 19.5h18"/></svg></span><span class="nlabel">Статистика</span></button>
+            <button class="nfab" title="Начать тренировку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17.5c2.2-5.5 4.8-8.5 7.5-8.5s5.3 3 7.5 8.5"/><path d="M4.5 19.5h15"/></svg></span><span class="nlabel">Техника</span></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></span><span class="nlabel">Профиль</span></button>
+        </div>
+    </div></div>
+
+    <div class="note">
+        <b>Геометрия (компакт ред.2, от низа вьюпорта + safe-area):</b> зазор 10px → пилюля 52px
+        (верх на 62px) → restbar/backbar (bottom 88px) → тост (bottom 96px).
+        <code>padding-bottom</code> контента 92px в продукте не меняется. FAB: видимые 40px,
+        скрытая хит-зона ::after — 52×52px (паттерн .ex-addset).
+    </div>
+
+    <!-- ============ 2. компоновки ============ -->
+    <div class="caption">Компоновки: что ещё рассматривала <span class="cap">A выбрана · B и C отклонены</span></div>
+    <div class="note">
+        <b>A</b> — одна капсула, FAB вровень внутри (выбрана: одна «стеклянная» сущность, DOM/хит-тесты
+        и туториал-спотлайты не меняются, высота пилюли детерминирована — вся геометрия полос живёт).
+        <b>B</b> — приподнятая FAB разрывает силуэт капсулы и требует пересчёта полос + спотлайта туториала.
+        <b>C</b> — две капсулы: теряется «единый объект», крадёт ширину вкладок, FAB уходит от большого пальца.
+    </div>
+
+    <div class="note" style="margin-top:16px"><b>B — приподнятая FAB</b> (отклонена: силуэт разорван, выше цена правок)</div>
+    <div class="strip vB"><div class="busy"></div>
+        <div class="pill">
+            <button class="nbtn on">История</button>
+            <button class="nbtn">Статистика</button>
+            <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="nbtn">Техника</button>
+            <button class="nbtn">Профиль</button>
+        </div>
+    </div>
+
+    <div class="note" style="margin-top:16px"><b>C — две капсулы</b> (отклонена: два объекта, меньше ширины вкладкам)</div>
+    <div class="strip vC"><div class="busy"></div>
+        <div class="split">
+            <div class="tabs">
+                <button class="nbtn on">История</button>
+                <button class="nbtn">Статистика</button>
+                <button class="nbtn">Техника</button>
+                <button class="nbtn">Профиль</button>
+            </div>
+            <div class="fab2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></div>
+        </div>
+    </div>
+
+    <!-- ============ 3. состояния вкладки ============ -->
+    <div class="caption">Состояния вкладки <span class="cap">тапните по мини-пилюле</span></div>
+    <div class="note">
+        <b>Idle:</b> иконка+метка <code>--nav-idle</code>. <b>Active:</b> янтарный wash <code>--tab-on</code> +
+        кольцо 1px <code>--glow-brd</code>, иконка <code>--accent</code>, метка <code>--text</code>, мягкий glow.
+        <b>Pressed:</b> scale(.96). Заливка активной вкладки — не сплошной янтарь: он оставлен FAB,
+        две сплошные янтарные кнопки конкурировали бы друг с другом.
+    </div>
+    <div class="tzone"><div class="pbg2"></div><div class="tinner">
+        <div class="pill" data-live="1">
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5a7.5 7.5 0 11-7.5 7.5"/><path d="M2.9 13.6L4.5 12l1.6 1.6"/><path d="M12 7.5V12l3 1.8"/></svg></span><span class="nlabel">История</span></button>
+            <button class="nbtn on"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 19.5V13"/><path d="M12 19.5v-15"/><path d="M18.5 19.5v-9"/><path d="M3 19.5h18"/></svg></span><span class="nlabel">Статистика</span></button>
+            <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17.5c2.2-5.5 4.8-8.5 7.5-8.5s5.3 3 7.5 8.5"/><path d="M4.5 19.5h15"/></svg></span><span class="nlabel">Техника</span></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></span><span class="nlabel">Профиль</span></button>
+        </div>
+    </div></div>
+
+    <!-- ============ 4. токены ============ -->
+    <div class="caption">Glass-гайдлайн: токены <span class="cap">свотчи живут по переключателю темы</span></div>
+    <div class="note">Новые токены — <b>пилюля и плавающий хром</b>; остальные — существующие переменные
+        <code>web/style.css</code>. Значения обеих тем подписаны на свотчах (тёмная / светлая).</div>
+
+    <div class="swgrid">
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Заливка карточки <code>--glass</code></div>
+            <div class="schipbox" style="background: var(--glass); border: 1px solid var(--glass-brd); box-shadow: inset 0 1px 0 var(--blik); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);"></div>
+            <div class="sval">тёмная <code>rgba(255,255,255,.055)</code> · светлая <code>rgba(255,255,255,.6)</code><br><i>blur 18px · существует</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Заливка пилюли <code>--pill-a → --pill-b</code></div>
+            <div class="schipbox" style="background: linear-gradient(180deg, var(--pill-a), var(--pill-b)); border: 1px solid var(--pill-brd); box-shadow: inset 0 1px 0 var(--blik-strong); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);"></div>
+            <div class="sval">тёмная <code>rgba(255,255,255,.085) → .04</code> · светлая <code>.74 → .55</code><br><i>blur 16px · новый токен</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Шит / почти непрозрачное стекло <code>--sheet</code></div>
+            <div class="schipbox" style="background: var(--sheet); border: 1px solid var(--glass-brd); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);"></div>
+            <div class="sval">тёмная <code>rgba(30,32,38,.92)</code> · светлая <code>rgba(250,250,248,.92)</code><br><i>blur 24px · существует</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Активная вкладка <code>--tab-on</code> + кольцо <code>--glow-brd</code></div>
+            <div class="schipbox" style="background: var(--tab-on); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--glow-brd), 0 0 14px var(--glow); max-width: 180px; height: 44px; display:flex; align-items:center; justify-content:center; color: var(--text); font-size: 12px; font-weight: 700;"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px"><path d="M5.5 19.5V13"/><path d="M12 19.5v-15"/><path d="M18.5 19.5v-9"/><path d="M3 19.5h18"/></svg>Статистика</div>
+            <div class="sval">тёмная <code>rgba(255,194,32,.13)</code> · светлая <code>rgba(255,176,0,.15)</code><br><i>новый токен · wash, не заливка</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Блик плавающего хрома <code>--blik-strong</code></div>
+            <div class="schipbox" style="background: var(--pill-a); border: 1px solid var(--pill-brd); box-shadow: inset 0 1px 0 var(--blik-strong); display:flex; align-items:flex-start; justify-content:center;"><span style="height:2px; width:70%; background: linear-gradient(90deg, transparent, var(--blik-strong), transparent); margin-top:0;"></span></div>
+            <div class="sval">тёмная <code>rgba(255,255,255,.12)</code> · светлая <code>rgba(255,255,255,.85)</code><br><i>всегда inset 0 1px 0 — только верхняя кромка · новый</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Тень плавающего хрома <code>--float-shadow</code></div>
+            <div class="schipbox" style="display:flex; align-items:center; justify-content:center;">
+                <span style="width: 120px; height: 34px; border-radius: 999px; background: var(--pill-a); border: 1px solid var(--pill-brd); box-shadow: 0 12px 32px var(--float-shadow), 0 2px 8px var(--card-shadow);"></span>
+            </div>
+            <div class="sval">тёмная <code>rgba(0,0,0,.40)</code> · светлая <code>rgba(22,24,27,.16)</code><br><i>глубже, чем --card-shadow: элемент «висит» над контентом · новый</i></div>
+        </div></div>
+    </div>
+
+    <div class="caption">Шкала blur <span class="cap">полоски поверх «контента»</span></div>
+    <div class="note">
+        Правило «чем прозрачнее заливка — тем честнее blur». Токены-обёртки опциональны:
+        допустимо оставить литералы, но <b>значения из этой шкалы</b> (14 / 16 / 18 / 24).
+        Тумблер «Blur: Нет» сверху показывает фолбэк для слабых webview.
+    </div>
+    <div class="tzone"><div class="tinner">
+        <div class="blurbox">
+            <div class="busy"></div>
+            <div class="blurrow">
+                <div class="blurchip b14">14 · тост</div>
+                <div class="blurchip b16">16 · пилюля</div>
+                <div class="blurchip b18">18 · карточка</div>
+                <div class="blurchip b24">24 · шит</div>
+            </div>
+        </div>
+        <div class="ctok">--blur-1 14px (тонкий хром: тост) · --blur-2 16px (плавающий хром: пилюля, backbar, restbar) · --blur-3 18px (поверхности: карточки) · --blur-4 24px (шиты)</div>
+    </div></div>
+
+    <div class="caption">Правила стекла <span class="cap">для следующих шагов стилизации</span></div>
+    <div class="rules">
+        <div class="rt">12 правил Amber Glass [DSN-I1]</div>
+        <ol>
+            <li><b>Стекло = 4 слоя:</b> заливка + граница 1px + верхний блик + тень вниз. Без границы и блика стекло «рассыпается» (особенно в светлой теме).</li>
+            <li><b>Чем прозрачнее — тем сильнее blur:</b> .055 ↔ 18px (карточка), .085 ↔ 16px (пилюля), .92 ↔ 24px (шит: blur почти не виден, но сглаживает кромку фото-фона).</li>
+            <li><b>Не вкладывать blur в blur:</b> внутри стеклянной поверхности backdrop-filter не используется — двойной blur просаживает слабый Android.</li>
+            <li><b>Blur только у того, что висит над скроллом</b> (пилюля, backbar, restbar, шиты, тост, карточки). Статичные мелочи (--btn, --nested, поля) — заливки без blur.</li>
+            <li><b>Текст поверх стекла:</b> idle-метки <code>--nav-idle</code> (тёмная #6d737d, светлая rgba(22,24,27,.48)); на заливках &lt;.1 текст не ставить без wash-подложки.</li>
+            <li><b>Акценты — только янтарь:</b> активные состояния = wash <code>--tab-on</code> + кольцо <code>--glow-brd</code>. Сплошная янтарная заливка — привилегия одной главной кнопки на экране (FAB/CTA).</li>
+            <li><b>Тени вниз, блик вверх:</b> drop-shadow только с положительным Y; блик — только inset 0 1px 0.</li>
+            <li><b>Радиусы:</b> капсулы 999px, карточки 20px, пилюли упражнений (expill) 12px, мелкие кнопки 9–10px — иерархия радиусов не меняется.</li>
+            <li><b>Анимации:</b> transition только color/background/border/box-shadow (.22s) и transform (.12s). backdrop-filter никогда не анимировать.</li>
+            <li><b>Свечение:</b> glow (0 0 14–22px <code>--glow</code>) — максимум у одной поверхности на экране; пилюля светится только через активную вкладку.</li>
+            <li><b>Фолбэк:</b> нет backdrop-filter (или prefers-reduced-transparency: reduce) → заливка <code>--sheet</code>, граница и блики остаются.</li>
+            <li><b>Слои:</b> пилюля не поднимается выше z 40; стекло не перекрывает шиты (50+) и тост (90). См. карту ниже.</li>
+        </ol>
+    </div>
+
+    <!-- ============ 5. носители ============ -->
+    <div class="caption">Как это применить дальше <span class="cap">карточка · шит · тост · expill</span></div>
+    <div class="note">Статичные превью по правилам выше — уже сейчас они соответствуют продукту
+        (карточки/шиты/тост стилизованы теми же токенами); следующий шаг стилизации — только выверка
+        прозрачностей и бликов по этой шкале. Пилюля упражнения (expill) — новый раздел спеки §8:
+        слитные подходы без подложек, «+ Подход» — инсет-строка.</div>
+    <div class="carriers">
+        <div class="tzone"><div class="pbg2"></div><div class="tinner">
+            <div class="pcard">
+                <div class="sub">История · 08-12</div>
+                <div class="drow" style="margin-top:8px">
+                    <div class="ic">🏆</div>
+                    <div class="dn">Грудь + трицепс<small>6 упр · 48 мин · 342 ккал</small></div>
+                </div>
+                <div class="chips"><span class="dchip k">2 рекорда</span><span class="dchip">жим 62.5 кг</span></div>
+            </div>
+            <div class="ctok">Токены: <code>--glass</code> + <code>--glass-brd</code> + <code>--blik</code> + <code>--card-shadow</code> · blur 18px</div>
+        </div></div>
+        <div class="tzone"><div class="pbg2"></div><div class="tinner">
+            <div class="psheet">
+                <div class="mt">Добавить упражнение</div>
+                <div class="mrow">Жим лёжа <span class="pick">выбрать</span></div>
+                <div class="mrow">Разводка гантелей <span class="pick">выбрать</span></div>
+            </div>
+            <div class="ctok">Токены: <code>--sheet</code> + <code>--glass-brd</code> · blur 24px · радиус 22px</div>
+        </div></div>
+        <div class="tzone"><div class="pbg2"></div><div class="tinner">
+            <span class="ptoast">Подход записан · 85 кг × 12</span>
+            <div class="ctok">Токены: <code>--toast-bg</code> + <code>--glass-brd</code> · blur 14px · bottom 96px (над пилюлей)</div>
+        </div></div>
+        <div class="tzone"><div class="pbg2"></div><div class="tinner">
+            <div class="pcard glow">
+                <div class="sub">Таймер отдыха</div>
+                <div class="wt" style="font-size:22px; color: var(--accent)">01:30</div>
+            </div>
+            <div class="ctok">Плавающий хром (restbar): <code>--pill-*</code> + <code>--blik-strong</code> + <code>--float-shadow</code> · blur 16px</div>
+        </div></div>
+        <div class="tzone"><div class="pbg2"></div><div class="tinner">
+            <div class="exp" style="margin-top:0">
+                <div class="exhead"><span class="eico">🏋️</span><span class="en">Жим лёжа</span><span class="cur">62.5 кг</span></div>
+                <div class="entry"><span class="n">1</span><span>60 кг × 10</span><span class="ok">✓</span></div>
+                <div class="entry"><span class="n">2</span><span>62.5 кг × 8</span><span class="ok">✓ рекорд</span></div>
+                <div class="entry"><span class="n">3</span><span>65 кг × 8</span><span class="ok">текущий</span></div>
+                <div class="addrow">+ Подход</div>
+            </div>
+            <div class="ctok">Пилюля упражнения (expill, ред.2): <code>--nested</code> + <code>--nested-brd</code> · радиус 12px · паддинг 8px · подходы — прозрачные строки (разделение отступом), «+ Подход» — инсет-строка с хитом ::after · БЕЗ blur (правило 4)</div>
+        </div></div>
+    </div>
+
+    <!-- ============ 6. поведение ============ -->
+    <div class="caption">Поведение и границы <span class="cap">safe-area · fullscreen · клавиатура · слои</span></div>
+    <div class="rules">
+        <div class="rt">Что фиксируем в спеке</div>
+        <ol>
+            <li><b>safe-area iOS:</b> bottom = calc(10px + env(safe-area-inset-bottom)); viewport-fit=cover уже включён. На устройствах без «ушей» зазор 10px.</li>
+            <li><b>Fullscreen (класс fs):</b> геометрию пилюли fs НЕ меняет (в отличие от topbar, который опускается под системную шапку Telegram). В fs нижний safe-area обычно 0 — пилюля стоит в 10px от края. Проверить на телефоне.</li>
+            <li><b>Клавиатура:</b> Telegram поднимает весь webview — пилюля едет вверх вместе с ним, отдельных visualViewport-костылей не делаем. Поверх пилюли всегда шиты (z 50) — ввод в полях модалок её не обнажает.</li>
+            <li><b>Фото-фон (has-bg):</b> главный выигрыш пилюли — контент и фото проходят под стеклом; blur сглаживает фото. Зафиксировано как ожидаемое поведение.</li>
+            <li><b>Скролл:</b> padding-bottom контента 92px + safe не меняется (пилюля занимает ≤62px); body.resting 156px не меняется (restbar bottom 88px > верха пилюли 62px).</li>
+            <li><b>Сопутствующая правка:</b> backbar поднимается 78px → 88px (сейчас он нависает над верхом пилюли с зазором 2px; станет 14px, линия совпадает с restbar).</li>
+        </ol>
+    </div>
+
+    <div class="caption">Карта слоёв z-index <span class="cap">пилюля остаётся на 40</span></div>
+    <div class="zmap">
+        <div class="zrow"><span class="zn">Тост</span><span class="zv">90</span></div>
+        <div class="zrow"><span class="zn">Приветствие (онбординг)</span><span class="zv">60</span></div>
+        <div class="zrow"><span class="zn">«Что нового»</span><span class="zv">52</span></div>
+        <div class="zrow"><span class="zn">Модалки/шиты</span><span class="zv">50</span></div>
+        <div class="zrow"><span class="zn">Тултип туториала · щит · спотлайты</span><span class="zv">48 / 47 / 46</span></div>
+        <div class="zrow hi"><span class="zn">→ Пилюля-навигация (была панель .nav)</span><span class="zv">40 — без изменений</span></div>
+        <div class="zrow"><span class="zn">Backbar (подъём 78 → 88px)</span><span class="zv">39</span></div>
+        <div class="zrow"><span class="zn">Restbar (таймер отдыха)</span><span class="zv">38</span></div>
+        <div class="zrow"><span class="zn">Topbar</span><span class="zv">30</span></div>
+        <div class="zrow"><span class="zn">Контент</span><span class="zv">1</span></div>
+    </div>
+
+    <div class="footblock">
+        <div class="t">Как смотреть и что дальше</div>
+        <b>Ред. 2 (по правкам владельца):</b> пилюля-навигация компактнее — капсула 52px, иконки 18px,
+        FAB с видимыми 40px и скрытой хит-зоной 52px; подходы — «нераздельные пилюли»: одна стеклянная
+        пилюля на упражнение, подходы внутри — слитные строки без подложек, «+ Подход» — инсет-строка
+        внизу пилюли.
+        <br><br>
+        Переключайте <b>тему</b> (Тёмная/Светлая), <b>ширину</b> (390/360) и <b>Blur</b> (симуляция фолбэка
+        для webview без backdrop-filter) — всё перерисуется. Скролльте живой макет: карточки проходят
+        под пилюлей. Тапайте вкладки — активная подсветка ездит.
+        <br><br>
+        <b>Рекомендация дизайнера — вариант A</b> (единая капсула, FAB вровень внутри): CSS-only правка,
+        DOM и хит-тесты <code>.nbtn/.nfab</code> не меняются, туториал-спотлайты и e2e-координаты живы,
+        вся геометрия полос (92/88/96/156) сохраняется. Из сопутствующего — поднять backbar
+        78→88px (решение владельца, линия = restbar) и ужимка .expill/.entry (детали §8 спеки).
+        <b>Код не пишется до второго «ок».</b>
+    </div>
+
+</div>
+
+<script>
+function setTheme(t) {
+    document.body.setAttribute('data-theme', t);
+    document.getElementById('btd').classList.toggle('on', t === 'dark');
+    document.getElementById('btl').classList.toggle('on', t === 'light');
+}
+function setW(w) {
+    document.body.classList.remove('w390', 'w360');
+    document.body.classList.add('w' + w);
+    document.getElementById('bw390').classList.toggle('on', w === '390');
+    document.getElementById('bw360').classList.toggle('on', w === '360');
+}
+function setBlur(on) {
+    document.body.classList.toggle('noblur', !on);
+    document.getElementById('bb1').classList.toggle('on', on);
+    document.getElementById('bb0').classList.toggle('on', !on);
+}
+/* живые вкладки: активная подсветка ездит по тапу */
+document.querySelectorAll('.pill[data-live] .nbtn').forEach(function (b) {
+    b.addEventListener('click', function () {
+        b.parentElement.querySelectorAll('.nbtn').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+    });
+});
+</script>
+</body>
+</html>
