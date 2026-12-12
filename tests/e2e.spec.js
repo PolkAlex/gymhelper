@@ -8750,6 +8750,294 @@ test.describe('[TRN-T4..T6] Связка и гранты: батч 2', function 
         await expect(page.locator('.tr-res', { hasText: 'Анна Ковалёва' })).toBeVisible();
         await expect(page.locator('[data-act="trStudentBreak"]')).toHaveCount(0);
     });
+/* ============ [TRN-T4] добор: web-akkaunt mode (Bearer) ============ */
+test.describe('[TRN-T4 добор] web-аккаунты (Bearer)', function () {
+
+    const WPASS = 'supersecret1';
+
+    async function regWeb(page, login) {
+        let captured = null;
+        await page.route('**/api/register', function (route) {
+            return route.fetch().then(function (resp) {
+                captured = resp.headers()['x-gym-token'] || null;
+                return route.fulfill({ response: resp });
+            });
+        });
+        await page.route('**/api/init', function (route) {
+            return route.fulfill({ status: 401, contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: false, error: 'unauthorized' }) });
+        }, { times: 1 });
+        await page.goto('/');
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 10000 });
+        await page.locator('.authseg .seg-btn', { hasText: 'Регистрация' }).click();
+        await page.locator('#aLogin').fill(login);
+        await page.locator('#aPass').fill(WPASS);
+        await page.locator('[data-act=authSubmit]').click();
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+        if (!captured) throw new Error('register token ne zachvauchen');
+        return captured;
+    }
+    async function loginWebHere(page, login) {
+        let captured = null;
+        await page.route('**/api/login', function (route) {
+            return route.fetch().then(function (resp) {
+                captured = resp.headers()['x-gym-token'] || null;
+                return route.fulfill({ response: resp });
+            });
+        });
+        await page.locator('#aLogin').fill(login);
+        await page.locator('#aPass').fill(WPASS);
+        await page.locator('[data-act=authSubmit]').click();
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+        if (!captured) throw new Error('login token ne zachvauchen');
+        return captured;
+    }
+    async function logoutHere(page) {
+        await page.locator('.topbar [data-act=openSettings]').click();
+        await page.locator('[data-act=settingsLogout]').click();
+        await expect(page.locator('.authcard')).toBeVisible({ timeout: 5000 });
+    }
+    function trCard(page) { return page.locator('.card', { hasText: 'Тренер' }); }
+    function studentLink(over) {
+        return Object.assign({ trainer: 701, student: 702, since: '2026-12-12', source: 'code',
+            peerName: 'Пётр Сила', studentName: 'Студент Вебов',
+            grants: { progress: true, goals: false, bodyMetrics: false, kcal: false } }, over || {});
+    }
+    function trainerLink(over) {
+        return Object.assign({ trainer: 701, student: 702, since: '2026-12-12', source: 'code',
+            studentName: 'Студент Вебов',
+            grants: { progress: true, goals: false, bodyMetrics: false, kcal: false } }, over || {});
+    }
+
+    /* перенос probe-проверок (а)+(б): Bearer-заголовок реально уходит на /api/social/me,
+       подэкран «GymHelper · Тренер» открывается у web-аккаунта (фикс 3a3e229) */
+    test('web-аккаунт: Bearer уходит на /api/social/me, подэкран «GymHelper · Тренер» открывается', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        const calls = [];
+        await page.route('**/api/social/**', function (route) {
+            const path = route.request().url().replace(/^.*\/api\/social\//, '').split('?')[0];
+            calls.push({ path: path, auth: route.request().headers()['authorization'] || '' });
+            return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: true, card: null, linksAsTrainer: [], linksAsStudent: [],
+                    requests: [], myRequest: null, inviteCode: null }) });
+        });
+        const tok = await regWeb(page, 'wtrainer');
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await page.locator('[data-act=trFind]').click();
+        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Тренер', { timeout: 5000 });
+        const meCall = calls.filter(function (c) { return c.path === 'me'; }).pop();
+        if (!meCall) throw new Error('/api/social/me не вызван для web-аккаунта');
+        if (meCall.auth !== 'Bearer ' + tok) throw new Error('/api/social/me без Bearer: ' + JSON.stringify(calls));
+    });
+
+    /* polnyy cikl svyazki web-akkauntov: A - ya trener (karta na proverku, admin-
+       verifikaciya vne UI, BotLogicTest), B - poisk/zayavka; svyazka kodom priglasheniya
+       (accept/reject UI razbora zayavok v klente net - nablyudenie leadu); granty;
+       kartochka podopechnogo u A; razryv B; izolyaciya TR-sostoyaniya pri logout/login */
+    test('polnyy cikl: karta trenera, poisk, zayavka, kod, svyazka, granty, razryv; izolyaciya TR', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        test.setTimeout(90000);
+        const AID = 701, BID = 702;
+        const S = { tok: {}, aCard: null, aLinks: [], bLinks: [], aRequests: [], bMyReq: null,
+            code: 'K7RM2X', grantLog: [], log: [] };
+        await page.route('**/api/social/**', function (route) {
+            const path = route.request().url().replace(/^.*\/api\/social\//, '').split('?')[0];
+            const w = S.tok[route.request().headers()['authorization'] || ''] || null;
+            S.log.push({ who: w, path: path });
+            const json = function (o) { return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(o) }); };
+            if (!w) return json({ ok: false });
+            if (path === 'me') {
+                if (w === 'A') return json({ ok: true, card: S.aCard, linksAsTrainer: S.aLinks, linksAsStudent: [], requests: S.aRequests, myRequest: null, inviteCode: S.code });
+                return json({ ok: true, card: null, linksAsTrainer: [], linksAsStudent: S.bLinks, requests: [], myRequest: S.bMyReq, inviteCode: null, grantLog: S.grantLog });
+            }
+            const p = JSON.parse(route.request().postData());
+            if (path === 'card') {
+                S.aCard = Object.assign({}, p.card, { status: p.submit ? 'pending' : 'draft' });
+                return json({ ok: true, card: S.aCard });
+            }
+            if (path === 'search') {
+                if (S.aCard && S.aCard.status === 'verified') return json({ ok: true, cards: [ { userId: AID,
+                    displayName: S.aCard.displayName, city: S.aCard.city, gyms: S.aCard.gyms,
+                    years: S.aCard.years, specs: S.aCard.specs, useTgAvatar: false } ] });
+                return json({ ok: true, cards: [] });
+            }
+            if (path === 'apply') {
+                S.bMyReq = { trainer: p.trainerId, comment: p.comment };
+                S.aRequests = [ { by: BID, trainer: p.trainerId, comment: p.comment } ];
+                return json({ ok: true });
+            }
+            if (path === 'invite') {
+                if (p.action === 'new') { S.code = 'NEWCODE7'; return json({ ok: true, code: S.code }); }
+                if (p.action === 'revoke') { S.code = null; return json({ ok: true }); }
+                if (p.action === 'use' && S.code && p.code === S.code) {
+                    S.code = null;
+                    S.bLinks = [ studentLink() ];
+                    S.aLinks = [ trainerLink() ];
+                    S.bMyReq = null;
+                    return json({ ok: true });
+                }
+                return json({ ok: false });
+            }
+            if (path === 'grants') {
+                S.bLinks[0].grants = Object.assign({}, S.bLinks[0].grants, p.grants);
+                S.aLinks[0].grants = Object.assign({}, S.aLinks[0].grants, p.grants);
+                S.grantLog.push({ by: BID, trainer: p.trainerId, changes: p.grants });
+                return json({ ok: true, grants: p.grants });
+            }
+            if (path === 'student') {
+                return json({ ok: true, studentId: p.studentId, name: 'Студент Вебов', since: '2026-12-12',
+                    grants: S.aLinks[0] ? S.aLinks[0].grants : {},
+                    progress: { workouts30: 2, volume30: 9000, lastDate: '2026-12-12' }, kcal30: 1200 });
+            }
+            if (path === 'link') {
+                if (p.action === 'break') { S.aLinks = []; S.bLinks = []; }
+                return json({ ok: true });
+            }
+            return json({ ok: true });
+        });
+        /* A: registraciya, vklyuchenie rezhima, karta, na proverku (Bearer A na me/card) */
+        const tokA = await regWeb(page, 'wtrainer');
+        S.tok['Bearer ' + tokA] = 'A';
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        const pc = trCard(page);
+        await pc.locator('[data-act=trToggle]').click();
+        await page.locator('#trName').fill('Пётр Сила');
+        await page.locator('#trCity').fill('Москва');
+        await page.locator('#trGyms').fill('Атлет');
+        await page.locator('[data-act=trChip][data-a=power]').click();
+        await page.locator('[data-act=trSubmit]').click();
+        await expect(page.locator('.toast.show')).toHaveText('Карточка отправлена на проверку', { timeout: 5000 });
+        if (!S.aCard || S.aCard.status !== 'pending') throw new Error('card payload ne doshel');
+        const cardCall = S.log.filter(function (c) { return c.path === 'card'; }).pop();
+        if (cardCall.who !== 'A') throw new Error('card bez Bearer A');
+        /* admin-verifikaciya - vne UI (BotLogicTest): karta stanovitsya verified */
+        S.aCard.status = 'verified';
+        /* B: registraciya, poisk nahodit A, zayavka (Bearer B na search/apply) */
+        await logoutHere(page);
+        const tokB = await regWeb(page, 'wstudent');
+        S.tok['Bearer ' + tokB] = 'B';
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await page.locator('[data-act=trFind]').click();
+        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Тренер', { timeout: 5000 });
+        await expect(page.locator('#trList .tr-res', { hasText: 'Пётр Сила' })).toBeVisible({ timeout: 5000 });
+        const searchCall = S.log.filter(function (c) { return c.path === 'search'; }).pop();
+        if (searchCall.who !== 'B') throw new Error('search bez Bearer B');
+        await page.locator('#trList .tr-res', { hasText: 'Пётр Сила' }).click();
+        await page.locator('[data-act=trApplyStart]').click();
+        await page.locator('#trApplyComment').fill('Цель: осанка, опыт тренировок есть');
+        await page.locator('[data-act=trApplySend]').click();
+        await expect(page.locator('.toast.show')).toHaveText('Заявка отправлена — тренер получит уведомление', { timeout: 5000 });
+        if (!S.bMyReq || S.bMyReq.trainer !== AID) throw new Error('apply payload ne doshel');
+        const applyCall = S.log.filter(function (c) { return c.path === 'apply'; }).pop();
+        if (applyCall.who !== 'B') throw new Error('apply bez Bearer B');
+        /* A: Moi podopechnye - kod priglasheniya (accept/reject UI net - nablyudenie leadu) */
+        await logoutHere(page);
+        const tokA2 = await loginWebHere(page, 'wtrainer');
+        S.tok['Bearer ' + tokA2] = 'A';
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await page.locator('[data-act=trFind]').click();
+        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Тренер', { timeout: 5000 });
+        /* TR.loaded=true: возврат в Профиль к карточке «Тренер» */
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await pc.locator('[data-act=trStudents]').click();
+        await expect(page.locator('.tr-code')).toHaveText(S.code, { timeout: 5000 });
+        const shownCode = await page.locator('.tr-code').textContent();
+        /* B: vvod koda - svyazka srazu (Bearer B na invite use) */
+        await logoutHere(page);
+        const tokB2 = await loginWebHere(page, 'wstudent');
+        S.tok['Bearer ' + tokB2] = 'B';
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await trCard(page).locator('[data-act=trCodeOpen]').click();
+        await page.locator('#trCodeInput').fill(shownCode.toLowerCase());
+        await page.locator('[data-act=trCodeApply]').click();
+        await expect(page.locator('.toast.show')).toHaveText('Готово — тренер добавлен', { timeout: 5000 });
+        await expect(trCard(page)).toContainText('Пётр Сила · с 12.12.2026', { timeout: 5000 });
+        const useCall = S.log.filter(function (c) { return c.path === 'invite'; }).pop();
+        if (useCall.who !== 'B') throw new Error('invite use bez Bearer B');
+        /* grant Cel ot B - u A obnovlyaetsya (Bearer B na grants) */
+        await trCard(page).locator('[data-act=trGrant][data-a=goals]').click();
+        if (!S.bLinks[0].grants.goals) throw new Error('grant goals ne obnovilsya');
+        const grCall = S.log.filter(function (c) { return c.path === 'grants'; }).pop();
+        if (grCall.who !== 'B') throw new Error('grants bez Bearer B');
+        /* A: kartochka podopechnogo - agregaty po grantam (Bearer A na student) */
+        await logoutHere(page);
+        const tokA3 = await loginWebHere(page, 'wtrainer');
+        S.tok['Bearer ' + tokA3] = 'A';
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await page.locator('[data-act=trFind]').click();
+        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Тренер', { timeout: 5000 });
+        /* TR.loaded=true: возврат в Профиль к карточке «Тренер» */
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await pc.locator('[data-act=trStudents]').click();
+        await page.locator('.tr-res', { hasText: 'Студент Вебов' }).click();
+        await expect(page.locator('.card', { hasText: 'Активность · 30 дней' })).toContainText('2 тренировки', { timeout: 5000 });
+        const stCall = S.log.filter(function (c) { return c.path === 'student'; }).pop();
+        if (stCall.who !== 'A') throw new Error('student bez Bearer A');
+        /* razryv B: podtverzhdenie, link break (Bearer B) */
+        await logoutHere(page);
+        const tokB3 = await loginWebHere(page, 'wstudent');
+        S.tok['Bearer ' + tokB3] = 'B';
+        /* trLoad retry: podekran Trener (zatem nazad v Profil k kartochke) */
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await page.locator('[data-act=trFind]').click();
+        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Тренер', { timeout: 5000 });
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        const mt = trCard(page);
+        await expect(mt).toContainText('Мой тренер', { timeout: 5000 });
+        await mt.locator('[data-act=trBreakAsk]').click();
+        await page.locator('[data-act=confirmYes]').click();
+        await expect(page.locator('.toast.show')).toHaveText('Связь разорвана', { timeout: 5000 });
+        if (S.aLinks.length || S.bLinks.length) throw new Error('razryv ne ochistil sostoyanie');
+        /* izolyaciya TR-sostoyaniya: vyhod B -> vhod A - chuzhie dannye ne mignulli,
+           /api/social/me perzaprosen (settingsLogout sbrosil TR) */
+        await logoutHere(page);
+        const tokA4 = await loginWebHere(page, 'wtrainer');
+        S.tok['Bearer ' + tokA4] = 'A';
+        const meCount = S.log.filter(function (c) { return c.path === 'me' && c.who === 'A'; }).length;
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        await page.locator('[data-act=trFind]').click();
+        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Тренер', { timeout: 5000 });
+        const meAfter = S.log.filter(function (c) { return c.path === 'me' && c.who === 'A'; }).length;
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        if (meAfter <= meCount) throw new Error('me ne perzaprosen pri vhode A (TR ne sbroshen)');
+        await expect(trCard(page)).not.toContainText('Мой тренер');
+        await expect(trCard(page)).not.toContainText('Студент Вебов');
+    });
+
+    /* 18+ gate web-akkaunta: profil age 14 (sit seed cherez /api/save) -> plashka,
+       poisk 403 age (servernyy gate) i Bearer na search */
+    test('18+ gate web: nesovershennoletniy - plashka i poisk 403 age', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        const year = new Date().getFullYear() - 14;
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 1, del: [],
+            profile: { sex: 'ж', age: 14, height: 160, weight: 50, birthYear: year, birthMonth: 1 },
+            workouts: [] } } });
+        const calls = [];
+        await page.route('**/api/social/**', function (route) {
+            const path = route.request().url().replace(/^.*\/api\/social\//, '').split('?')[0];
+            calls.push({ path: path, auth: route.request().headers()['authorization'] || '' });
+            if (path === 'search') return route.fulfill({ status: 403, contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: false, reason: 'age' }) });
+            return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: true, card: null, linksAsTrainer: [], linksAsStudent: [],
+                    requests: [], myRequest: null, inviteCode: null }) });
+        });
+        await regWeb(page, 'wminor');
+        await page.locator('.nav .nbtn[data-act=switchTab][data-a=profile]').click();
+        const pc = trCard(page);
+        await expect(pc).toContainText('доступен с 18 лет', { timeout: 5000 });
+        await pc.locator('[data-act=trToggleMinor]').click();
+        await expect(page.locator('.toast.show')).toHaveText('Раздел «Тренер» доступен с 18 лет', { timeout: 5000 });
+        await expect(page.locator('#trName')).toHaveCount(0);
+        await pc.locator('[data-act=trFind]').click();
+        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Тренер', { timeout: 5000 });
+        await expect(page.locator('#trList .empty')).toContainText('доступен с 18 лет', { timeout: 5000 });
+        await expect(page.locator('#trList [data-act=trRetry]')).toHaveCount(0);
+        const searchCall = calls.filter(function (c) { return c.path === 'search'; }).pop();
+        if (!searchCall || searchCall.auth.indexOf('Bearer ') !== 0) throw new Error('search bez Bearer');
+    });
+});
 });
 
 /* ============ [ONB-T10] импорт из Strong (docs/spec-onb-s6-import.md, Э1–Э9) ============ */
