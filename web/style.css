@@ -22,6 +22,13 @@
     --glow-2: rgba(255,194,32,.14);
     --cta-shadow: rgba(255,194,32,.22);
     --fab-shadow: rgba(255,194,32,.35);
+    /* [DSN-I1] пилюля-навигация и плавающий хром (glass-гайдлайн §5.1) */
+    --pill-a: rgba(255,255,255,.085);
+    --pill-b: rgba(255,255,255,.04);
+    --pill-brd: rgba(255,255,255,.14);
+    --blik-strong: rgba(255,255,255,.12);
+    --float-shadow: rgba(0,0,0,.40);
+    --tab-on: rgba(255,194,32,.13);
     /* вложенные поверхности и кнопки */
     --nested: rgba(0,0,0,.18);
     --nested-brd: rgba(255,255,255,.05);
@@ -40,11 +47,9 @@
     --amb1: rgba(255,178,32,.15);
     --amb2: rgba(255,138,60,.09);
     --amb3: rgba(150,92,25,.18);
-    /* fallback-градиенты шапки/навигации для webview без color-mix (значения из макета) */
+    /* fallback-градиент шапки для webview без color-mix (значения из макета) */
     --chrome-a: rgba(16,17,20,.8);
     --chrome-b: rgba(16,17,20,.96);
-    --nav-a: rgba(16,17,20,.2);
-    --nav-b: rgba(16,17,20,.94);
     /* круги мышечных групп */
     --c-bench: rgba(255,194,32,.15);
     --c-legs: rgba(90,176,255,.15);
@@ -91,6 +96,13 @@
     --glow-2: rgba(255,176,0,.16);
     --cta-shadow: rgba(255,176,0,.28);
     --fab-shadow: rgba(255,176,0,.38);
+    /* [DSN-I1] пилюля-навигация и плавающий хром (glass-гайдлайн §5.1) */
+    --pill-a: rgba(255,255,255,.74);
+    --pill-b: rgba(255,255,255,.55);
+    --pill-brd: rgba(22,24,27,.10);
+    --blik-strong: rgba(255,255,255,.85);
+    --float-shadow: rgba(22,24,27,.16);
+    --tab-on: rgba(255,176,0,.15);
     --nested: rgba(22,24,27,.05);
     --nested-brd: rgba(22,24,27,.05);
     --btn: rgba(255,255,255,.70);
@@ -101,14 +113,12 @@
     --sheet: rgba(250,250,248,.92);
     --backdrop: rgba(22,24,27,.35);
     --toast-bg: rgba(255,255,255,.94);
-    --nav-idle: rgba(22,24,27,.42);
+    --nav-idle: rgba(22,24,27,.48); /* [DSN-I1] .42 → .48: контраст idle-меток на светлом стекле (§14) */
     --amb1: rgba(255,176,0,.10);
     --amb2: rgba(255,138,60,.06);
     --amb3: rgba(150,92,25,.08);
     --chrome-a: rgba(246,246,244,.8);
     --chrome-b: rgba(246,246,244,.96);
-    --nav-a: rgba(246,246,244,.2);
-    --nav-b: rgba(246,246,244,.94);
     /* тогл-компонент [UX-S4]: светлые значения */
     --sw-track-off: rgba(22,24,27,.14);
     --sw-track-brd: rgba(22,24,27,.10);
@@ -206,21 +216,26 @@ button { font-family: inherit; }
 /* [UX-T23] стрелка «←» (tb-back) из шапки секции убрана — топбар: заголовок + профиль */
 .topbar .tb-title { flex: 1 1 auto; min-width: 0; }
 
-/* ============ нижняя навигация: 4 таба + янтарная FAB ============ */
+/* ============ [DSN-I1] нижняя навигация: плавающая стеклянная пилюля 52px
+   (4 таба + янтарная FAB вровень). Спека docs/dsn-i1-glass-pill.md §4 ============ */
 .nav {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 12px;
+    right: 12px;                                    /* поля 12px — единый ритм с restbar/backbar */
+    bottom: calc(10px + env(safe-area-inset-bottom));
     z-index: 40;
+    height: 52px;                                   /* компакт ред.2 (выбор владельца из 52/56/48) */
     display: flex;
-    align-items: flex-end;
-    padding: 8px 18px calc(12px + env(safe-area-inset-bottom));
-    /* fallback для старых webview без color-mix (макет concept-hybrid.html:149) */
-    background: linear-gradient(180deg, var(--nav-a), var(--nav-b) 40%);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 20%, transparent), color-mix(in srgb, var(--bg) 94%, transparent) 40%);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    align-items: center;
+    padding: 0 5px;                                 /* wash вкладки не касается границы капсулы */
+    border-radius: 999px;
+    border: 1px solid var(--pill-brd);
+    background: linear-gradient(180deg, var(--pill-a), var(--pill-b)); /* без color-mix — фолбэк-слой не нужен */
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: inset 0 1px 0 var(--blik-strong),   /* блик по верхней кромке */
+                0 10px 28px var(--float-shadow),    /* «висит» над контентом */
+                0 2px 6px var(--card-shadow);
 }
 .nav .nbtn {
     flex: 1;
@@ -228,14 +243,18 @@ button { font-family: inherit; }
     border: none;
     cursor: pointer;
     min-width: 0;
+    height: 44px;                                   /* минимум Apple HIG */
+    margin: 0 1px;
+    border-radius: 999px;                           /* wash активной — капсула в капсуле */
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
+    justify-content: center;
+    gap: 2px;
     color: var(--nav-idle);
     font-size: 10px;
     font-weight: 600;
-    padding: 2px 0;
+    padding: 0;
 }
 .nav .nbtn .nlabel {
     white-space: nowrap;
@@ -243,17 +262,27 @@ button { font-family: inherit; }
     text-overflow: ellipsis;
     max-width: 100%;
 }
-.nav .nbtn.on { color: var(--text); }
+/* [DSN-I1] активная вкладка — wash + кольцо, НЕ сплошной янтарь: сплошная заливка —
+   привилегия FAB (§6). Кольцо через inset box-shadow — без layout-shift */
+.nav .nbtn.on {
+    color: var(--text);
+    background: var(--tab-on);
+    box-shadow: inset 0 0 0 1px var(--glow-brd),
+                0 0 14px var(--glow);
+}
 .nav .nbtn.on .nico { color: var(--accent); }
 .nav .nico { display: inline-flex; line-height: 1; }
-.nav .nico svg { width: 20px; height: 20px; color: inherit; stroke: currentColor; }
-/* [UX-T22] FAB выровнен по нижней границе ряда кнопок (translateY-подъём убран);
-   круг крупнее кнопок — допустимо, низ совпадает */
+.nav .nico svg { width: 18px; height: 18px; color: inherit; stroke: currentColor; }
+.nav .nbtn:active { transform: scale(.96); }
+/* [DSN-I1] FAB вровень в капсуле: видимые 40px + скрытая хит-зона ::after
+   (40 + 6px со всех сторон = 52×52px ≥ 44px) — паттерн .ex-addset; хит расширяется
+   наружу на пустые margin-зоны, соседей не съедает */
 .nav .nfab {
+    position: relative;
     flex: none;
-    width: 52px;
-    height: 52px;
-    margin: 0 6px;
+    width: 40px;
+    height: 40px;
+    margin: 0 5px;
     border-radius: 50%;
     border: none;
     cursor: pointer;
@@ -262,10 +291,21 @@ button { font-family: inherit; }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 8px 24px var(--fab-shadow);
+    box-shadow: 0 5px 16px var(--fab-shadow),
+                inset 0 1px 0 rgba(255,255,255,.30); /* блик на самом янтаре */
 }
-.nav .nfab svg { width: 24px; height: 24px; stroke-width: 2.2; }
+.nav .nfab svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.nav .nfab::after { content: ''; position: absolute; inset: -6px; }
 .nav .nfab:active { transform: scale(.96); }
+
+/* [DSN-I1] фолбэк (спека §9): нет backdrop-filter (или «уменьшенная прозрачность») —
+   пилюля с почти непрозрачной заливкой --sheet; граница, блики и геометрия сохраняются */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .nav { background: var(--sheet); }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .nav { background: var(--sheet); }
+}
 
 /* ============ стеклянные карточки ============ */
 .card {
@@ -719,14 +759,17 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .wpill.wp-k { color: var(--accent); }
 .wpill.wp-s { color: var(--text); }
 
+/* [DSN-I1] пилюля упражнения (ред.2, §8.1): одна стеклянная пилюля на упражнение,
+   подходы внутри — слитные строки без подложек, разделение отступом (не линиями);
+   радиус 12px — ступень иерархии радиусов (§7.8). Blur запрещён (§7.4) */
 .expill {
     background: var(--nested);
     border: 1px solid var(--nested-brd);
-    border-radius: 14px;
-    padding: 10px;
-    margin-top: 10px;
+    border-radius: 12px;
+    padding: 8px;
+    margin-top: 8px;
 }
-.expill:first-of-type { margin-top: 12px; }
+.expill:first-of-type { margin-top: 10px; }
 .expill .exhead { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .expill .exhead .ico { width: 32px; height: 32px; border-radius: 10px; }
 .expill .exhead .ico svg { width: 19px; height: 19px; }
@@ -736,8 +779,8 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 .expill .btn.sec { padding: 7px 10px; font-size: 12.5px; }
 .expill .entry {
     background: transparent;
-    margin-top: 1px;
-    padding: 4px 2px;
+    margin-top: 2px;   /* [DSN-I1] разделение подходов отступом, не hairline (§8.1) */
+    padding: 3px 2px;
     border-radius: 8px;
     font-size: 13.5px;
     display: flex;
@@ -913,7 +956,7 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: calc(78px + env(safe-area-inset-bottom));
+    bottom: calc(88px + env(safe-area-inset-bottom)); /* [DSN-I1] 78→88: единая линия backbar = restbar над пилюлей 52px (§10) */
     z-index: 39;
     max-width: 536px;
     margin: 0 auto;
