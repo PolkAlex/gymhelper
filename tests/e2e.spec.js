@@ -1739,11 +1739,92 @@ test.describe('GymHelper e2e', function () {
         const box = await nav.boundingBox();
         const vh = await page.evaluate(function () { return window.innerHeight; });
         if (!box) throw new Error('навигация не найдена');
-        if (Math.abs(box.y + box.height - vh) > 5) throw new Error('навигация не закреплена внизу при скролле: y=' + box.y.toFixed(1) + ', vh=' + vh);
+        /* [DSN-I1] пилюля плавает в 10px от нижнего края (bottom: calc(10px + safe-area);
+           в тестовом браузере safe-area = 0) — «закреплена при скролле» = низ на vh−10 */
+        if (Math.abs(box.y + box.height - (vh - 10)) > 5) throw new Error('пилюля не закреплена внизу при скролле (зазор 10px): y=' + box.y.toFixed(1) + ', vh=' + vh);
         await expect(nav.locator('.nfab')).toBeVisible();
         /* FAB начинает тренировку */
         await nav.locator('.nfab').click();
         await expect(page.locator('.modal.open')).toBeVisible({ timeout: 5000 });
+    });
+
+
+    /* [DSN-I1, замечание ревьюера 3] FAB: видимых 40px, скрытая хит-зона ::after 52x52
+       (inset -6px). Тап по краю ВНЕ видимого круга (центр +20..26px), но ВНУТРИ
+       хит-зоны: это старт тренировки, а не соседняя вкладка (Статистика слева,
+       Техника справа). Зона расходует 5px margin FAB + 1px margin вкладки
+       и на видимые коробки соседей не наезжает (граница по краю их border-box) */
+    test('[DSN-I1] FAB: тап по краю хит-зоны (от центра +24 и -24, вне видимого круга) открывает старт, соседняя вкладка не включается', async ({ page }) => {
+        await openApp(page);
+        const fab = page.locator('.nav .nfab');
+        const g = await fab.evaluate(function (el) {
+            const s = getComputedStyle(el, '::after');
+            const r = el.getBoundingClientRect();
+            return { pw: s.width, ph: s.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 };
+        });
+        if (!g.cx) throw new Error('FAB не найден');
+        if (!/^52(\.0+)?px$/.test(g.pw) || !/^52(\.0+)?px$/.test(g.ph)) {
+            throw new Error('хит-зона FAB не 52x52: ' + JSON.stringify(g));
+        }
+        /* геометрия: зона 52px не заходит на видимые border-box соседних вкладок (допуск 1px) */
+        const overlaps = await page.evaluate(function (cx) {
+            const hitL = cx - 26, hitR = cx + 26, out = [];
+            document.querySelectorAll('.nav .nbtn').forEach(function (b) {
+                const r = b.getBoundingClientRect();
+                const ov = Math.min(r.right, hitR) - Math.max(r.left, hitL);
+                if (ov > 1) out.push({ tab: b.textContent.trim(), overlapPx: Math.round(ov * 10) / 10 });
+            });
+            return out;
+        }, g.cx);
+        if (overlaps.length) throw new Error('хит-зона FAB наезжает на вкладки: ' + JSON.stringify(overlaps));
+        /* тап справа: +24 от центра, вне видимого круга (r=20), внутри хит-зоны (r=26) */
+        /* доказательство: точка +24 принадлежит FAB, а не соседней вкладке */
+        const owner = await page.evaluate(function (p) {
+            const t = document.elementFromPoint(p.x, p.y);
+            return t && t.closest ? (t.closest('.nfab') ? 'nfab' : (t.closest('.nbtn') ? 'nbtn:' + t.textContent.trim() : 'other')) : 'none';
+        }, { x: g.cx + 24, y: g.cy });
+        if (owner !== 'nfab') throw new Error('точка +24 от центра FAB принадлежит: ' + owner);
+        await page.mouse.click(g.cx + 24, g.cy);
+        await expect(page.locator('.modal.open')).toBeVisible({ timeout: 5000 });
+        /* вкладка не сменилась: активной осталась История, Статистика не включилась */
+        await expect(page.locator('.nav .nbtn.on')).toContainText('История');
+        await page.locator('.modal.open [data-act="closeModal"]').first().click();
+        await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
+        /* симметрично слева: -24 от центра */
+        await page.mouse.click(g.cx - 24, g.cy);
+        await expect(page.locator('.modal.open')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.nav .nbtn.on')).toContainText('История');
+    });
+
+    /* [DSN-I1, спека 9] фолбэк прозрачности: headless Chromium идёт с дефолтом
+       prefers-reduced-transparency(--sheet вместо градиента, геометрия и blur остаются). Headless Chromium
+       даёт reduce дефолтом; прочие движки эмулируются; если движок не даёт
+       reduce ни дефолтом, ни эмуляцией: честный skip (фолбэк непроверяем) */
+    test('[DSN-I1] фолбэк: reduced-transparency=reduce, пилюля на --sheet без градиента', async ({ page }) => {
+        await openApp(page);
+        /* headless Chromium идёт с дефолтом reduce; WebKit и другие движки эмулируем.
+           Если движок ни дефолтом, ни эмуляцией не даёт reduce, честный skip:
+           фолбэк здесь невоспроизводим */
+        const reduced = function () {
+            return matchMedia('(prefers-reduced-transparency: reduce)').matches;
+        };
+        if (!(await page.evaluate(reduced))) {
+            await page.emulateMedia({ reducedTransparency: 'reduce' });
+        }
+        const ok = await page.evaluate(reduced);
+        test.skip(!ok, "движок не поддерживает и не эмулирует prefers-reduced-transparency, фолбэк здесь непроверяем");
+        const bg = await page.evaluate(function () {
+            const nav = getComputedStyle(document.querySelector('.nav'));
+            const probe = document.createElement('div');
+            probe.style.display = 'none';
+            probe.style.background = 'var(--sheet)';
+            document.body.appendChild(probe);
+            const sheet = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return { image: nav.backgroundImage, color: nav.backgroundColor, sheet: sheet };
+        });
+        if (bg.image !== 'none') throw new Error('фолбэк не применился, на пилюле градиент: ' + bg.image);
+        if (bg.color !== bg.sheet) throw new Error('фон пилюли не --sheet: ' + bg.color + ' vs ' + bg.sheet);
     });
 
     test('UX-T12/T17: второй подход — ТОЛЬКО вес предыдущего в поле, повторения/подходы дефолтные, без пилюли', async ({ page }) => {
@@ -2368,6 +2449,36 @@ test.describe('таймер отдыха [UX-T4]', function () {
         if (txt !== restFmt(leftNow) && txt !== restFmt(leftNow + 1) && txt !== restFmt(leftNow - 1)) {
             throw new Error('после «+30» на панели ' + txt + ', ожидали ~' + restFmt(leftNow));
         }
+    });
+
+    /* [DSN-I1, замечание ревьюера 2] backbar поднялся с 78 на 88px, restbar.raised
+       остался на bottom 140px: зазор между панелями сжался примерно до 10px.
+       Сценарий: таймер отдыха запущен и ОТКРЫТА карточка активной тренировки.
+       Панели не перекрываются, обе кликабельны (пауза таймера и Назад срабатывают) */
+    test('[DSN-I1] restbar.raised над backbar активной карточки: зазор без перекрытия, пауза таймера и Назад кликабельны', async ({ page }) => {
+        await openApp(page);
+        await startAndPick(page, EX);
+        await fillEntry(page, '70', '1', '10'); /* подход, автозапуск отдыха (дефолт 90с) */
+        const bar = page.locator('#restbar');
+        await expect(bar.locator('#rbTime')).toBeVisible({ timeout: 5000 });
+        /* мы в карточке активной тренировки: backbar на месте, панель поднята */
+        await expect(page.locator('.backbar [data-act="closeHistory"]')).toBeVisible({ timeout: 5000 });
+        await expect(bar).toHaveClass(/raised/);
+        /* геометрия: низ restbar выше верха backbar, зазор не меньше 2px (спека: около 10px) */
+        const g = await bar.evaluate(function (el) {
+            const bb = document.querySelector('.backbar');
+            const b = el.getBoundingClientRect(), t = bb.getBoundingClientRect();
+            return { gap: Math.round(t.top - b.bottom) };
+        });
+        if (g.gap < 2) throw new Error('restbar.raised перекрывает backbar активной карточки: gap=' + g.gap + 'px');
+        /* кликабельность панели таймера: пауза срабатывает поверх карточки */
+        await bar.locator('[data-act="restPause"]').click();
+        await expect(bar.locator('[data-act="restPause"]')).toHaveText('\u25B6');
+        await expect(bar.locator('#rbTime')).toHaveClass(/paused/);
+        /* кликабельность backbar: Назад закрывает карточку, панель возвращается к навигации */
+        await page.locator('.backbar [data-act="closeHistory"]').click();
+        await expect(page.locator('.backbar')).toHaveCount(0, { timeout: 5000 });
+        await expect(bar).not.toHaveClass(/raised/);
     });
 
     test('истечение: glow-состояние «Перерыв окончен», тост, «Скрыть» убирает панель и ключ', async ({ page }) => {
@@ -5506,6 +5617,48 @@ test.describe('[ONB-T4] туториал', function () {
         /* «Пропустить» в середине — тоже завершает */
         await page.locator('[data-act="tutSkip"]').click();
         await expect(page.locator('#tutTip')).toHaveCount(0);
+    });
+    /* [DSN-I1, замечание ревьюера 1] шаг 1: кольцо спотлайта .spot.wrap.round
+       (FAB 40px плюс inset -8px = круг 56px) на ~2px свисает за капсулу 52px
+       и обязано отрисовываться целиком: без предков с overflow-clip,
+       полностью в пределах viewport */
+    test('шаг 1: кольцо спотлайта 56px вокруг FAB имеет свес за капсулу и не обрезается', async ({ page }) => {
+        await cleanOnb(page);
+        await page.goto('/');
+        await page.locator('.wskip').click();
+        await skipCadenceStep(page);
+        await expect(page.locator('#tutTip .step')).toHaveText('Шаг 1 из 4 \u00B7 Новая тренировка', { timeout: 5000 });
+        const g = await page.evaluate(function () {
+            const el = document.querySelector('.nav .nfab .spot.wrap.round');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            const nav = document.querySelector('.nav').getBoundingClientRect();
+            let clipper = null, node = el.parentElement;
+            while (node && node !== document.documentElement) {
+                const cs = getComputedStyle(node);
+                if (/(hidden|clip)/.test(cs.overflow + ' ' + cs.overflowX + ' ' + cs.overflowY)) {
+                    clipper = (node.className && String(node.className)) || node.tagName;
+                    break;
+                }
+                node = node.parentElement;
+            }
+            return { w: Math.round(r.width), h: Math.round(r.height),
+                top: r.y, bottom: r.y + r.height, left: r.x, right: r.x + r.width,
+                navTop: nav.y, navBottom: nav.y + nav.height, vw: innerWidth, vh: innerHeight,
+                clipper: clipper };
+        });
+        if (!g) throw new Error('спотлайт шага 1 (.spot.wrap.round в FAB) не найден');
+        if (Math.abs(g.w - 56) > 2 || Math.abs(g.h - 56) > 2) throw new Error('кольцо спотлайта не 56x56: ' + JSON.stringify(g));
+        /* свес за капсулу 52px сверху и снизу (около 2px): кольцо НЕ вписано в пилюлю */
+        if (!(g.top < g.navTop - 0.5 && g.bottom > g.navBottom + 0.5)) { /* svves ~1-2px: kapsula renderitsya 54px s borderami (content-box) */
+            throw new Error('нет свеса кольца за капсулу: spot=' + g.top.toFixed(1) + '..' + g.bottom.toFixed(1) + ', nav=' + g.navTop.toFixed(1) + '..' + g.navBottom.toFixed(1));
+        }
+        /* целиком в пределах экрана */
+        if (g.top < 0 || g.left < 0 || g.right > g.vw || g.bottom > g.vh) {
+            throw new Error('кольцо выходит за viewport (обрезано экраном): ' + JSON.stringify(g));
+        }
+        /* нет предка с clip: свес реально отрисован (визуальная проверка отдельным скрином) */
+        if (g.clipper) throw new Error('спотлайт обрезается предком с overflow-clip: ' + g.clipper);
     });
 });
 
