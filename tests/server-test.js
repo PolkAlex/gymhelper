@@ -249,8 +249,6 @@ function handle(req, res) {
                 accounts[login] = { id: id, salt: salt, hash: pbkdfHash(password, salt), created: Date.now() };
                 const token = newToken();
                 tokens[token] = { id: id, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 };
-                /* [APP-S1 e2e] dublir tokena zagolovkom: route-proxy v testakh chitaet zagolovok (telo otveta nedostupno posle reload) */
-                res.setHeader('X-Gym-Token', token);
                 sendJson(res, 200, { ok: true, token: token, id: id });
                 return;
             }
@@ -261,7 +259,6 @@ function handle(req, res) {
             }
             const token = newToken();
             tokens[token] = { id: rec.id, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 };
-            res.setHeader('X-Gym-Token', token);
             sendJson(res, 200, { ok: true, token: token, id: rec.id });
         });
         return;
