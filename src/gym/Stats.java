@@ -50,7 +50,14 @@ public final class Stats {
            Только агрегаты — без chat_id и содержимого */
         "notifySentUnf", "notifySentRc", "notifySentGoal", "notifySentFirst", "digestSent",
         "notifyReactedUnf", "notifyReactedRc", "notifyReactedGoal", "notifyReactedDigest",
-        "notifyOff", "digestOff"
+        "notifyOff", "digestOff",
+        /* [TRN-T2/T3] соцслой «Тренер» (спека [TRN-S1] §17): включение режима,
+           отправка карточки на проверку, подтверждение владельцем, поиски тренера */
+        "socialTrainerOn", "socialCardPending", "socialCardVerified", "socialSearch",
+        /* [TRN-T4/T5/T6] связка и гранты (§17): заявка, одобрение/отклонение,
+           применённый код, разрыв, изменение гранта, жалоба */
+        "socialApply", "socialApprove", "socialReject", "socialInviteUse",
+        "socialLinkBreak", "socialGrantChange", "socialComplaint"
     };
     /* верхняя граница числа источников в bucket startSrc (защита от раздутого файла) */
     private static final int START_SRC_MAX = 200;
@@ -223,3 +230,4 @@ public final class Stats {
         }
     }
 }
+
