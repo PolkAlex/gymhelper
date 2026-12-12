@@ -2251,6 +2251,70 @@ public class GymContractTest {
             check(rowSets == 23, "poster v3: Σ подходов строк = пилюле «подходов» (§10), а не " + rowSets);
             check(Math.abs(rowTon - 4012) < 0.001, "poster v3: Σ тоннажей строк = объёму в пилюле (§10), а не " + rowTon);
             check(rowReps == 472, "poster v3: повторы безвесовых = слагаемым «N повт.» (§5.5), а не " + rowReps);
+
+            /* --- [UX-T61] добор тестера (п.18): рендер-уровень — явный пол «м»,
+               lvl1-ступень, пустая карта, нарисованные строки «сколько влезает» и
+               «+ K ещё» только при hidden>0. Постер — серверный PNG, отправляемый
+               ботом в чат: в UI Mini App он не показывается, e2e-мок /api/card рендер
+               не запускает — поведение достижимо только через контракт-фикстуры. --- */
+
+            /* явный пол «м» — мужское тело, байт-в-байт как рендер без профиля (§5.4);
+               матрица пола: пусто — «м», «м» — тот же PNG, «ж» — другой (выше) */
+            GymData maleA = GymData.fromJson((Map<String, Object>) Json.parse(Json.write(da.toJson())));
+            maleA.profile = new ProfileData();
+            maleA.profile.sex = "м";
+            maleA.profile.weight = 90;
+            check(java.util.Arrays.equals(CardRender.render(maleA, maleA.findById(2)), pngA1),
+                "poster v3: профиль «м» — мужское тело, байт-в-байт как рендер без профиля (§5.4)");
+
+            /* контроль скана: тем же предикатом, что негатив ниже — в блоке тел (а)
+               есть янтарная подсветка lvl3 (chest); валидирует сам pixel-скан */
+            check(hasPixel(imgA, 270, 1014, 230, 950, AMBER_PX),
+                "poster v3: контроль — подсветка lvl3 в блоке тел (а) янтарная (§4.2)");
+            /* lvl1 отображается (§11-6): Бицепс 3/11 < 1/3 — в блоке тел есть пиксели
+               слабой ступени .26 (поверх силуэта примерно R 70..115, R-G ≥ 15, R-B ≥ 40) */
+            check(hasPixel(imgA, 270, 1014, 230, 950, LVL1_PX),
+                "poster v3: lvl1 (Бицепс 3/11) рисуется слабой ступенью .26 в блоке тел (§4.2, §11-6)");
+
+            /* кардио-день (макет в, §7): ни одного тега — подпись «Группы мышц
+               не указаны» на месте чипов (top 1000), тела «рельеф» без подсветки;
+               объём 0 — пилюля «повторений» (v2 §6.5); рендер не падает */
+            Workout wCardio = new Workout();
+            wCardio.id = 3;
+            wCardio.date = "2026-12-11";
+            wCardio.finished = true;
+            String[][] fixC = {
+                {"Скакалка", "", "3", "100"},
+                {"Берпи", "", "3", "15"},
+                {"Беговая дорожка", "", "3", "20"},
+                {"Велотренажёр", "", "3", "20"},
+                {"Эллипсоид", "", "3", "20"},
+            };
+            for (String[] row : fixC) {
+                ExerciseEntry fe = new ExerciseEntry(row[0]);
+                fe.sets.add(new SetEntry(row[1], Integer.parseInt(row[2]), row[3]));
+                wCardio.exercises.add(fe);
+            }
+            byte[] pngC = CardRender.render(da, wCardio);
+            check(pngC[0] == (byte) 0x89 && pngC[1] == 0x50 && pngC.length > 30_000,
+                "poster v3: рендер кардио-дня (пустая карта) — PNG, а не " + pngC.length + " байт");
+            java.awt.image.BufferedImage imgC = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(pngC));
+            check(!hasPixel(imgC, 270, 1014, 230, 950, AMBER_PX),
+                "poster v3: пустая карта — тела «рельеф» без подсветки, янтарных пикселей нет (§7)");
+            check(hasPixel(imgC, 300, 780, 1002, 1032, NOTE_PX),
+                "poster v3: пустая карта — подпись «Группы мышц не указаны» на месте чипов (§7)");
+            check(countRows(imgC, 1098, 6) == 5 && !hasPixel(imgC, 72, 190, 1716, 1752, TEXT_PX),
+                "poster v3: кардио-день — все 5 строк влезли, «+ ещё» нет (§4.1: только при hidden>0)");
+
+            /* «сколько влезает» нарисованными строками (§4.1/§10): (а) — рекорд
+               1-строчный, 7 упражнений → 4 строки + «+ 3 ещё» (макет а); (б) — без
+               рекорда 7 упражнений → 6 строк + «+ 1 ещё» (таблица §4.1) */
+            check(countRows(imgA, 1256, 5) == 4 && hasPixel(imgA, 72, 190, 1672, 1706, TEXT_PX),
+                "poster v3: (а) нарисовано 4 строки + «+ 3 ещё» (макет а, §4.1)");
+            byte[] pngB = CardRender.render(new GymData(), wb);
+            java.awt.image.BufferedImage imgB = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(pngB));
+            check(countRows(imgB, 1098, 7) == 6 && hasPixel(imgB, 72, 190, 1718, 1752, TEXT_PX),
+                "poster v3: (б) 7 упражнений → 6 строк + «+ 1 ещё» (§4.1, ред. 4)");
         } catch (Exception muscleErr) {
             throw new AssertionError("CONTRACT FAIL: muscle " + muscleErr);
         }
@@ -2259,6 +2323,55 @@ public class GymContractTest {
         System.exit(0);
     }
 
+    /* ===== [UX-T61] pixel-sample хелперы рендера постера (§6/§10) ===== */
+
+    /* предикаты RGB-каналов для hasPixel. AMBER_PX — янтарная подсветка тел
+       (lvl2/lvl3 и их обводки: R>120, G>80, B<60); LVL1_PX — слабая ступень .26
+       поверх белого силуэта (R 70..115, R-G ≥ 15, R-B ≥ 40, B<45); NOTE_PX —
+       подпись muted #B8A88F (R>150, G>130, B>100, R-G<40, G-B>10); TEXT_PX —
+       любой глиф текста (R>90: фон ≤35, стеклянная карточка даёт +15) */
+    static final java.util.function.IntPredicate AMBER_PX = c -> {
+        int r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
+        return r > 120 && g > 80 && b < 60;
+    };
+    static final java.util.function.IntPredicate LVL1_PX = c -> {
+        int r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
+        return r >= 70 && r <= 115 && r - g >= 15 && r - b >= 40 && b < 45;
+    };
+    static final java.util.function.IntPredicate NOTE_PX = c -> {
+        int r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
+        return r > 150 && g > 130 && b > 100 && r - g < 40 && g - b > 10;
+    };
+    static final java.util.function.IntPredicate TEXT_PX = c -> ((c >> 16) & 0xff) > 90;
+
+    /* есть ли в прямоугольнике [x0..x1] × [y0..y1] пиксель под предикатом */
+    static boolean hasPixel(java.awt.image.BufferedImage img, int x0, int x1, int y0, int y1,
+            java.util.function.IntPredicate p) {
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                if (p.test(img.getRGB(x, y))) return true;
+            }
+        }
+        return false;
+    }
+
+    /* число нарисованных строк упражнений (§4.1/§10, шаг 104 = ROW_STEP):
+       слот i — центр строки y = rowsY + i*104 + 42; строка = стеклянная карточка
+       (+15 к R над фоном) и текст (ярче); фон-справка x=1050 (пустое правое поле)
+       гасит дрейф градиента по y; ≥50 попаданий из 234 — слот занят */
+    static int countRows(java.awt.image.BufferedImage img, int rowsY, int maxSlots) {
+        int n = 0;
+        for (int i = 0; i < maxSlots; i++) {
+            int y = rowsY + i * 104 + 42;
+            int bg = (img.getRGB(1050, y) >> 16) & 0xff;
+            int hits = 0;
+            for (int x = 200; x <= 900; x += 3) {
+                if (((img.getRGB(x, y) >> 16) & 0xff) > bg + 8) hits++;
+            }
+            if (hits >= 50) n++;
+        }
+        return n;
+    }
     /* [ONB-T2] initData, подписанный по правилам Telegram: checkString строится по
        декодированным значениям, отсортированным по ключу (так читает их WebServer.validateInitData);
        secret = HMAC-SHA256(token, "WebAppData"), hash = HMAC-SHA256(secret, checkString) */

@@ -473,6 +473,16 @@ try {
 } catch (e) {
     fails.push('assetlinks.json не читается/не парсится: ' + e.message);
 }
+/* [UX-T61] Node-сверка фикстур постера v3 (зам. 4 ревью): фикстуры (а)/(б)
+   GymContractTest через НАСТОЯЩИЙ workoutMuscleMap из web/app.js (запуск в node):
+   группы/уровни и агрегаты 23 подхода / 4 012 кг / 472 повт. обязаны совпасть.
+   Защита от дрифта app.js против Java-порта MuscleCatalog (замечание ревью) */
+try {
+    require('./poster-fixtures-node.js')(fails);
+} catch (e) {
+    fails.push('node-сверка фикстур постера не выполняется: ' + e.message);
+}
+
 if (fails.length) {
     console.error('ПРОВАЛ (' + fails.length + '):\n - ' + fails.join('\n - '));
     process.exit(1);
