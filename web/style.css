@@ -30,6 +30,11 @@
     --blik-strong: rgba(255,255,255,.12);
     --float-shadow: rgba(0,0,0,.40);
     --tab-on: rgba(255,194,32,.13);
+    /* [DSN-I2] материал вторичных кнопок и чипов — nested-glass (без blur и тени, §3) */
+    --glass-btn-a: rgba(255,255,255,.085);
+    --glass-btn-b: rgba(255,255,255,.045);
+    --glass-btn-brd: rgba(255,255,255,.13);
+    --glass-btn-pressed: rgba(255,255,255,.14);
     /* вложенные поверхности и кнопки */
     --nested: rgba(0,0,0,.18);
     --nested-brd: rgba(255,255,255,.05);
@@ -104,6 +109,11 @@
     --blik-strong: rgba(255,255,255,.85);
     --float-shadow: rgba(22,24,27,.16);
     --tab-on: rgba(255,176,0,.15);
+    /* [DSN-I2] материал вторичных кнопок и чипов — nested-glass (без blur и тени, §3) */
+    --glass-btn-a: rgba(255,255,255,.68);
+    --glass-btn-b: rgba(255,255,255,.52);
+    --glass-btn-brd: rgba(22,24,27,.10);
+    --glass-btn-pressed: rgba(22,24,27,.08);
     --nested: rgba(22,24,27,.05);
     --nested-brd: rgba(22,24,27,.05);
     --btn: rgba(255,255,255,.70);
@@ -203,9 +213,11 @@ button { font-family: inherit; }
 .tb-user {
     width: 32px;
     height: 32px;
+    box-sizing: border-box; /* [DSN-I2] граница внутри 32×32 — рендер не разрастается */
     border-radius: 9px;
-    border: none;
-    background: var(--btn);
+    border: 1px solid var(--glass-btn-brd);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik); /* [DSN-I2] материал пилюли — появляется кромка */
     color: var(--muted);
     display: flex;
     align-items: center;
@@ -214,6 +226,7 @@ button { font-family: inherit; }
     flex: none;
 }
 .tb-user svg { width: 18px; height: 18px; }
+.tb-user:active { background: var(--glass-btn-pressed); }
 /* [UX-T23] стрелка «←» (tb-back) из шапки секции убрана — топбар: заголовок + профиль */
 .topbar .tb-title { flex: 1 1 auto; min-width: 0; }
 
@@ -342,16 +355,23 @@ button { font-family: inherit; }
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
-    background: var(--btn);
-    border: 1px solid var(--btn-brd);
+    /* [DSN-I2] материал пилюли: градиент + граница 1px + блик, без blur и тени */
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    border: 1px solid var(--glass-btn-brd);
+    box-shadow: inset 0 1px 0 var(--blik);
     color: var(--text);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 }
-.btn:hover { filter: brightness(1.05); }
-.btn:active { transform: scale(.97); }
-.btn.sec { background: var(--btn); color: var(--text); }
-.btn.danger { background: var(--danger); border-color: transparent; color: #fff; }
+/* [DSN-I2] hover стеклянных — pressed-заливка вместо brightness (§10.4 решён) */
+.btn:hover { background: var(--glass-btn-pressed); }
+/* янтарные и непрозрачные материалы hover не меняют — brightness как было */
+.btn.prime:hover, .btn.danger:hover, .backbar .btn.sec:hover, .tiprow .btn.acc:hover,
+.btn.share-new:hover { filter: brightness(1.05); }
+.btn:active { transform: scale(.97); background: var(--glass-btn-pressed); }
+.btn.sec { color: var(--text); } /* фон наследует материал .btn [DSN-I2] */
+.btn.danger { background: var(--danger); border-color: transparent; color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25); } /* блик на красном [DSN-I2] */
 .btn.wide { flex: 1 1 100%; }
 .btn.prime {
     background: linear-gradient(135deg, var(--accent-deep), var(--accent));
@@ -360,7 +380,7 @@ button { font-family: inherit; }
     font-weight: 700;
     padding: 11px;
     font-size: 15px;
-    box-shadow: 0 8px 26px var(--cta-shadow);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 8px 26px var(--cta-shadow);
 }
 .split2 { display: flex; gap: 8px; margin-top: 8px; width: 100%; }
 .split2 .btn { flex: 1 1 0; min-width: 0; margin: 0; font-size: 14.5px; font-weight: 600; padding: 12px 8px; }
@@ -378,9 +398,10 @@ button { font-family: inherit; }
 /* чипы-фильтры каталога и секций */
 .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0; }
 .chip {
-    border: 1px solid var(--btn-brd);
+    border: 1px solid var(--glass-btn-brd);
     color: var(--text);
-    background: var(--btn);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik); /* [DSN-I2] материал пилюли */
     border-radius: 999px;
     padding: 8px 13px;
     font-size: 13px;
@@ -394,8 +415,10 @@ button { font-family: inherit; }
     background: var(--accent);
     border-color: var(--accent);
     color: var(--on-accent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30); /* блик selection-янтаря [DSN-I2] */
 }
-.chip:active { background: var(--btn-pressed); }
+.chip.on:active { background: var(--accent); } /* [DSN-I2] выбранный чип при нажатии не мигает серым pressed */
+.chip:active { background: var(--glass-btn-pressed); }
 
 /* [ANA-T8] пикер периода «Статистики»: один ряд чипов с горизонтальным скроллом
    (спека §2.1 — nowrap, полоса прокрутки скрыта, как в остальных местах приложения) */
@@ -563,9 +586,10 @@ textarea { min-height: 70px; resize: vertical; }
 .keyrow .k {
     flex: 1 1 0;
     min-width: 0;
-    border: 1px solid var(--btn-brd);
+    border: 1px solid var(--glass-btn-brd);
     cursor: pointer;
-    background: var(--btn);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik); /* [DSN-I2] материал пилюли */
     color: var(--text);
     border-radius: 10px;
     padding: 6px 0;
@@ -576,7 +600,7 @@ textarea { min-height: 70px; resize: vertical; }
     -webkit-tap-highlight-color: transparent;
     transition: transform .12s ease, background .15s ease;
 }
-.keyrow .k:active { transform: scale(.95); background: var(--btn-pressed); }
+.keyrow .k:active { transform: scale(.95); background: var(--glass-btn-pressed); }
 /* [UX-T26] плюс-кнопки малых инкрементов: заливка как у обычных кнопок-чисел,
    отличие — тонкий жёлтый контур; текст акцентный — как .star.fav (читаемо на тёмном) */
 .keyrow .k.plus {
@@ -977,7 +1001,7 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     background: var(--sheet);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 8px 28px var(--card-shadow);
+    box-shadow: inset 0 1px 0 var(--blik-strong), 0 10px 28px var(--float-shadow); /* [DSN-I2] плавающий хром, фон НЕ полупрозрачнее (фикс #87) */
 }
 
 /* ============ статистика ============ */
@@ -1193,7 +1217,9 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 
 /* ============ профиль ============ */
 /* [UX-T18] компактный сегмент-контрол пола: две половины М/Ж высотой ~40px */
-.seg { display: flex; margin-top: 8px; border: 1px solid var(--btn-brd); border-radius: 12px; overflow: hidden; background: var(--field); }
+.seg { display: flex; margin-top: 8px; border: 1px solid var(--glass-btn-brd); border-radius: 12px; overflow: hidden;
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik); } /* [DSN-I2] материал пилюли (было --field) */
 /* [UX-T20] «Пол» одной строкой: label слева, сегмент прижат вправо (на 320px тоже влезает) */
 .sexrow { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
 .sexrow .t1 { margin: 0; }
@@ -1212,12 +1238,16 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 }
-.seg .seg-btn + .seg-btn { border-left: 1px solid var(--btn-brd); }
+.seg .seg-btn + .seg-btn { border-left: 1px solid var(--glass-btn-brd); }
 .seg .seg-btn.on {
     background: linear-gradient(135deg, var(--accent-deep), var(--accent));
     color: var(--on-accent);
     font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30); /* блик selection-янтаря [DSN-I2] */
 }
+/* [DSN-I2] нажатие: свободная половина уходит в pressed, выбранная остаётся янтарной */
+.seg .seg-btn:active { background: var(--glass-btn-pressed); }
+.seg .seg-btn.on:active { background: linear-gradient(135deg, var(--accent-deep), var(--accent)); }
 /* [UX-T18] компактный профиль: короче паддинги/гэпы/поля, логика сохранения не тронута */
 .prof .card { padding: 12px; margin-bottom: 8px; }
 .prof label { margin: 8px 0 3px; }
@@ -1439,9 +1469,10 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
     justify-content: center;
     text-align: center;
     line-height: 1;
-    border: 1px solid var(--btn-brd);
+    border: 1px solid var(--glass-btn-brd);
     border-radius: 10px;
-    background: var(--btn);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik); /* [DSN-I2] материал пилюли */
     color: var(--text);
     padding: 0;
     font-size: 13px;
@@ -1452,7 +1483,7 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 }
 .rb-sqbtn svg { display: block; width: 16px; height: 16px; }
 .rb-sqbtn.rb-sm { font-size: 11px; letter-spacing: -.3px; }
-.rb-sqbtn:active { background: var(--btn-pressed); }
+.rb-sqbtn:active { background: var(--glass-btn-pressed); }
 /* прогресс — тонкая линия 3px по нижнему краю панели (не добавляет высоты) */
 .rb-line {
     position: absolute;
@@ -1705,8 +1736,9 @@ html.has-bg body::after {
     width: 32px;
     height: 32px;
     border-radius: 9px;
-    border: 1px solid var(--btn-brd);
-    background: var(--btn);
+    border: 1px solid var(--glass-btn-brd);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik); /* [DSN-I2] материал пилюли */
     color: var(--text);
     cursor: pointer;
     flex: none;
@@ -1718,6 +1750,7 @@ html.has-bg body::after {
     -webkit-tap-highlight-color: transparent;
 }
 .cal-navbtn svg { width: 18px; height: 18px; }
+.cal-navbtn:active { background: var(--glass-btn-pressed); }
 .cal-navbtn:disabled, .cal-navbtn.dim { opacity: .35; cursor: default; }
 .cal-title {
     flex: 1;
@@ -2216,7 +2249,8 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
 .ym.cur:active { background: var(--btn); }
 
 /* ============ плавные анимации ============ */
-.card, .btn, .chip, .excard, .nav .nbtn, .nav .nfab, .barebtn, .prevpill, .entry, .expill {
+.card, .btn, .chip, .excard, .nav .nbtn, .nav .nfab, .barebtn, .prevpill, .entry, .expill,
+.cal-navbtn, .tb-user, .rb-sqbtn, .seg .seg-btn {
     transition: background .22s ease, border-color .22s ease, color .22s ease,
         box-shadow .22s ease, transform .12s ease, opacity .22s ease;
 }
@@ -2335,7 +2369,7 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
     font-weight: 800;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    box-shadow: 0 10px 30px var(--fab-shadow);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 10px 30px var(--fab-shadow); /* [DSN-I2] блик на янтаре */
     touch-action: manipulation;
 }
 .wskip {
@@ -2427,7 +2461,7 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
     background: linear-gradient(135deg, var(--accent-deep), var(--accent));
     color: var(--on-accent);
     font-weight: 700;
-    box-shadow: 0 6px 18px var(--cta-shadow);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 6px 18px var(--cta-shadow); /* [DSN-I2] блик на янтаре — как у остальных filled, не слабый --blik от .btn */
     border-radius: 14px;
 }
 .tskip {
