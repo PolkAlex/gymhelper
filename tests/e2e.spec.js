@@ -1739,7 +1739,9 @@ test.describe('GymHelper e2e', function () {
         const box = await nav.boundingBox();
         const vh = await page.evaluate(function () { return window.innerHeight; });
         if (!box) throw new Error('навигация не найдена');
-        if (Math.abs(box.y + box.height - vh) > 5) throw new Error('навигация не закреплена внизу при скролле: y=' + box.y.toFixed(1) + ', vh=' + vh);
+        /* [DSN-I1] пилюля плавает в 10px от нижнего края (bottom: calc(10px + safe-area);
+           в тестовом браузере safe-area = 0) — «закреплена при скролле» = низ на vh−10 */
+        if (Math.abs(box.y + box.height - (vh - 10)) > 5) throw new Error('пилюля не закреплена внизу при скролле (зазор 10px): y=' + box.y.toFixed(1) + ', vh=' + vh);
         await expect(nav.locator('.nfab')).toBeVisible();
         /* FAB начинает тренировку */
         await nav.locator('.nfab').click();
