@@ -1722,6 +1722,19 @@ const ACTIONS = {
         AUTH.id = 0;
         AUTH.login = '';
         lsDel('gymToken');
+        /* [APP-S1×TRN] соц-состояние предыдущего аккаунта сбрасываем целиком:
+           после входа другим аккаунтом до ответа /api/social/me UI не должен
+           показывать карточки/связки/заявки прежнего */
+        TR.me = null;
+        TR.loaded = false;
+        TR.open = false;
+        TR.results = null;
+        TR.done = false;
+        TR.view = 0;
+        TR.applySent = {};
+        TR.studentsOpen = false;
+        TR.studentView = 0;
+        TR.studentDetail = null;
         try {
             await fetch('/api/logout', { method: 'POST', body: JSON.stringify({ token: token }) });
         } catch (e) { /* токен локально снят в любом случае; серверная запись истечёт по TTL */ }
@@ -4102,6 +4115,9 @@ function trVolumeTxt(kg) {
 }
 function trMe() { return TR.me || {}; }
 function trMyId() {
+    /* [APP-S1×TRN] токен-режим: свой id — из AUTH.id (userId из /api/init|register|login);
+       Telegram-путь — initDataUnsafe, как было */
+    if (AUTH.mode) return AUTH.id || 0;
     const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
     return u ? +u.id : 0;
 }
@@ -4121,9 +4137,11 @@ function trSpecName(id) {
     return f ? f[1] : String(id || '');
 }
 async function trLoad() {
-    if (!INIT) return;
+    /* [APP-S1×TRN] соцслой живёт в обоих режимах: Telegram (initData) и web-аккаунт
+       (Bearer) — без токена/INIT делать нечего */
+    if (!INIT && !AUTH.mode) return;
     try {
-        const r = await fetch('/api/social/me', { method: 'POST', body: JSON.stringify({ initData: INIT }) });
+        const r = await fetch('/api/social/me', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ initData: INIT }) });
         const j = await r.json();
         if (j.ok) {
             TR.me = j;
@@ -4164,7 +4182,7 @@ async function trSaveCard(submit) {
     const card = trCollect();
     if (!card.displayName) { toast('Укажите отображаемое имя', true); return; }
     try {
-        const r = await fetch('/api/social/card', { method: 'POST',
+        const r = await fetch('/api/social/card', { method: 'POST', headers: authHeaders(),
             /* [TRN-T2 фикс] enabled:true — при первом включении создаёт серверную карточку
                (card + enabled без prev), при повторном включении hidden сервер вернёт
                статус draft по своим правилам (§5.4) */
@@ -4188,7 +4206,7 @@ async function trSaveCard(submit) {
 async function trLeaveMode() {
     /* выключение режима (§5.4): скрытие из поиска; связи сохраняются — сервер вернёт warning */
     try {
-        const r = await fetch('/api/social/card', { method: 'POST',
+        const r = await fetch('/api/social/card', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, enabled: false }) });
         const j = await r.json();
         if (!j.ok) { toast('Не удалось выключить режим: ' + r.status, true); return; }
@@ -4338,7 +4356,7 @@ async function trApplySend() {
     closeModal();
     if (!trainerId) return;
     try {
-        const r = await fetch('/api/social/apply', { method: 'POST',
+        const r = await fetch('/api/social/apply', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, trainerId: trainerId, comment: comment }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
@@ -4364,7 +4382,7 @@ async function trCodeApply() {
     const code = el ? el.value.trim().toUpperCase() : '';
     if (!code) { toast('Введите код', true); return; }
     try {
-        const r = await fetch('/api/social/invite', { method: 'POST',
+        const r = await fetch('/api/social/invite', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, action: 'use', code: code }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
@@ -4386,7 +4404,7 @@ async function trCodeApply() {
    пуши при разрыве спека §7.5 не предусматривает («мягко») */
 async function trBreak(peerId) {
     try {
-        const r = await fetch('/api/social/link', { method: 'POST',
+        const r = await fetch('/api/social/link', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, action: 'break', userId: peerId }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
@@ -4400,7 +4418,7 @@ async function trBreak(peerId) {
 /* [TRN-T4] код приглашения тренера: новый/отозвать (§7.2) */
 async function trInviteAction(action) {
     try {
-        const r = await fetch('/api/social/invite', { method: 'POST',
+        const r = await fetch('/api/social/invite', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, action: action }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
@@ -4417,7 +4435,7 @@ async function trGrantToggle(key, value) {
     if (!l) return;
     TR.grantBusy = true;
     try {
-        const r = await fetch('/api/social/grants', { method: 'POST',
+        const r = await fetch('/api/social/grants', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, trainerId: l.trainer, grants: { [key]: value } }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
@@ -4439,7 +4457,7 @@ async function trGrantsAll(value) {
     for (const k of TR_GRANTS) all[k] = value;
     TR.grantBusy = true;
     try {
-        const r = await fetch('/api/social/grants', { method: 'POST',
+        const r = await fetch('/api/social/grants', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, trainerId: l.trainer, grants: all }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
@@ -4453,7 +4471,7 @@ async function trGrantsAll(value) {
    разорвана в другом окне/устройстве) — тихий возврат к списку + тост. */
 async function trStudentLoad(studentId) {
     try {
-        const r = await fetch('/api/social/student', { method: 'POST',
+        const r = await fetch('/api/social/student', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, studentId: studentId }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
@@ -4668,7 +4686,7 @@ function renderCoachTab() {
         if (c) return trDetailHtml(c);
         TR.view = 0; /* карточка могла уйти из выдачи — вернёмся к поиску */
     }
-    if (!TR.loaded && INIT) trLoad();
+    if (!TR.loaded && (INIT || AUTH.mode)) trLoad();
     let h = '<div class="card"><p class="t1">🔎 Найти тренера</p>' +
         '<div class="searchbox"><input id="trQ" type="text" placeholder="Город или зал…" value="' + escAttr(TR.q) + '"></div>' +
         '<div class="flabel" style="margin-top:8px;">Специализация</div><div class="chips">';
@@ -4733,7 +4751,7 @@ async function trSearchDo() {
     const box = document.getElementById('trList');
     if (box) box.innerHTML = '<div class="empty">Загрузка…</div>';
     try {
-        const r = await fetch('/api/social/search', { method: 'POST',
+        const r = await fetch('/api/social/search', { method: 'POST', headers: authHeaders(),
             body: JSON.stringify({ initData: INIT, city: TR.q, specs: TR.fspecs }) });
         const j = await r.json();
         TR.err = !j.ok && j.reason !== 'age';
@@ -7830,6 +7848,9 @@ async function init() {
             if (snSaved != null) G.shareName = snSaved === '1';
             /* [ONB-T6] username бота для deep-link «Написать разработчику» — из /api/init */
             if (typeof j.botUsername === 'string' && j.botUsername) BOT_NAME = j.botUsername;
+            /* [APP-S1×TRN] токен-режим: свой id — из /api/init (после перезагрузки
+               AUTH.id пуст; trMyId/18+-гейт соцслоя берут его отсюда) */
+            if (AUTH.mode && j.userId) AUTH.id = +j.userId || 0;
             /* [APP-T5] мета «Вход по логину „X"» в Настройках: AUTH.login живёт в памяти
                только после /api/login — после перезагрузки имя пропадало. Достаём из
                GET /api/me по живому Bearer (токен уже подтверждён успешным /api/init);
