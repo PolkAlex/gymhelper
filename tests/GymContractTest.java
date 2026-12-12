@@ -13,6 +13,7 @@ import gym.Template;
 import gym.TemplateExercise;
 import gym.Workout;
 import gym.web.CardRender;
+import gym.web.MuscleCatalog;
 import gym.web.WebServer;
 
 import java.util.Map;
@@ -1913,6 +1914,345 @@ public class GymContractTest {
                 "poster: cardClick/cardOk/cardErr через /api/track=1, bogus — мимо белого списка");
         } catch (Exception posterErr) {
             throw new AssertionError("CONTRACT FAIL: poster " + posterErr);
+        }
+
+        /* [UX-T61] Постер v3 «тела с мышцами»: MuscleCatalog — источник истины
+            «упражнение → группы» (§5.2) с дрифт-гардом против web/catalog.js
+            (число записей, порядок записей для префиксного матча, набор и порядок
+            групп каждого имени, суммы по группам); агрегация — числовой паритет
+            workoutMuscleMap (фикстуры макета а/б сверены с app.js 12.12.2026);
+            сетка строк §4.1 (ред. 4); рендер: детерминизм golden (§10), м/ж,
+            «рельеф» без тегов, 2-строчный рекорд [UX-B19]. */
+        try {
+            java.nio.file.Path catJs = java.nio.file.Path.of("web", "catalog.js");
+            check(java.nio.file.Files.isRegularFile(catJs), "muscle: web/catalog.js найден (запуск из корня проекта)");
+            String catSrc = java.nio.file.Files.readString(catJs, java.nio.charset.StandardCharsets.UTF_8);
+            int arrStart = catSrc.indexOf("const CATALOG = [");
+            check(arrStart >= 0, "muscle: const CATALOG найден");
+            int arrEnd = catSrc.indexOf("\n];", arrStart);
+            check(arrEnd > arrStart, "muscle: конец массива CATALOG найден");
+            java.util.regex.Matcher mCat = java.util.regex.Pattern.compile(
+                    "\\{ id: '([^']+)', n: '((?:[^'\\\\]|\\\\.)*)'.*?tags:\\s*\\[([^\\]]*)\\]",
+                    java.util.regex.Pattern.DOTALL).matcher(catSrc.substring(arrStart, arrEnd));
+            java.util.List<String> jsNames = new java.util.ArrayList<>();
+            java.util.List<java.util.List<String>> jsGroups = new java.util.ArrayList<>();
+            while (mCat.find()) {
+                jsNames.add(mCat.group(2).toLowerCase(java.util.Locale.ROOT));
+                java.util.List<String> gs = new java.util.ArrayList<>();
+                for (String t : mCat.group(3).split(",")) {
+                    String tag = t.trim().replace("'", "");
+                    if (tag.startsWith("m:")) {
+                        String grp = tag.substring(2);
+                        if (!gs.contains(grp)) gs.add(grp);
+                    }
+                }
+                jsGroups.add(gs);
+            }
+            check(jsNames.size() == MuscleCatalog.rowCount(),
+                "muscle: строк таблицы = записей CATALOG (" + jsNames.size() + "), а не " + MuscleCatalog.rowCount());
+            int jsTagged = 0;
+            java.util.Map<String, Integer> jsTotals = new java.util.LinkedHashMap<>();
+            java.util.Map<String, Integer> tabTotals = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < jsNames.size(); i++) {
+                check(MuscleCatalog.rowName(i).equals(jsNames.get(i)),
+                    "muscle: запись " + i + " — имя/порядок (файл: " + jsNames.get(i)
+                        + ", таблица: " + MuscleCatalog.rowName(i) + ")");
+                java.util.List<String> tg = MuscleCatalog.rowGroups(i);
+                check(tg.equals(jsGroups.get(i)),
+                    "muscle: группы «" + jsNames.get(i) + "»: файл " + jsGroups.get(i) + " != таблица " + tg);
+                if (!jsGroups.get(i).isEmpty()) jsTagged++;
+                for (String g : jsGroups.get(i)) jsTotals.merge(g, 1, Integer::sum);
+                for (String g : tg) tabTotals.merge(g, 1, Integer::sum);
+            }
+            check(jsTagged == MuscleCatalog.taggedCount(),
+                "muscle: записей с m:тегами = " + jsTagged + ", а не " + MuscleCatalog.taggedCount());
+            check(jsTotals.equals(tabTotals), "muscle: суммы групп файла и таблицы равны: " + jsTotals);
+
+            /* матчинг 1:1 с findCatalog (§5.2): точное → первый префикс по порядку
+               каталога → «свои»; каталог найден → customEx не смотрятся */
+            GymData noCustom = new GymData();
+            check(MuscleCatalog.groups("Жим штанги лёжа", noCustom).equals(java.util.List.of("chest")),
+                "muscle: точное имя — chest");
+            check(MuscleCatalog.groups("жим штанги лёжа", noCustom).equals(java.util.List.of("chest")),
+                "muscle: регистр не важен");
+            check(MuscleCatalog.groups("жим штанги лёжа на горизонтальной скамье (смит)", noCustom).equals(java.util.List.of("chest")),
+                "muscle: префиксный матч — первая запись каталога («жим штанги лёжа»)");
+            check(MuscleCatalog.groups("Подтягивания", noCustom).equals(java.util.List.of("back")),
+                "muscle: «Подтягивания» — back");
+            check(MuscleCatalog.groups("Подтягивания обратным хватом", noCustom).equals(java.util.List.of("back", "biceps")),
+                "muscle: ВСЕ m:теги записи, не первый (§5.1 — становая/румынская дают 3 группы)");
+            check(MuscleCatalog.groups("Отжимания на брусьях (на трицепс)", noCustom).equals(java.util.List.of("triceps", "chest")),
+                "muscle: порядок групп как в tags записи");
+            check(MuscleCatalog.groups("Отжимания на брусьях с весом", noCustom).equals(java.util.List.of("chest", "triceps")),
+                "muscle: префиксный матч у пользовательского имени");
+            check(MuscleCatalog.groups("Скакалка", noCustom).isEmpty(), "muscle: кардио каталога — пусто (untagged)");
+            check(MuscleCatalog.groups("Тяга", noCustom).isEmpty(), "muscle: ни точного, ни префикса — пусто");
+            check(MuscleCatalog.groups("", noCustom).isEmpty() && MuscleCatalog.groups(null, noCustom).isEmpty(),
+                "muscle: пустое/null имя — пусто");
+            /* «свои» (EXR-T13): customEx[].tags как есть, фильтр m:, дубликаты/мусор мимо [FIT-T2] */
+            GymData withCustom = new GymData();
+            gym.CustomExercise cxA = new gym.CustomExercise();
+            cxA.n = "Тяга в своей раме";
+            cxA.tags.add("m:back");
+            cxA.tags.add("мусор");
+            cxA.tags.add("m:back");
+            cxA.tags.add("m:glutes");
+            withCustom.customEx.add(cxA);
+            check(MuscleCatalog.groups("Тяга в своей раме", withCustom).equals(java.util.List.of("back", "glutes")),
+                "muscle: «своё» — теги m: в порядке пользователя, дубликаты и мусор пропущены");
+            check(MuscleCatalog.groups("тяга В СВОЕЙ РАМЕ", withCustom).equals(java.util.List.of("back", "glutes")),
+                "muscle: «своё» — регистр не важен");
+            GymData emptyCustom = new GymData();
+            gym.CustomExercise cxE = new gym.CustomExercise();
+            cxE.n = "Своё без групп";
+            emptyCustom.customEx.add(cxE);
+            check(MuscleCatalog.groups("Своё без групп", emptyCustom).isEmpty(),
+                "muscle: «своё» без групп — пусто (карту не трогает, §7)");
+
+            /* агрегация (а) — фикстура макета: Грудь 11 (жим 5 + разведение 3 +
+               отжимания 3), Трицепс 6, Кор и пресс 6, Бицепс 3 («своё»);
+               уровни: 3/2/2/1 — Бицепс 3/11 < 1/3 (lvl1 показывается, §11-6) */
+            GymData da = new GymData();
+            da.nextId = 3;
+            da.rev = 1;
+            Workout wBaseA = new Workout();
+            wBaseA.id = 1;
+            wBaseA.date = "2026-12-03";
+            wBaseA.finished = true;
+            ExerciseEntry baseA = new ExerciseEntry("Жим штанги лёжа");
+            baseA.sets.add(new SetEntry("90", 5, "5"));
+            wBaseA.exercises.add(baseA);
+            Workout wa = new Workout();
+            wa.id = 2;
+            wa.date = "2026-12-10";
+            wa.startedAt = "2026-12-10T18:05:00";
+            wa.endedAt = "2026-12-10T19:00:00";
+            wa.finished = true;
+            String[][] fixA = {
+                {"Жим штанги лёжа", "100", "5", "5"},
+                {"Разведение гантелей лёжа", "12", "3", "12"},
+                {"Отжимания от пола", "", "3", "15"},
+                {"Трицепс с косами (в блоке)", "20", "3", "12"},
+                {"Сгибание рук со штангой", "12", "3", "10"},
+                {"Скручивания", "", "3", "40"},
+                {"Планка", "", "3", "60 сек"},
+            };
+            for (String[] row : fixA) {
+                ExerciseEntry fe = new ExerciseEntry(row[0]);
+                fe.sets.add(new SetEntry(row[1], Integer.parseInt(row[2]), row[3]));
+                wa.exercises.add(fe);
+            }
+            gym.CustomExercise customBiceps = new gym.CustomExercise();
+            customBiceps.n = "Сгибание рук со штангой";
+            customBiceps.tags.add("m:biceps");
+            da.customEx.add(customBiceps);
+            gym.CustomExercise customCore = new gym.CustomExercise();
+            customCore.n = "Скручивания";
+            customCore.tags.add("m:core");
+            da.customEx.add(customCore);
+            da.workouts.add(wBaseA);
+            da.workouts.add(wa);
+            Map<String, Integer> setsA = MuscleCatalog.setsMap(wa, da);
+            check(setsA.size() == 4 && Integer.valueOf(11).equals(setsA.get("chest"))
+                    && Integer.valueOf(6).equals(setsA.get("triceps")) && Integer.valueOf(6).equals(setsA.get("core"))
+                    && Integer.valueOf(3).equals(setsA.get("biceps")),
+                "muscle: подходы групп (а) = workoutMuscleMap: " + setsA);
+            Map<String, Integer> lvlA = MuscleCatalog.levels(wa, da);
+            check(Integer.valueOf(3).equals(lvlA.get("chest")) && Integer.valueOf(2).equals(lvlA.get("triceps"))
+                    && Integer.valueOf(2).equals(lvlA.get("core")) && Integer.valueOf(1).equals(lvlA.get("biceps")),
+                "muscle: уровни (а) — пороги 2/3·1/3, lvl1 = .26 (§11-6): " + lvlA);
+
+            /* агрегация (б) — калистеника: Грудь 7, Трицепс 7, Кор 6, Спина 4;
+               берпи/скакалка (кардио) карту не трогают */
+            Workout wb = new Workout();
+            wb.id = 1;
+            wb.date = "2026-12-09";
+            wb.finished = true;
+            String[][] fixB = {
+                {"Подтягивания", "4", "8"},
+                {"Отжимания на брусьях", "4", "10"},
+                {"Подъём ног в висе", "3", "12"},
+                {"Планка", "3", "60 сек"},
+                {"Отжимания от пола", "3", "15"},
+                {"Берпи", "3", "15"},
+                {"Скакалка", "3", "100"},
+            };
+            for (String[] row : fixB) {
+                ExerciseEntry fe = new ExerciseEntry(row[0]);
+                fe.sets.add(new SetEntry("", Integer.parseInt(row[1]), row[2]));
+                wb.exercises.add(fe);
+            }
+            Map<String, Integer> setsB = MuscleCatalog.setsMap(wb, new GymData());
+            check(setsB.size() == 4 && Integer.valueOf(7).equals(setsB.get("chest"))
+                    && Integer.valueOf(7).equals(setsB.get("triceps")) && Integer.valueOf(6).equals(setsB.get("core"))
+                    && Integer.valueOf(4).equals(setsB.get("back")),
+                "muscle: подходы групп (б) = workoutMuscleMap (берпи/скакалка мимо): " + setsB);
+            Map<String, Integer> lvlB = MuscleCatalog.levels(wb, new GymData());
+            check(Integer.valueOf(3).equals(lvlB.get("chest")) && Integer.valueOf(3).equals(lvlB.get("triceps"))
+                    && Integer.valueOf(3).equals(lvlB.get("core")) && Integer.valueOf(2).equals(lvlB.get("back")),
+                "muscle: уровни (б): " + lvlB);
+
+            /* guard [FIT-T1]: подходов нет (0) — вклада нет; одна группа → lvl3 */
+            Workout wZero = new Workout();
+            wZero.date = "2026-12-01";
+            wZero.finished = true;
+            ExerciseEntry zeroSets = new ExerciseEntry("Жим штанги лёжа");
+            zeroSets.sets.add(new SetEntry("100", 0, "5"));
+            wZero.exercises.add(zeroSets);
+            check(MuscleCatalog.setsMap(wZero, new GymData()).isEmpty(),
+                "muscle: guard нулевых подходов — ключ с 0 не создаётся (§6.5 FIT-S2)");
+            Workout wSingle = new Workout();
+            wSingle.date = "2026-12-01";
+            wSingle.finished = true;
+            ExerciseEntry single = new ExerciseEntry("Тяга верхнего блока");
+            single.sets.add(new SetEntry("60", 3, "10"));
+            wSingle.exercises.add(single);
+            Map<String, Integer> lvlSingle = MuscleCatalog.levels(wSingle, new GymData());
+            check(Integer.valueOf(3).equals(lvlSingle.get("back")), "muscle: одна группа — lvl3 (§7)");
+
+            /* сетка строк §4.1 (ред. 4): динамический подсчёт, таблица спеки */
+            check(CardRender.anchorBottom(1, 0) == 1032 && CardRender.anchorBottom(0, 0) == 1032,
+                "poster v3: чипы 1 строка / пустая карта — anchor 1032");
+            check(CardRender.anchorBottom(2, 0) == 1066, "poster v3: чипы 2 строки — anchor 1066");
+            check(CardRender.anchorBottom(1, 1) == 1190 && CardRender.anchorBottom(2, 1) == 1190,
+                "poster v3: рекорд 1-строчный — anchor 1190");
+            check(CardRender.anchorBottom(1, 2) == 1230 && CardRender.anchorBottom(2, 2) == 1230,
+                "poster v3: рекорд 2-строчный — anchor 1230");
+            int[] lay;
+            lay = CardRender.rowsLayout(1032, 6);
+            check(lay[0] == 1098 && lay[1] == 6, "poster v3: без рекорда 6 упражнений — все 6 строк (§4.1)");
+            lay = CardRender.rowsLayout(1032, 7);
+            check(lay[0] == 1098 && lay[1] == 6, "poster v3: без рекорда 7 упражнений — 6 строк + «+ 1 ещё»");
+            lay = CardRender.rowsLayout(1066, 7);
+            check(lay[0] == 1132 && lay[1] == 5, "poster v3: чипы 2 строки, 7 упражнений — 5 строк + «+ 2 ещё»");
+            lay = CardRender.rowsLayout(1190, 7);
+            check(lay[0] == 1256 && lay[1] == 4, "poster v3: рекорд 1-строчный, 7 упражнений — 4 строки (макет а)");
+            lay = CardRender.rowsLayout(1190, 30);
+            check(lay[0] == 1256 && lay[1] == 4, "poster v3: 30 упражнений — те же 4 строки + «+ 26 ещё» (§7)");
+            lay = CardRender.rowsLayout(1190, 2);
+            check(lay[0] == 1256 && lay[1] == 2, "poster v3: 2 упражнения — 2 строки, «+ ещё» нет (§7)");
+            lay = CardRender.rowsLayout(1230, 5);
+            check(lay[0] == 1296 && lay[1] == 4, "poster v3: рекорд 2-строчный, 5 упражнений — 4 строки + «+ 1 ещё»");
+            lay = CardRender.rowsLayout(1230, 30);
+            check(lay[0] == 1296 && lay[1] == 4 && lay[1] >= 2, "poster v3: гарантия ≥2 строк (ред. 4)");
+            lay = CardRender.rowsLayout(1032, 1);
+            check(lay[0] == 1098 && lay[1] == 1, "poster v3: 1 упражнение — 1 строка (§7)");
+
+            /* рендер (а): PNG 1080×1920, детерминизм golden (§10), м/ж §5.4,
+               «рельеф» без тегов, подсветка рисуется */
+            byte[] pngA1 = CardRender.render(da, wa);
+            check(pngA1[0] == (byte) 0x89 && pngA1[1] == 0x50 && pngA1.length > 30_000,
+                "poster v3: рендер (а) — PNG, а не " + pngA1.length + " байт");
+            check((pngA1[16] & 0xff) == 0 && (pngA1[17] & 0xff) == 0 && (pngA1[18] & 0xff) == 4 && (pngA1[19] & 0xff) == 0x38
+                    && (pngA1[20] & 0xff) == 0 && (pngA1[21] & 0xff) == 0 && (pngA1[22] & 0xff) == 7 && (pngA1[23] & 0xff) == 0x80,
+                "poster v3: IHDR 1080×1920 (§3)");
+            byte[] pngA2 = CardRender.render(da, wa);
+            check(java.util.Arrays.equals(pngA1, pngA2),
+                "poster v3: детерминизм — одинаковые данные, байт-в-байт одинаковый PNG (§10)");
+            /* pixel-sample контрольной зоны (§6): грудь lvl3 (макет а) — янтарная
+               rgba(255,194,32,.80) поверх тёмного фона ≈ R>180, G>130, B<90;
+               грубая страховка от поломки парсера путей/подсветки */
+            java.awt.image.BufferedImage imgA = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(pngA1));
+            boolean amber = false;
+            check:
+            for (int px = 400; px <= 500 && !amber; px += 4) {
+                for (int py = 400; py <= 470; py += 4) {
+                    int c = imgA.getRGB(px, py);
+                    int r = (c >> 16) & 0xff, gch = (c >> 8) & 0xff, bch = c & 0xff;
+                    if (r > 180 && gch > 130 && bch < 90) {
+                        amber = true;
+                        break check;
+                    }
+                }
+            }
+            check(amber, "poster v3: pixel-sample — зона груди lvl3 янтарная (подсветка на месте, §4.2/§6)");
+            /* «ж» — женский набор фигур (§5.4); тренировка — из тех же данных
+               (рекорд ищется по identity в списке владельца) */
+            GymData femaleA = GymData.fromJson((Map<String, Object>) Json.parse(Json.write(da.toJson())));
+            femaleA.profile = new ProfileData();
+            femaleA.profile.sex = "ж";
+            femaleA.profile.weight = 62;
+            byte[] pngF = CardRender.render(femaleA, femaleA.findById(2));
+            check(!java.util.Arrays.equals(pngA1, pngF),
+                "poster v3: «ж» — женский набор фигур, байты отличаются от мужского (§5.4)");
+            GymData noSexA = GymData.fromJson((Map<String, Object>) Json.parse(Json.write(da.toJson())));
+            check(noSexA.profile == null, "poster v3: файл без профиля читается (profile null)");
+            byte[] pngNoSex = CardRender.render(noSexA, noSexA.findById(2));
+            check(java.util.Arrays.equals(pngNoSex, pngA1),
+                "poster v3: профиль пуст/мусор → мужское тело, байт-в-байт как male-рендер (§5.4)");
+            /* подсветка рисуется: та же тренировка + тег у «Скакалки» («своё») — другой PNG */
+            GymData tagged = new GymData();
+            tagged.nextId = 3;
+            gym.CustomExercise customBiceps2 = new gym.CustomExercise();
+            customBiceps2.n = "Сгибание рук со штангой";
+            customBiceps2.tags.add("m:biceps");
+            tagged.customEx.add(customBiceps2);
+            gym.CustomExercise customCore2 = new gym.CustomExercise();
+            customCore2.n = "Скручивания";
+            customCore2.tags.add("m:core");
+            tagged.customEx.add(customCore2);
+            gym.CustomExercise customRope = new gym.CustomExercise();
+            customRope.n = "Скакалка";
+            customRope.tags.add("m:legs");
+            tagged.customEx.add(customRope);
+            Workout wTagged = new Workout();
+            wTagged.id = 2;
+            wTagged.date = "2026-12-10";
+            wTagged.finished = true;
+            for (String[] row : fixA) {
+                ExerciseEntry fe = new ExerciseEntry(row[0]);
+                fe.sets.add(new SetEntry(row[1], Integer.parseInt(row[2]), row[3]));
+                wTagged.exercises.add(fe);
+            }
+            ExerciseEntry rope = new ExerciseEntry("Скакалка");
+            rope.sets.add(new SetEntry("", 3, "100"));
+            wTagged.exercises.add(rope);
+            tagged.workouts.add(wBaseA);
+            tagged.workouts.add(wTagged);
+            byte[] pngTagged = CardRender.render(tagged, wTagged);
+            check(!java.util.Arrays.equals(pngTagged, pngA1),
+                "poster v3: теги меняют подсветку тел (пустая карта — «рельеф», §7)");
+            /* 2-строчный рекорд ([UX-B19] сохранён): длинное имя — плашка 150px, PNG без исключения
+               (имя заведомо шире строки плашки и при Bold 36) */
+            GymData longRec = new GymData();
+            longRec.nextId = 2;
+            Workout wLongBase = new Workout();
+            wLongBase.id = 1;
+            wLongBase.date = "2026-12-01";
+            wLongBase.finished = true;
+            ExerciseEntry lbe = new ExerciseEntry("Подтягивания параллельным хватом с отягощением на поясе и лямках");
+            lbe.sets.add(new SetEntry("6", 3, "8"));
+            wLongBase.exercises.add(lbe);
+            Workout wLongRec = new Workout();
+            wLongRec.id = 2;
+            wLongRec.date = "2026-12-10";
+            wLongRec.finished = true;
+            ExerciseEntry lre = new ExerciseEntry("Подтягивания параллельным хватом с отягощением на поясе и лямках");
+            lre.sets.add(new SetEntry("8", 4, "10"));
+            wLongRec.exercises.add(lre);
+            longRec.workouts.add(wLongBase);
+            longRec.workouts.add(wLongRec);
+            byte[] pngLong = CardRender.render(longRec, wLongRec);
+            check(pngLong[0] == (byte) 0x89 && pngLong[1] == 0x50 && pngLong.length > 30_000,
+                "poster v3: 2-строчный рекорд (перенос значения) — PNG ([UX-B19])");
+            /* строки §5.5: «N подх. · тоннаж» — Σ строк = пилюлям (v2 §8) на данных
+               макета (а): подходов 23, объём 2 500+432+720+360 = 4 012 кг,
+               повторы безвесовых (те же слагаемые, что totalReps) = 472 */
+            int rowSets = 0;
+            double rowTon = 0;
+            int rowReps = 0;
+            for (ExerciseEntry re : wa.exercises) {
+                for (SetEntry rs : re.sets) {
+                    rowSets += Math.max(rs.sets, 0);
+                    rowTon += Records.avgWeight(rs.weight) * Math.max(rs.sets, 0) * Records.repsAvg(rs.reps);
+                    rowReps += Math.max(rs.sets, 0) * Records.repsAvg(rs.reps);
+                }
+            }
+            check(rowSets == 23, "poster v3: Σ подходов строк = пилюле «подходов» (§10), а не " + rowSets);
+            check(Math.abs(rowTon - 4012) < 0.001, "poster v3: Σ тоннажей строк = объёму в пилюле (§10), а не " + rowTon);
+            check(rowReps == 472, "poster v3: повторы безвесовых = слагаемым «N повт.» (§5.5), а не " + rowReps);
+        } catch (Exception muscleErr) {
+            throw new AssertionError("CONTRACT FAIL: muscle " + muscleErr);
         }
 
         System.out.println("CONTRACT OK");
