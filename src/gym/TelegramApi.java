@@ -267,6 +267,7 @@ public class TelegramApi {
         cmds.add(cmd("digest", "Сводка прошлой недели"));
         cmds.add(cmd("app", "Открыть приложение"));
         cmds.add(cmd("profile", "Профиль: рост, вес, возраст"));
+        cmds.add(cmd("trainer", "Тренер: статус и раздел")); /* [TRN-T2] */
         cmds.add(cmd("help", "Справка по командам"));
         Map<String, Object> req = new LinkedHashMap<>();
         req.put("commands", cmds);
