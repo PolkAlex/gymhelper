@@ -2058,7 +2058,9 @@ function topbarHtml() {
     const tutPairSpot = (tutOpen && tutStep === 2) ? '<span class="spot wrap pair" aria-hidden="true"></span>' : '';
     return '<div class="topbar' + (tutOpen && tutStep === 2 ? ' tut-lift' : '') + '">' +
         backBtn +
-        '<span class="tb-title">' + (names[tab] || 'История') + '</span>' +
+        /* [TRN-S1 restore] заголовок вкладки «Тренер» — «GymHelper · Тренер» (брендованный
+           формат подэкрана batch2; остальные вкладки — плоские имена, как на main) */
+        '<span class="tb-title">' + (tab === 'coach' ? 'GymHelper · Тренер' : (names[tab] || 'История')) + '</span>' +
         '<span class="tbpair">' + calBtn +
         '<button class="tb-user" data-act="openSettings" title="Настройки" aria-label="Настройки">' + ICONS.gear + '</button>' +
         tutPairSpot + '</span></div>';

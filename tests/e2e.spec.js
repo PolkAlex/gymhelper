@@ -8202,7 +8202,9 @@ test.describe('[TRN-T2/T3] Тренер: соцслой', function () {
         await expect(page.locator('.tr-self')).toHaveText('Это Вы', { timeout: 5000 });
         await expect(page.locator('button', { hasText: 'Стать подопечным' })).toHaveCount(0);
         await page.locator('[data-act="trEdit"]').click();
-        await expect(page.locator('.tb-title')).toHaveText('GymHelper · Профиль', { timeout: 5000 });
+        /* [TRN-S1 restore] заголовки вкладок на main плоские (batch2-префикс «GymHelper · »
+           на вкладки не возвращали) — форма карточки живёт на вкладке «Профиль» */
+        await expect(page.locator('.tb-title')).toHaveText('Профиль', { timeout: 5000 });
         await expect(page.locator('#trName')).toBeVisible({ timeout: 5000 });
         await expect(page.locator('#trName')).toHaveValue('Сам Тренер');
         await expect(page.locator('.tr-badge', { hasText: 'Подтверждён' })).toBeVisible();
@@ -9772,7 +9774,8 @@ test.describe('[UX-S19] возврат', function () {
         await openApp(page);
         await page.locator('[aria-label="Настройки"]').click();
         await expect(page.locator('.tb-title')).toContainText('Настройки', { timeout: 5000 });
-        /* карточка между «Таймер отдыха» и «Персональный тренер» (§11.1) */
+        /* карточка между «Таймер отдыха» и «Советы и программы» (§11.1; [TRN-T6/№14]
+           контент-заглушка заменила старую карточку «Персональный тренер») */
         const cards = page.locator('#app .card');
         const notifyIdx = await cards.filter({ hasText: '🔔 Уведомления' }).first().evaluate(function (el) {
             return Array.prototype.indexOf.call(el.parentNode.children, el);
@@ -9780,7 +9783,7 @@ test.describe('[UX-S19] возврат', function () {
         const timerIdx = await cards.filter({ hasText: '⏱ Таймер отдыха' }).first().evaluate(function (el) {
             return Array.prototype.indexOf.call(el.parentNode.children, el);
         });
-        const coachIdx = await cards.filter({ hasText: 'Персональный тренер' }).first().evaluate(function (el) {
+        const coachIdx = await cards.filter({ hasText: 'Советы и программы' }).first().evaluate(function (el) {
             return Array.prototype.indexOf.call(el.parentNode.children, el);
         });
         expect(timerIdx).toBeLessThan(notifyIdx);

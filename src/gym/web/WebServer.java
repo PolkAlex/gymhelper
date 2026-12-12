@@ -1219,7 +1219,9 @@ public final class WebServer {
             return;
         }
         String initData = (String) body.get("initData");
-        long userId = validateInitData(initData == null ? "" : initData, token);
+        /* [APP-S1] авторизация едина для всех /api/*: Bearer (web-аккаунт) или initData
+           (Telegram) — resolveUserId, иначе web-пользователю соцслой недоступен */
+        long userId = resolveUserId(ex, initData);
         if (userId <= 0) {
             System.out.println("[warn] social rejected: " + path
                 + " initDataLen=" + (initData == null ? -1 : initData.length()));
