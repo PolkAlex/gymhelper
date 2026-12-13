@@ -4746,10 +4746,10 @@ test.describe('UX-S6 календарь', function () {
         /* заглушка смежного месяца — той же высоты [§4.2] */
         const blank = await page.locator('.cal-blank').first().boundingBox();
         expect(blank.height).toBe(38);
-        /* кнопки ‹/› — 32×32 (компакт v3) */
+        /* кнопки ‹/› — 29×29 ([DSN-I2 ред.3] ужатие −10%, было 32×32 компакт v3) */
         const nav = await page.locator('.cal-navbtn').first().boundingBox();
-        expect(nav.height).toBe(32);
-        expect(nav.width).toBe(32);
+        expect(nav.height).toBe(29);
+        expect(nav.width).toBe(29);
     });
 
     /* ниже — усиление тестировщика сверх 20 кейсов спецификации [§14]: переход через
