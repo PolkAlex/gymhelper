@@ -275,7 +275,10 @@ public final class GymData {
             if (marks.size() > 7) marks = new ArrayList<>(marks.subList(marks.size() - 7, marks.size()));
             d.notifyLog.addAll(marks);
         }
-        for (Object o : Json.list(m.get("workouts"))) {
+        /* workouts: ключ отсутствует/не список — секция пропускается (частичный объект
+           в /api/social/save-student: {id, title} без exercises не валяет парсинг) */
+        List<Object> wsList = Json.list(m.get("workouts"));
+        if (wsList != null) for (Object o : wsList) {
             Map<String, Object> w = Json.map(o);
             Workout workout = new Workout();
             workout.id = Json.lng(w.get("id"));
@@ -298,7 +301,8 @@ public final class GymData {
                 проставил при ведении подопечного; свои тренировки ключа не имеют) */
             Object au = w.get("author");
             if (au instanceof String && !((String) au).isEmpty()) workout.author = (String) au;
-            for (Object eo : Json.list(w.get("exercises"))) {
+            List<Object> exList = Json.list(w.get("exercises"));
+            if (exList != null) for (Object eo : exList) {
                 Map<String, Object> e = Json.map(eo);
                 ExerciseEntry entry = new ExerciseEntry(Json.str(e, "name"));
                 entry.startedAt = firstStr(e, "st", "startedAt");
@@ -313,7 +317,8 @@ public final class GymData {
                     entry.planS = ps;
                     entry.planR = pr == null ? "" : String.valueOf(pr);
                 }
-                for (Object so : Json.list(e.get("sets"))) {
+                List<Object> setList = Json.list(e.get("sets"));
+                if (setList != null) for (Object so : setList) {
                     entry.sets.add(setFromJson(Json.map(so)));
                 }
                 workout.exercises.add(entry);

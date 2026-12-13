@@ -2212,6 +2212,41 @@ public class GymContractTest {
             "social api: подопечный сохраняет дневник своим /api/save — 200");
         check("trainer".equals(stApi.load(502).workouts.get(0).author),
             "social api: авторство «от тренера» переживает save подопечного");
+        /* author server-owned (ревью): клиентская подделка author на своей новой
+           тренировке через /api/save не проходит — author остаётся null */
+        GymData gSpoof = new GymData();
+        gSpoof.rev = 3;
+        Workout fakeTr = new Workout();
+        fakeTr.id = 900;
+        fakeTr.date = java.time.LocalDate.now().toString();
+        fakeTr.title = "Своё с подделкой author";
+        fakeTr.author = "trainer";
+        gSpoof.workouts.add(fakeTr);
+        check(postJson(portSo, "/api/save", "{\"initData\":\"" + idS + "\",\"rev\":3,\"data\":"
+                + Json.write(gSpoof.toJson()) + "}").statusCode() == 200,
+            "social api: save своей тренировки с подделкой author — 200");
+        Workout spoofed = stApi.load(502).workouts.stream().filter(x -> x.id == 900).findFirst().orElse(null);
+        check(spoofed != null && spoofed.author == null,
+            "social api: клиентский author в /api/save игнорируется (server-owned)");
+        /* правка тренером student-authored тренировки (save-student) не флипает
+           авторство: prev.author сохраняется, «trainer» получают только новые */
+        java.net.http.HttpResponse<String> rEditStud = postJson(portSo, "/api/social/save-student",
+            "{\"initData\":\"" + idT + "\",\"studentId\":502,\"workout\":{\"id\":900,"
+                + "\"title\":\"Тренер поправил запись подопечного\"}}");
+        check(rEditStud.statusCode() == 200,
+            "social api: тренер правит student-authored тренировку — 200, а не " + rEditStud.statusCode() + " " + rEditStud.body());
+        Workout edited = stApi.load(502).workouts.stream().filter(x -> x.id == 900).findFirst().orElse(null);
+        check(edited != null && edited.author == null
+                && "Тренер поправил запись подопечного".equals(edited.title),
+            "social api: правка тренером student-authored — author не флипается (v6-модель ведения)");
+        /* тренер правит СВОЮ тренировку — author trainer сохраняется */
+        check(postJson(portSo, "/api/social/save-student",
+            "{\"initData\":\"" + idT + "\",\"studentId\":502,\"workout\":{\"id\":" + gStud.workouts.get(0).id
+                + ",\"title\":\"Базовый комплекс (правка тренером)\"}}").statusCode() == 200,
+            "social api: тренер правит свою тренировку — 200");
+        check("trainer".equals(stApi.load(502).workouts.stream()
+                .filter(x -> x.id == gStud.workouts.get(0).id).findFirst().orElse(null).author),
+            "social api: правка тренером своей тренировки — author trainer сохранён");
 
         /* отзыв добра (тренер) — немедленно → none */
         check(postJson(portSo, "/api/social/access-revoke",

@@ -1846,18 +1846,7 @@ const ACTIONS = {
     trWfDelRow: function (a) { TR.wf.rows.splice(+a, 1); if (!TR.wf.rows.length) TR.wf.rows.push({ n: '', w: '', s: '', r: '' }); trWfModal(); },
     trWfSave: function () { trWfSave(); },
     trWfDelAsk: function (a) { confirmModal('Удалить эту тренировку из дневника подопечного?', 'trWfDelGo', a); },
-    trWfDelGo: function (a) { trWfDelete(+a); },
-    trCommunity: function () {
-        /* «Сообщество» — TG-группа сообщества (env GYM_TG_GROUP_URL / social-tg.txt);
-           не настроена — мягкая заглушка-тост (строка остаётся на месте) */
-        const url = TR.tgGroup || '';
-        if (url) {
-            if (tg && tg.openLink) tg.openLink(url);
-            else window.open(url, '_blank');
-        } else {
-            toast('Сообщество скоро откроется — следите за новостями');
-        }
-    }
+    trWfDelGo: function (a) { trWfDelete(+a); }
     /* [UX-T43] тогл полноэкранного режима удалён вместе с самим режимом (решение владельца 20.11) */
 };
 
@@ -4176,7 +4165,7 @@ function trProfileCardHtml() {
         h += '<div class="setrow"><span class="lbl"><b>Я тренер</b>' +
             '<span>Раздел доступен с 18 лет. Укажите дату рождения выше — она не публикуется.</span></span>' +
             swToggleHtml(false, 'trToggleMinor', null, 'Я тренер') + '</div>';
-        return h + '<div class="hr"></div>' + trMyTrainerHtml() + trCommunityRow() + '</div>';
+        return h + '<div class="hr"></div>' + trMyTrainerHtml() + '</div>';
     }
     if (!on) {
         h += '<div class="setrow"><span class="lbl"><b>Я тренер</b>' +
@@ -4199,7 +4188,7 @@ function trProfileCardHtml() {
             '<span class="chevr">' + ICONS.chevR + '</span></button>' +
             (stCnt ? '<p class="meta">Подопечные (' + stCnt + ') останутся связанными — вернутся при включении режима.</p>' : '');
     }
-    h += '<div class="hr"></div>' + trMyTrainerHtml() + trCommunityRow() + '</div>';
+    h += '<div class="hr"></div>' + trMyTrainerHtml() + '</div>';
     return h;
 }
 /* режим карточки: включается и черновиком-формой до первого сохранения (§5.1 аккордеон) */
@@ -4258,12 +4247,6 @@ function trMyTrainerHtml() {
     }
     h += '<div class="btnrow"><button class="btn sec wide" data-act="trBreakAsk" data-a="' + l.trainer + '">Разорвать связь</button></div>';
     return h;
-}
-function trCommunityRow() {
-    /* «Сообщество» — Telegram-группа (env GYM_TG_GROUP_URL / social-tg.txt) */
-    return '<button class="arow" data-act="trCommunity"><span class="aico">💬</span>' +
-        '<span style="flex:1;min-width:0;">Сообщество<span class="tr-sub">Чат единомышленников в Telegram</span></span>' +
-        '<span class="chevr">' + ICONS.chevR + '</span></button>';
 }
 function haveTrainerNow() {
     return (trMe().linksAsStudent || []).length > 0;
@@ -4388,7 +4371,6 @@ function trStudentsHtml() {
             (typeof cnt === 'number' ? ' · ' + cnt + ' ' + trDayWord(cnt) : '') + '</span>' +
             '<span class="tr-minis"><span class="tr-mini acc">' + esc(acc) + '</span></span></span></button>';
     }
-    h += trCommunityRow();
     return h + '</div>';
 }
 /* «Тренировки подопечного» (§9, Э-8): анкета, статус добра + кнопки, список */
@@ -7653,8 +7635,8 @@ async function init() {
                     if (mr.ok && mj.ok && mj.login) AUTH.login = mj.login;
                 } catch (e5) { /* мета без имени */ }
             }
-            /* [TRN-T6] ссылка на TG-группу сообщества (env GYM_TG_GROUP_URL / social-tg.txt) */
-            if (typeof j.tgGroupUrl === 'string') TR.tgGroup = j.tgGroupUrl;
+            /* [TRN v6] tgGroupUrl из init больше не читается: строка «Сообщество»
+               удалена из UI (§11 v6 — «без сообщества»; серверный механизм сохранён) */
             render();
             onbGate(); /* [ONB] приветствие/«Что нового» — после первого рендера приложения */
             trLoad(); /* [TRN-T2] соцданные (карточка/связки) — после первого рендера */

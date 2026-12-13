@@ -586,16 +586,21 @@ public final class WebServer {
                     /* [UX-I16] клиент не знает shareId (старый кэш JS / создан после init) —
                         ссылка тренировки не теряется при обычном save из Mini App */
                     if (iw.shareId == null) iw.shareId = cw.shareId;
-                    /* [TRN v6] клиент не знает author (старый кэш JS / сохранение подопечным
-                        до обновления) — авторство «от тренера» не теряется при merge */
-                    if (iw.author == null) iw.author = cw.author;
+                    /* [TRN v6, ревью] author server-owned: клиентский body не принимается —
+                        при replace берётся строго из prev (ставит только save-student);
+                        авторство «от тренера» не теряется и не подделывается */
+                    iw.author = cw.author;
                     iw.finished = cw.finished || iw.finished;
                     current.workouts.set(i, iw);
                     replaced = true;
                     break;
                 }
             }
-            if (!replaced) current.workouts.add(iw);
+            if (!replaced) {
+                /* новая тренировка по /api/save — клиентская, author не принимается */
+                iw.author = null;
+                current.workouts.add(iw);
+            }
         }
         for (Long id : data.deletedIds) {
             if (!current.deletedIds.contains(id)) current.deletedIds.add(id);
@@ -1596,10 +1601,14 @@ public final class WebServer {
         Workout w = incoming.workouts.get(0);
         if (w.title == null) w.title = "";
         if (w.nutrition == null) w.nutrition = "";
-        w.author = "trainer"; /* бейдж «от тренера» (§9.1) — ставит только сервер */
+        /* author (ревью v6): авторство server-owned; у НОВОЙ тренировки — «trainer»,
+           при правке СУЩЕСТВУЮЩЕЙ сохраняем прежнее как есть (тренер правит запись
+           подопечного — авторство не появляется, свою — не теряет) */
+        Workout prev = g.workouts.stream().filter(x -> x.id == w.id).findFirst().orElse(null);
+        if (prev != null) w.author = prev.author;
+        else w.author = "trainer";
         if (w.date == null || w.date.isEmpty()) w.date = java.time.LocalDate.now().toString();
         if (w.startedAt == null || w.startedAt.isEmpty()) w.startedAt = java.time.LocalDateTime.now().toString();
-        Workout prev = g.workouts.stream().filter(x -> x.id == w.id).findFirst().orElse(null);
         if (prev != null) {
             /* сохраняем служебные поля, которые клиент тренера не редактирует */
             if (w.endedAt == null || w.endedAt.isEmpty()) w.endedAt = prev.endedAt;
