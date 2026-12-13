@@ -586,6 +586,9 @@ public final class WebServer {
                     /* [UX-I16] клиент не знает shareId (старый кэш JS / создан после init) —
                         ссылка тренировки не теряется при обычном save из Mini App */
                     if (iw.shareId == null) iw.shareId = cw.shareId;
+                    /* [TRN v6] клиент не знает author (старый кэш JS / сохранение подопечным
+                        до обновления) — авторство «от тренера» не теряется при merge */
+                    if (iw.author == null) iw.author = cw.author;
                     iw.finished = cw.finished || iw.finished;
                     current.workouts.set(i, iw);
                     replaced = true;
