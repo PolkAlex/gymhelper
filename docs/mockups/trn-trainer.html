@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[TRN-S1] #111 · Вертикаль «Тренер» · черновик концептов · Amber Glass</title>
+<title>[TRN-S1] #111 · Вертикаль «Тренер» · макет v6 (добро на доступ) · Amber Glass</title>
 <style>
 /* ============ страница-презентация ============ */
 * { box-sizing: border-box; }
@@ -195,7 +195,7 @@ textarea { min-height: 64px; resize: none; }
 .setrow:first-of-type { margin-top: 4px; }
 .setrow .lbl { flex: 1; min-width: 0; }
 .setrow .lbl b { display: block; font-size: 14px; font-weight: 600; }
-.setrow .lbl span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; line-height: 1.35; }
+.setrow .lbl span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
 .switch {
     width: 66px; height: 44px; padding: 0; border: none; background: none;
     display: inline-flex; align-items: center; justify-content: flex-end;
@@ -337,47 +337,72 @@ textarea { min-height: 64px; resize: none; }
 .classcard .ch { font-size: 15px; font-weight: 700; }
 .classcard .cm { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .classcard .cfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+/* ============ v3: подопечные у тренера (минимум) ============ */
+.daybtn {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    background: var(--glass); border: 1px solid var(--glassbrd); border-radius: 16px;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--cardshadow);
+    padding: 12px; margin-bottom: 8px; cursor: pointer; text-align: left;
+    color: var(--text); font-family: inherit;
+}
+.daybtn .dn { font-size: 14px; font-weight: 700; }
+.daybtn .dd { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.exrow { display: flex; align-items: baseline; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--nestedbrd); }
+.exrow:first-of-type { border-top: none; }
+.exrow .en { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.exrow .es { flex: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rotag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .4px;
+    color: var(--muted); background: var(--btn); border: 1px solid var(--btnbrd);
+    border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
 </style>
 </head>
 <body class="page">
-<div class="stage">
-
-<div class="headblock">
-    <h1>[TRN-S1] · Вертикаль <em>«Тренер»</em> — концепт-экраны Mini App</h1>
-    <p>Issue <b>#111</b> (семья #52/#53/#54, связи GOA-I1 #13, MON-E1 #1) · дизайн-черновик, код не пишется до ответов на вопросы спеки (§19).</p>
-    <p>Дизайн-система <b>Amber Glass</b> (токены <code>web/style.css</code>), 390px + регресс 320px, тёмная тема базовая + одна светлая. Тексты интерфейса — на «Вы». Спецификация: <code>docs/spec-trn-s1-trainer.md</code>.</p>
-</div>
-
 <!-- ================= Э-1 ================= -->
-<div class="caption">Э-1 · Профиль: карточка «Тренер», режим выключен <span>точка входа</span></div>
-<div class="note">Новая карточка <b>«🧑‍🏫 Тренер»</b> на вкладке Профиль (после «Любимых упражнений»): тогл «Я тренер» (компонент <code>.switch</code> из [UX-S4]) выключен, плюс строки «Найти тренера» и «Сообщество». Ничего социального не включено — продукт остаётся приватным по умолчанию.</div>
+<div class="caption">Э-1 · Профиль тренера: тогл + карточка + подопечные <span>v4</span></div>
+<div class="note">Карточка упрощённая: имя, специализация одной строкой, короткое «о себе». <b>Без достижений</b> и без блока «Необязательно» (город/залы/стаж/расписание — §18б). <b>Без проверки владельцем</b> — активна сразу после включения тогла, кнопка — «Сохранить». На карточке — «+ Добавить подопечного» (код приглашения, Э-2).</div>
 <div class="phone"><div class="p">
     <div class="topbar"><span class="tb-title">Профиль</span>
-        <button class="tbtn" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        <span class="tbpill">РЕЖИМ ТРЕНЕРА ВКЛ</span>
     </div>
     <div class="content">
         <div class="glass">
             <p class="t1">Профиль</p>
             <p class="meta">Аня Ковалёва</p>
             <p class="meta">Ж · 28 лет · 168 см · 62 кг</p>
-            <p class="meta">BMR ≈ 1384 ккал/сут (Mifflin-St Jeor)</p>
         </div>
         <div class="glass glow">
             <div class="setrow"><span class="lbl"><b>🧑‍🏫 Я тренер</b>
-                <span>Включите, чтобы создать публичную карточку тренера. В поиске карточка появится только после подтверждения владельцем.</span></span>
-                <button class="switch" role="switch" aria-checked="false" aria-label="Я тренер"><span class="sw-track"><span class="sw-knob"></span></span></button>
+                <span>Вы ведёте подопечных</span></span>
+                <button class="switch on" role="switch" aria-checked="true" aria-label="Я тренер"><span class="sw-track"><span class="sw-knob"></span></span></button>
             </div>
             <div class="hr"></div>
-            <button class="arow"><span class="aico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
-                Найти тренера<span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
-            <button class="arow"><span class="aico">💬</span>
-                <span style="flex:1;min-width:0;">Сообщество<span class="sub">Чат единомышленников в Telegram · правила в закрепе</span></span>
-                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
+            <label for="trName">Отображаемое имя</label>
+            <input id="trName" value="Игорь Соколов">
+            <label for="trSpec">Специализация · одной строкой</label>
+            <input id="trSpec" value="Реабилитация и восстановление после травм">
+            <label for="trBio">О себе · коротко</label>
+            <textarea id="trBio">Работаю с грыжами и восстановлением после операций. Люблю терпеливых новичков.</textarea>
+            <div class="btnrow">
+                <button class="btn wide">Сохранить</button>
+            </div>
+            <div class="hr"></div>
+            <button class="btn prime wide">+ Добавить подопечного</button>
+            <p class="flabel" style="margin-top:10px;">Подопечные · 2</p>
+            <button class="memberrow">
+                <span class="avatar sm">ДК</span>
+                <span style="flex:1;min-width:0;"><span class="mn">Даша Ким</span><span class="mg">с 01.12</span></span>
+                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
+            </button>
+            <button class="memberrow">
+                <span class="avatar sm">ВР</span>
+                <span style="flex:1;min-width:0;"><span class="mn">Витя Рог</span><span class="mg">с 05.12</span></span>
+                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
+            </button>
         </div>
         <div class="glass">
             <p class="t1">⭐ Любимые упражнения</p>
             <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
-            <div class="btnrow"><button class="btn wide">Открыть в технике</button></div>
         </div>
     </div>
     <div class="nav">
@@ -390,68 +415,88 @@ textarea { min-height: 64px; resize: none; }
 </div></div>
 
 <!-- ================= Э-2 ================= -->
-<div class="caption">Э-2 · Тогл «Я тренер» включён → форма карточки <span>верификация</span></div>
-<div class="note">Форма разворачивается инлайн в той же карточке. Лимиты полей — §5.2 спеки (имя 40, био 300, до 3 специализаций из 8 фиксированных, до 5 достижений/строк образования, расписание текстом). Бейдж статуса: <b>⏳ На проверке</b> → <b>✔ Подтверждён</b> (владелец вручную, <code>/trainer_ok</code>). Правка содержимого возвращает карточку на проверку.</div>
+<div class="caption">Э-2 · Код приглашения <span>добавление подопечного</span></div>
+<div class="note">Кнопка «+ Добавить подопечного» показывает код: подопечный вводит его в своём приложении (Э-3→Э-4). Код — одноразовый, 6 символов (алфавит без похожих), «Новый код» гасит старый. Связка создаётся сразу, обе стороны получают уведомление.</div>
 <div class="phone"><div class="p">
-    <div class="topbar"><span class="tb-title">Профиль</span>
-        <span class="tbpill">РЕЖИМ ТРЕНЕРА ВКЛ</span>
+    <div class="topbar">
+        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="tb-title">Добавить подопечного</span>
+        <span style="width:32px;flex:none;"></span>
     </div>
     <div class="content">
         <div class="glass glow">
-            <div class="phead">
-                <span class="pt"><p class="t1">🧑‍🏫 Режим тренера</p>
-                    <p class="meta">Карточка подана на проверку</p></span>
-                <span class="vbadge wait">⏳ На проверке</span>
-            </div>
-            <div class="hr" style="margin-top:10px;"></div>
-            <label for="trName">Отображаемое имя</label>
-            <input id="trName" value="Игорь Соколов">
-            <label for="trBio">О себе</label>
-            <textarea id="trBio">Работаю с грыжами и восстановлением после операций. Люблю пауэрлифтинг и терпеливых новичков.</textarea>
-            <label>Специализации · до 3</label>
-            <div class="chips">
-                <button class="chip on">Реабилитация</button>
-                <button class="chip on">Набор массы</button>
-                <button class="chip on">Сила</button>
-                <button class="chip">Похудение</button>
-                <button class="chip">Соревнования</button>
-                <button class="chip">Новички и база</button>
-                <button class="chip">Растяжка и мобильность</button>
-                <button class="chip">Групповые тренировки</button>
-            </div>
-            <div class="brow">
-                <div><label for="trCity">Город</label><input id="trCity" value="Минск"></div>
-                <div><label for="trGyms">Зал(ы)</label><input id="trGyms" value="«Атлет», «Олимп»"></div>
-            </div>
-            <div class="brow">
-                <div><label for="trYears">Стаж, лет</label><input id="trYears" value="6"></div>
-                <div>
-                    <label>Лимит подопечных</label>
-                    <div class="chiprow">
-                        <button class="chip">3</button>
-                        <button class="chip on">5</button>
-                        <button class="chip">10</button>
-                        <button class="chip">20</button>
-                    </div>
-                </div>
-            </div>
-            <div class="hr"></div>
-            <label for="trAch1">Достижения · до 5</label>
-            <input id="trAch1" value="КМС по пауэрлифтингу, 2019">
-            <input style="margin-top:6px;" value="Топ-5 чемпионата РБ, 2021">
-            <label for="trEdu1">Образование и курсы · до 5</label>
-            <input id="trEdu1" value="БГУФК, кафедра фитнеса, 2015">
-            <input style="margin-top:6px;" value="Курс «Тренировки при грыже позвоночника», 2023">
-            <label for="trSched">Расписание</label>
-            <input id="trSched" value="Пн–Пт 07:00–21:00 · Сб по записи">
-            <div class="setrow"><span class="lbl"><b>Показывать мой аватар Telegram</b>
-                <span>Если выключить — в карточке будут Ваши инициалы</span></span>
-                <button class="switch on" role="switch" aria-checked="true" aria-label="Аватар Telegram"><span class="sw-track"><span class="sw-knob"></span></span></button>
-            </div>
-            <div class="hint"><span>🔒</span><span>Карточка видна в поиске только после подтверждения владельцем. Изменение карточки возвращает её на проверку. Контакты указывать не нужно — их видят только Ваши подопечные.</span></div>
+            <p class="t1">Код приглашения</p>
+            <p class="meta">Подопечный вводит код в своём приложении: Профиль → Тренер → «Добавить тренера».</p>
             <div class="btnrow">
-                <button class="btn prime wide">📤 Отправить на проверку</button>
-                <button class="btn wide">💾 Сохранить черновик</button>
+                <span class="codepill">K7RM2X</span>
+                <button class="btn">Новый код</button>
+            </div>
+            <div class="hint"><span>ℹ</span><span>Код одноразовый: после ввода подопечным он гаснет, и вы можете выпустить новый.</span></div>
+        </div>
+    </div>
+    <div class="nav">
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
+        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+    </div>
+</div></div>
+
+<!-- ================= Э-3 ================= -->
+<div class="caption">Э-3 · Профиль подопечного: кнопка «Добавить тренера» <span>v4</span></div>
+<div class="note">В Профиле подопечного — кнопка <b>«+ Добавить тренера»</b>: открывает короткую анкету подопечного и ввод кода тренера (Э-4). Связка создаётся сразу после ввода кода.</div>
+<div class="phone"><div class="p">
+    <div class="topbar"><span class="tb-title">Профиль</span>
+        <span style="width:32px;flex:none;"></span>
+    </div>
+    <div class="content">
+        <div class="glass glow">
+            <p class="t1">🧑‍🏫 Тренер</p>
+            <p class="meta">Занимаетесь с тренером? Заполните короткую анкету и введите его код.</p>
+            <div class="btnrow">
+                <button class="btn prime wide">+ Добавить тренера</button>
+            </div>
+            <p class="meta" style="margin-top:8px;">Код даёт тренер: он видит список ваших тренировок (read-only, без изменений).</p>
+        </div>
+        <div class="glass">
+            <p class="t1">⭐ Любимые упражнения</p>
+            <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
+        </div>
+    </div>
+    <div class="nav">
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
+        <button class="nfab" title="Начать тренировку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
+        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+    </div>
+</div></div>
+<!-- ================= Э-4 ================= -->
+<div class="caption">Э-4 · Анкета подопечного + ввод кода тренера <span>состав — на решение владельца</span></div>
+<div class="note">Анкета — МИНИМАЛЬНАЯ, состав помечен «на решение владельца» (§7.2а): как зовут, цель одной строкой, пожелания/особенности здоровья — по желанию. После заполнения — ввод кода тренера → связаны (Э-5/Э-6). Гранулярных грантов нет: тренер видит тренировки (read-only).</div>
+<div class="phone"><div class="p">
+    <div class="topbar">
+        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="tb-title">Добавить тренера</span>
+        <span style="width:32px;flex:none;"></span>
+    </div>
+    <div class="content">
+        <div class="glass">
+            <p class="flabel" style="margin-top:0;">Анкета подопечного <span style="color:var(--accent);">· состав — на решение владельца</span></p>
+            <label for="stName">Твое имя</label>
+            <input id="stName" value="Аня Ковалёва">
+            <button class="btn" style="margin-top:6px;padding:8px 12px;font-size:13px;">Взять имя из Telegram</button>
+            <label for="stGoal">Цель тренировок · одной строкой</label>
+            <input id="stGoal" value="Похудеть к лету">
+            <label for="stWish">Пожелания и особенности здоровья · по желанию</label>
+            <textarea id="stWish">Грыжа L5 — нужны щадящие нагрузки.</textarea>
+            <div class="hr"></div>
+            <label for="stCode">Код тренера</label>
+            <input id="stCode" value="K7RM2X" style="letter-spacing:3px;font-weight:700;">
+            <div class="hint"><span>👁️</span><span>После связки тренер видит список ваших тренировок (read-only). Анкета — тоже только ему.</span></div>
+            <div class="btnrow">
+                <button class="btn prime wide">Связаться</button>
             </div>
         </div>
     </div>
@@ -460,58 +505,91 @@ textarea { min-height: 64px; resize: none; }
         <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
         <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
     </div>
 </div></div>
 
-<!-- ================= Э-3 ================= -->
-<div class="caption">Э-3 · Поиск тренера <span>город/зал + специализации</span></div>
-<div class="note">Точки входа: инфо-кнопка в «Технике» (#52), Профиль → «Найти тренера», бот <code>/trainer</code>. Один input «Город или зал» (вхождение текста, без карт), чипы специализаций (совпадение по любой). В результатах — <b>только подтверждённые</b> карточки. Пустые состояния: «Ничего не нашлось + Сбросить» и «Пока нет подтверждённых тренеров».</div>
+<!-- ================= Э-5 (v6): пилюля «+» ================= -->
+<div class="caption">Э-5 · Главная «+» в режиме тренера: выбор типа <span>пилюля-модалка</span></div>
+<div class="note">Тогл «Я тренер» включён → нажатие «+» открывает модалку с двумя кнопками: «Тренируюсь сам» (обычный флоу создания) и «Тренировка подопечного» (→ выбор подопечного, Э-6). Без тогла модалки нет — сразу флоу своего дневника.</div>
 <div class="phone"><div class="p">
-    <div class="topbar">
-        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <span class="tb-title">Найти тренера</span>
-        <button class="tbtn" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0z"/></svg></button>
+    <div class="topbar"><span class="tb-title">История</span>
+        <span class="tbpill">РЕЖИМ ТРЕНЕРА ВКЛ</span>
     </div>
     <div class="content">
         <div class="glass">
-            <label for="srch">Город или зал</label>
-            <input id="srch" value="Минск">
-            <label>Специализация</label>
-            <div class="chips" style="margin-top:4px;">
-                <button class="chip on">Реабилитация</button>
-                <button class="chip on">Похудение</button>
-                <button class="chip">Набор массы</button>
-                <button class="chip">Соревнования</button>
-                <button class="chip">Сила</button>
-                <button class="chip">Новички и база</button>
-                <button class="chip">Растяжка и мобильность</button>
-                <button class="chip">Групповые тренировки</button>
-            </div>
+            <p class="t1">История тренировок</p>
+            <p class="meta">Пример состояния списка до создания новой тренировки</p>
         </div>
-        <button class="resultcard">
-            <span class="avatar">ИС</span>
-            <span style="flex:1;min-width:0;">
-                <span class="rn">Игорь Соколов <span class="rv">✔</span></span>
-                <span class="rt" style="display:block;">Минск · «Атлет», «Олимп» · стаж 6 лет</span>
-                <span class="rchips"><span class="mini acc">Реабилитация</span><span class="mini">Набор массы</span><span class="mini">Сила</span></span>
-            </span>
+    </div>
+    <div class="sheet-demo">
+        <p class="mtitle">Новая тренировка</p>
+        <p class="muted" style="margin:0 0 10px;">Кто будет тренироваться?</p>
+        <div class="btnrow" style="flex-direction:column;align-items:stretch;">
+            <button class="btn prime wide">🧑 Тренируюсь сам</button>
+            <button class="btn prime wide">🧑‍🏫 Тренировка подопечного</button>
+        </div>
+        <div class="split2">
+            <button class="btn">Отмена</button>
+        </div>
+    </div>
+    <div class="nav">
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
+        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+    </div>
+</div></div>
+
+<!-- ================= Э-6 (v6): выбор подопечного ================= -->
+<div class="caption">Э-6 · «Тренировка подопечного»: выбор подопечного <span>затем — обычный флоу</span></div>
+<div class="note">После «Тренировка подопечного» — список подопечных (с кодами и статусом). Тап по подопечному → обычный флоу создания тренировки: дата, упражнения, подходы — как в своём дневнике. Запись помечается «от тренера».</div>
+<div class="phone"><div class="p">
+    <div class="topbar">
+        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="tb-title">Выбор подопечного</span>
+        <span style="width:32px;flex:none;"></span>
+    </div>
+    <div class="content">
+        <button class="memberrow">
+            <span class="avatar sm">ДК</span>
+            <span style="flex:1;min-width:0;"><span class="mn">Даша Ким</span><span class="mg">4 тренировки · последние 10.12</span></span>
+            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
         </button>
-        <button class="resultcard">
-            <span class="avatar">МЛ</span>
-            <span style="flex:1;min-width:0;">
-                <span class="rn">Марина Лысак <span class="rv">✔</span></span>
-                <span class="rt" style="display:block;">Минск · «Форма» · стаж 3 года</span>
-                <span class="rchips"><span class="mini acc">Похудение</span><span class="mini">Растяжка и мобильность</span></span>
-            </span>
+        <button class="memberrow">
+            <span class="avatar sm">ВР</span>
+            <span style="flex:1;min-width:0;"><span class="mn">Витя Рог</span><span class="mg">2 тренировки · последние 05.12</span></span>
+            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
         </button>
-        <button class="resultcard">
-            <span class="avatar">ПГ</span>
-            <span style="flex:1;min-width:0;">
-                <span class="rn">Павел Гурин <span class="rv">✔</span></span>
-                <span class="rt" style="display:block;">Минск · онлайн и зал «Витязь» · стаж 9 лет</span>
-                <span class="rchips"><span class="mini">Новички и база</span><span class="mini">Соревнования</span></span>
-            </span>
+        <div class="hint"><span>ℹ</span><span>Дальше — обычный флоу создания тренировки (дата, упражнения, подходы). Запись сохранится в дневник подопечного с пометкой «от тренера».</span></div>
+    </div>
+    <div class="nav">
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
+        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+    </div>
+</div></div>
+
+<!-- ================= Э-7 (v6): кнопка «Подопечные» ================= -->
+<div class="caption">Э-7 · Кнопка «Подопечные» вверху — все подопечные списком <span>v6</span></div>
+<div class="note">В режиме тренера вверху (перед календарём) — кнопка «Подопечные»: экран всех подопечных (имя, количество тренировок, статус добра). Тап → ведение подопечного (Э-8). Из этой же точки — «+ Добавить подопечного» (Э-2).</div>
+<div class="phone"><div class="p">
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <button class="tbtn" title="Добавить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="content">
+        <button class="memberrow">
+            <span class="avatar sm">ДК</span>
+            <span style="flex:1;min-width:0;"><span class="mn">Даша Ким</span><span class="mg">4 тренировки · доступ: просмотр</span></span>
+            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
+        </button>
+        <button class="memberrow">
+            <span class="avatar sm">ВР</span>
+            <span style="flex:1;min-width:0;"><span class="mn">Витя Рог</span><span class="mg">2 тренировки · доступ: просмотр + редактирование</span></span>
+            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
         </button>
     </div>
     <div class="nav">
@@ -523,56 +601,122 @@ textarea { min-height: 64px; resize: none; }
     </div>
 </div></div>
 
-<!-- ================= Э-4 ================= -->
-<div class="caption">Э-4 · Карточка тренера + модалка заявки <span>«Стать подопечным»</span></div>
-<div class="note">Публичный вид: био, чипы, зал/город, расписание, стаж, достижения, образование. <b>Контакта в публичной карточке нет</b> (вопрос №5). Заявка — шит с комментарием: «предложить дату и время» в MVP — текстом, слоты — фаза 2. Состояния кнопки: «Заявка отправлена ⏳», «Набор закрыт», «Уже Ваш тренер ✓», «Это Вы». Внизу — тонкая «⚠️ Пожаловаться».</div>
+<!-- ================= Э-8 (v6): ведение подопечного ================= --><!-- ================= Э-5 ================= -->
+<div class="caption">Э-8 · Тренер ведёт подопечного: тренировки → упражнения <span>создание и редактирование</span></div>
+<div class="note">Тренер создаёт тренировки подопечному («+ Тренировка» — тот же флоу, что в своём дневнике: упражнения, подходы, повторения) и редактирует/дополняет их. Записи тренера помечены <b>«от тренера»</b>. Подопечный видит их в своём дневнике (Э-6) и логирует результаты.</div>
 <div class="phone"><div class="p">
     <div class="topbar">
         <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <span class="tb-title">Карточка тренера</span>
+        <span class="tb-title">Аня Ковалёва</span>
+        <span class="rotag">ВЕДЕНИЕ</span>
+    </div>
+    <div class="content">
+        <div class="btnrow" style="margin-bottom:10px;">
+            <button class="btn prime wide">+ Тренировка</button>
+        </div>
+        <div class="daybtn">
+            <span style="flex:1;min-width:0;"><span class="dn">Спина + грудь</span><span class="dd" style="display:block;">10.12 · 4 упражнения · 60 мин · <span style="color:var(--accent);">от тренера</span></span></span>
+            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
+        </div>
+        <div class="daybtn">
+            <span style="flex:1;min-width:0;"><span class="dn">Ноги</span><span class="dd" style="display:block;">08.12 · 3 упражнения · 45 мин</span></span>
+            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
+        </div>
+        <div class="daybtn">
+            <span style="flex:1;min-width:0;"><span class="dn">Плечи и руки</span><span class="dd" style="display:block;">05.12 · 4 упражнения · 50 мин</span></span>
+            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
+        </div>
+        <div class="glass">
+            <p class="t1">Спина + грудь <span class="rotag" style="margin-left:6px;">ОТ ТРЕНЕРА</span></p>
+            <p class="meta">10.12 · 60 мин</p>
+            <div class="hr"></div>
+            <div class="exrow"><span class="en">Подтягивания</span><span class="es">4 × 8</span></div>
+            <div class="exrow"><span class="en">Тяга верхнего блока</span><span class="es">3 × 12 × 55 кг</span></div>
+            <div class="exrow"><span class="en">Жим штанги лёжа</span><span class="es">4 × 10 × 60 кг</span></div>
+            <div class="exrow"><span class="en">Скручивания лёжа</span><span class="es">3 × 20</span></div>
+            <div class="btnrow">
+                <button class="btn wide">✏️ Редактировать</button>
+                <button class="btn wide">+ Упражнение</button>
+            </div>
+            <p class="meta" style="margin-top:6px;">Записи «от тренера» видны подопечному в его дневнике; он логирует результаты.</p>
+        </div>
+    </div>
+    <div class="nav">
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
+        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+    </div>
+</div></div>
+
+<!-- ================= Э-9 (v6): доступ скрыто ================= -->
+<div class="caption">Э-9 · Доступ подопечного: скрыто (по умолчанию) + запрос <span>модель добра</span></div>
+<div class="note">По умолчанию записи тренера <b>не видны</b> подопечному: на их месте — строка «Записи тренера скрыты» и кнопка «Запросить у тренера» (запрос). Тренер получает запрос и даёт добро (Э-10). Отказ — ничего не меняется, запрос можно повторить.</div>
+<div class="phone"><div class="p">
+    <div class="topbar"><span class="tb-title">Профиль</span>
+        <span class="tbpill">Тренировка</span>
+    </div>
+    <div class="content">
+        <div class="glass glow">
+            <div class="phead">
+                <span class="avatar">ИС</span>
+                <span class="pt">
+                    <p class="t1">Мой тренер</p>
+                    <p class="meta">Игорь Соколов · с 12.12</p>
+                </span>
+            </div>
+            <p class="meta" style="margin-top:2px;">Тренер ведёт ваши тренировки.</p>
+            <div class="btnrow">
+                <button class="btn prime wide">Запросить у тренера</button>
+            </div>
+        </div>
+        <div class="glass">
+            <p class="t1">Тренировки</p>
+            <div class="lockrow">
+                <span class="lico">🔒</span>
+                <span class="lt">Записи тренера скрыты<span>Для отображения ваших тренировок — запросите у тренера</span></span>
+            </div>
+            <p class="meta" style="margin-top:8px;">Свои тренировки (если ведёте сами) — в общем списке дневника.</p>
+        </div>
+        <div class="glass">
+            <p class="t1">⭐ Любимые упражнения</p>
+            <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
+        </div>
+    </div>
+    <div class="nav">
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
+        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+    </div>
+</div></div>
+
+<!-- ================= Э-10 (v6): тренер даёт добро ================= -->
+<div class="caption">Э-10 · Тренер: запрос подопечного → добро <span>просмотр / + редактирование</span></div>
+<div class="note">Тренер получает запрос и выбирает уровень: «Просмотр» (подопечный видит записи read-only) или «Просмотр + редактирование» (подопечный может и редактировать записи). Добро можно <b>отозвать</b> в любой момент (доступ снимается сразу).</div>
+<div class="phone"><div class="p">
+    <div class="topbar">
+        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="tb-title">Запрос подопечного</span>
         <span style="width:32px;flex:none;"></span>
     </div>
     <div class="content">
         <div class="glass glow">
             <div class="phead">
-                <span class="avatar" style="width:64px;height:64px;font-size:22px;">ИС</span>
+                <span class="avatar">АК</span>
                 <span class="pt">
-                    <p class="t1">Игорь Соколов</p>
-                    <p class="meta">Минск · зал «Атлет», «Олимп»</p>
-                    <p class="meta" style="margin-top:6px;"><span class="vbadge">✔ Подтверждён</span></p>
+                    <p class="t1">Аня Ковалёва</p>
+                    <p class="meta">просит показать записи ваших тренировок</p>
                 </span>
             </div>
-            <div class="chips" style="margin-top:12px;">
-                <span class="mini acc" style="font-size:12px;padding:5px 12px;">Реабилитация</span>
-                <span class="mini" style="font-size:12px;padding:5px 12px;">Набор массы</span>
-                <span class="mini" style="font-size:12px;padding:5px 12px;">Сила</span>
+            <div class="btnrow" style="flex-direction:column;align-items:stretch;">
+                <button class="btn prime wide">👁 Просмотр тренировок</button>
+                <button class="btn prime wide">👁✏ Просмотр + редактирование</button>
+                <button class="btn wide">Отклонить</button>
             </div>
-            <p class="muted" style="margin-top:10px;">Работаю с грыжами и восстановлением после операций. Люблю пауэрлифтинг и терпеливых новичков.</p>
-            <div class="hr"></div>
-            <p class="meta">🗓 Пн–Пт 07:00–21:00 · Сб по записи</p>
-            <p class="meta">🏋 Стаж 6 лет · 3 подопечных из 5 · набор открыт</p>
-            <div class="hr"></div>
-            <div class="flabel">Достижения</div>
-            <p class="meta">· КМС по пауэрлифтингу, 2019</p>
-            <p class="meta">· Топ-5 чемпионата РБ, 2021</p>
-            <div class="flabel">Образование и курсы</div>
-            <p class="meta">· БГУФК, кафедра фитнеса, 2015</p>
-            <p class="meta">· Курс «Тренировки при грыже позвоночника», 2023</p>
-            <div class="btnrow">
-                <button class="btn prime wide">🤝 Стать подопечным</button>
-            </div>
-            <button class="arow red" style="margin-top:6px;"><span class="aico">⚠️</span>Пожаловаться на карточку</button>
-        </div>
-        <!-- модалка заявки (демо-вид шита) -->
-        <div class="sheet-demo">
-            <p class="mtitle">Заявка в подопечные</p>
-            <p class="muted" style="margin:0 0 10px;">Игорь Соколов увидит Ваше имя и комментарий. Данные дневника — только после его принятия и по Вашему согласию.</p>
-            <textarea placeholder="Расскажите о себе: цель, опыт, ограничения здоровья… (до 200 символов)">Хочу похудеть к лету. Грыжа L5 — нужен щадящий подбор нагрузок.</textarea>
-            <div class="hint"><span>🗓</span><span>Дату и время первого занятия можно предложить текстом в комментарии. Выбор слотов из расписания — скоро.</span></div>
-            <div class="split2">
-                <button class="btn prime">📤 Отправить заявку</button>
-                <button class="btn">Отмена</button>
-            </div>
+            <div class="hint"><span>ℹ️</span><span>Добро можно отозвать в любой момент — записи снова станут скрытыми от подопечного.</span></div>
         </div>
     </div>
     <div class="nav">
@@ -584,9 +728,9 @@ textarea { min-height: 64px; resize: none; }
     </div>
 </div></div>
 
-<!-- ================= Э-5 ================= -->
-<div class="caption">Э-5 · Профиль подопечного: «Мой тренер» + согласие <span>гранты</span></div>
-<div class="note">После связки в Профиле появляется блок «Мой тренер» и <b>«Что видит тренер»</b> — гранулярные тоглы. Дефолт: Прогресс ВКЛ, остальное OFF (вопрос №4). «Здоровье и ограничения» — отдельная приватная заметка, видна только тренеру с включённым тоглом. Изменения применяются сразу; «Разорвать связь» — с подтверждением.</div>
+<!-- ================= Э-11 (v6): разрешён просмотр ================= -->
+<div class="caption">Э-11 · Дневник подопечного: записи тренера видны (просмотр) <span>read-only</span></div>
+<div class="note">После добра «Просмотр»: тренировки тренера видны подопечному в его дневнике (read-only, бейдж «просмотр»). Редактирование — только тренеру (или при добре «+ редактирование», Э-12). Отзыв добра — записи снова скрыты.</div>
 <div class="phone"><div class="p">
     <div class="topbar"><span class="tb-title">Профиль</span>
         <span class="tbpill">У ВАС ЕСТЬ ТРЕНЕР</span>
@@ -597,45 +741,26 @@ textarea { min-height: 64px; resize: none; }
                 <span class="avatar">ИС</span>
                 <span class="pt">
                     <p class="t1">Мой тренер</p>
-                    <p class="meta">Игорь Соколов · с 13.11</p>
+                    <p class="meta">Игорь Соколов · с 12.12</p>
                 </span>
             </div>
+            <p class="meta" style="margin-top:2px;">Тренер ведёт ваши тренировки. Доступ: просмотр.</p>
             <div class="btnrow">
-                <button class="btn wide">Открыть карточку</button>
+                <button class="btn wide">Запросить редактирование</button>
             </div>
-            <button class="arow red"><span class="aico">✕</span>Разорвать связь</button>
         </div>
         <div class="glass">
-            <p class="t1">Что видит тренер</p>
-            <p class="meta">Изменения применяются сразу. Связанные ссылки: <span style="color:var(--accent);font-weight:700;">Открыть всё</span> · <span style="color:var(--accent);font-weight:700;">Закрыть всё</span></p>
-            <div class="setrow">
-                <span class="lbl"><b>Прогресс тренировок</b>
-                    <span>Тренировки за 30 дней, объём и последний рекорд — без журнала упражнений</span></span>
-                <button class="switch on" role="switch" aria-checked="true" aria-label="Прогресс тренировок"><span class="sw-track"><span class="sw-knob"></span></span></button>
-            </div>
-            <div class="setrow">
-                <span class="lbl"><b>Цели</b>
-                    <span>Ваши цели и процент движения к ним</span></span>
-                <button class="switch" role="switch" aria-checked="false" aria-label="Цели"><span class="sw-track"><span class="sw-knob"></span></span></button>
-            </div>
-            <div class="setrow">
-                <span class="lbl"><b>Вес и рост</b>
-                    <span>Текущие значения из профиля</span></span>
-                <button class="switch" role="switch" aria-checked="false" aria-label="Вес и рост"><span class="sw-track"><span class="sw-knob"></span></span></button>
-            </div>
-            <div class="setrow">
-                <span class="lbl"><b>Здоровье и ограничения</b>
-                    <span>Ваша заметка: грыжа, колени, что учитывать при нагрузках</span></span>
-                <button class="switch" role="switch" aria-checked="false" aria-label="Здоровье и ограничения"><span class="sw-track"><span class="sw-knob"></span></span></button>
-            </div>
-            <div class="hint"><span>🩺</span><span>Заметка о здоровье хранится отдельно и видна только тренеру — и только при включённом тогле. Питание и калории тренер не видит никогда.</span></div>
+            <p class="t1">Спина + грудь <span class="rotag" style="margin-left:6px;">ОТ ТРЕНЕРА · ПРОСМОТР</span></p>
+            <p class="meta">10.12 · 60 мин</p>
+            <div class="hr"></div>
+            <div class="exrow"><span class="en">Подтягивания</span><span class="es">4 × 8</span></div>
+            <div class="exrow"><span class="en">Тяга верхнего блока</span><span class="es">3 × 12 × 55 кг</span></div>
+            <div class="exrow"><span class="en">Жим штанги лёжа</span><span class="es">4 × 10 × 60 кг</span></div>
+            <div class="exrow"><span class="en">Скручивания лёжа</span><span class="es">3 × 20</span></div>
         </div>
         <div class="glass">
-            <button class="arow"><span class="aico">💬</span>
-                <span style="flex:1;min-width:0;">Сообщество<span class="sub">Telegram-группа «Единомышленники»</span></span>
-                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
-            <button class="arow"><span class="aico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
-                У меня есть код приглашения<span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></button>
+            <p class="t1">⭐ Любимые упражнения</p>
+            <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
         </div>
     </div>
     <div class="nav">
@@ -643,71 +768,42 @@ textarea { min-height: 64px; resize: none; }
         <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
         <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
+        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
     </div>
 </div></div>
 
-<!-- ================= Э-6 ================= -->
-<div class="caption">Э-6 · Тренер: «Мои подопечные» <span>заявки + список</span></div>
-<div class="note">Хаб режима тренера (вход: Профиль → Тренер). Секции: <b>Заявки</b> (принять/отклонить, пусто → «Новых заявок нет»), <b>Подопечные</b> (чипы видимости = включённые гранты). Код приглашения — одноразовый, 6 символов, кнопка «Новый код» гасит старый. Связка по коду — без стадии заявки.</div>
+<!-- ================= Э-12 (v6): просмотр + редактирование ================= -->
+<div class="caption">Э-12 · Дневник подопечного: просмотр + редактирование <span>полное добро</span></div>
+<div class="note">После добра «Просмотр + редактирование»: подопечный видит записи и <b>может их редактировать</b> (тренировки и подходы — как в своих). Отзыв добра — редактирование и просмотр снимаются.</div>
 <div class="phone"><div class="p">
-    <div class="topbar">
-        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <span class="tb-title">Тренер</span>
-        <span class="vbadge">✔ Подтверждён</span>
+    <div class="topbar"><span class="tb-title">Профиль</span>
+        <span class="tbpill">У ВАС ЕСТЬ ТРЕНЕР</span>
     </div>
     <div class="content">
         <div class="glass glow">
             <div class="phead">
                 <span class="avatar">ИС</span>
                 <span class="pt">
-                    <p class="t1">Мои подопечные</p>
-                    <p class="meta">3 из 5 · набор открыт</p>
+                    <p class="t1">Мой тренер</p>
+                    <p class="meta">Игорь Соколов · с 12.12</p>
                 </span>
             </div>
+            <p class="meta" style="margin-top:2px;">Тренер ведёт ваши тренировки. Доступ: просмотр + редактирование.</p>
             <div class="btnrow">
-                <span class="codepill">K7RM2X</span>
-                <button class="btn">Новый код</button>
-            </div>
-            <p class="meta">Одноразовый код для оффлайн-привязки: подопечный вводит его в Профиль → «У меня есть код».</p>
-        </div>
-        <div class="glass">
-            <p class="t1">Заявки · 2</p>
-            <div class="reqcard">
-                <div class="rq">
-                    <span class="avatar sm">АК</span>
-                    <span style="flex:1;min-width:0;"><span class="rn">Аня Ковалёва</span><span class="rd" style="display:block;">сегодня, 14:20</span></span>
-                </div>
-                <p class="rc">«Хочу похудеть к лету. Грыжа L5 — нужен щадящий подбор нагрузок.»</p>
-                <div class="split2">
-                    <button class="btn prime">✅ Принять</button>
-                    <button class="btn">✖️ Отклонить</button>
-                </div>
-            </div>
-            <div class="reqcard">
-                <div class="rq">
-                    <span class="avatar sm">СМ</span>
-                    <span style="flex:1;min-width:0;"><span class="rn">Слава Мишин</span><span class="rd" style="display:block;">вчера, 20:05</span></span>
-                </div>
-                <p class="rc">«Готовлюсь к первому турниру по жиму, нужен план на 12 недель.»</p>
-                <div class="split2">
-                    <button class="btn prime">✅ Принять</button>
-                    <button class="btn">✖️ Отклонить</button>
-                </div>
+                <button class="btn wide" style="color:var(--danger);">Отозвать добро</button>
             </div>
         </div>
         <div class="glass">
-            <p class="t1">Подопечные · 2</p>
-            <button class="memberrow">
-                <span class="avatar sm">ДК</span>
-                <span style="flex:1;min-width:0;"><span class="mn">Даша Ким</span><span class="mg">Прогресс · Цели · Здоровье</span></span>
-                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
-            </button>
-            <button class="memberrow">
-                <span class="avatar sm">ВР</span>
-                <span style="flex:1;min-width:0;"><span class="mn">Витя Рог</span><span class="mg">Данные закрыты</span></span>
-                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
-            </button>
+            <p class="t1">Спина + грудь <span class="rotag" style="margin-left:6px;">ОТ ТРЕНЕРА · РЕДАКТИРОВАНИЕ</span></p>
+            <p class="meta">10.12 · 60 мин</p>
+            <div class="hr"></div>
+            <div class="exrow"><span class="en">Подтягивания</span><span class="es">4 × 8</span></div>
+            <div class="exrow"><span class="en">Тяга верхнего блока</span><span class="es">3 × 12 × 55 кг</span></div>
+            <div class="exrow"><span class="en">Жим штанги лёжа</span><span class="es">4 × 10 × 60 кг</span></div>
+            <div class="exrow"><span class="en">Скручивания лёжа</span><span class="es">3 × 20</span></div>
+            <div class="btnrow">
+                <button class="btn wide">✏️ Редактировать тренировку</button>
+            </div>
         </div>
     </div>
     <div class="nav">
@@ -719,200 +815,39 @@ textarea { min-height: 64px; resize: none; }
     </div>
 </div></div>
 
-<!-- ================= Э-7 ================= -->
-<div class="caption">Э-7 · Карточка подопечного у тренера <span>видно только разрешённое</span></div>
-<div class="note">Read-only (функции ведения — фаза 2, после GOA-I1). Блоки рендерятся по грантам: у Ани открыты Прогресс и Цели; «Вес и рост» и «Здоровье» — замки с кнопкой <b>«Попросить открыть»</b> (пуш подопечному, кулдаун 7 дней — решает всегда подопечный). Данные: агрегаты статистики, без журнала упражнений.</div>
+<!-- ================= Э-13 (v6): календарь ================= -->
+<div class="caption">Э-13 · Календарь в режиме тренера: подопечные на днях <span>на решение владельца</span></div>
+<div class="note">Предложение (раунд 13.12): в режиме тренера на календаре — дни с тренировками подопечных: цветные точки подопечных и счётчик; тап по дню → список «чей день» с переходом к просмотру. У подопечного его тренировки на календаре видны только при выданном добре на просмотр. <b>На решение владельца</b> — показывать ли точки подопечных в основном календаре или отдельным режимом.</div>
 <div class="phone"><div class="p">
     <div class="topbar">
         <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <span class="tb-title">Подопечный</span>
-        <span style="width:32px;flex:none;"></span>
+        <span class="tb-title">Календарь</span>
+        <span class="tbpill">РЕЖИМ ТРЕНЕРА ВКЛ</span>
     </div>
     <div class="content">
         <div class="glass">
-            <div class="phead">
-                <span class="avatar">АК</span>
-                <span class="pt">
-                    <p class="t1">Аня Ковалёва</p>
-                    <p class="meta">В подопечных с 13.11</p>
-                </span>
+            <p class="t1">Декабрь</p>
+            <p class="meta">Точки — тренировки подопечных (цвет = подопечный)</p>
+            <div class="statgrid" style="margin-top:10px;">
+                <div class="sg"><b>10.12</b><span>● ● Даша Ким · 2 тренировки</span></div>
+                <div class="sg"><b>12.12</b><span>● Витя Рог · 1 тренировка</span></div>
+                <div class="sg"><b>14.12</b><span>● ● Даша Ким · план на день</span></div>
             </div>
-            <div class="gchips">
-                <span class="gchip">✓ Прогресс</span>
-                <span class="gchip">✓ Цели</span>
-                <span class="gchip off">🔒 Вес и рост</span>
-                <span class="gchip off">🔒 Здоровье</span>
-            </div>
-            <div class="btnrow"><button class="btn dangertxt wide">Убрать подопечного</button></div>
-        </div>
-        <div class="glass">
-            <p class="t1">🎯 Цели</p>
-            <div class="goalrow">
-                <div class="gh"><span>Жать 100 кг</span><span class="gp">72%</span></div>
-                <div class="rec-bar"><i style="width:72%;"></i></div>
-                <div class="gsub"><span>сейчас 92.5 кг</span><span>к 01.03</span></div>
-            </div>
-            <div class="goalrow">
-                <div class="gh"><span>Вес 58 кг</span><span class="gp">45%</span></div>
-                <div class="rec-bar"><i style="width:45%;"></i></div>
-                <div class="gsub"><span>сейчас 62 кг</span><span>к лету</span></div>
-            </div>
-        </div>
-        <div class="glass">
-            <p class="t1">📈 Активность</p>
-            <div class="statgrid">
-                <div class="sg"><b>4</b><span>тренировки за 30 дней</span></div>
-                <div class="sg"><b>21 т</b><span>объём за 30 дней</span></div>
-                <div class="sg"><b>95 кг</b><span>присед · рекорд 08.11</span></div>
-                <div class="sg"><b>2 дн</b><span>с последней тренировки</span></div>
-            </div>
-        </div>
-        <div class="glass">
-            <div class="lockrow">
-                <span class="lico">🔒</span>
-                <span class="lt">Вес и рост<span>Подопечный не открыл эти данные</span></span>
-                <button class="ask">Попросить открыть</button>
-            </div>
-            <div class="lockrow">
-                <span class="lico">🩺</span>
-                <span class="lt">Здоровье и ограничения<span>Видно только с согласия подопечного</span></span>
-                <button class="ask">Попросить открыть</button>
-            </div>
+            <div class="hint"><span>👤</span><span>Тап по дню → чей день: список тренировок с переходом к просмотру (подопечный / свой дневник).</span></div>
         </div>
     </div>
     <div class="nav">
         <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
+        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Календарь</button>
         <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
         <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
     </div>
 </div></div>
 
-<!-- ================= Э-8 (светлая) ================= -->
-<div class="caption">Э-8 · Групповые занятия — концепт <span>светлая тема · вне итерации S1</span></div>
-<div class="note">MVP-набросок (§10 спеки): тренер создаёт занятие (название, место, дата-время, длительность 45/60/90, лимит 5–30), участники записываются, лимит исчерпан → «Мест нет». Отмена тренером → пуш записанным. <b>В первую итерацию не берём</b> — приоритет связке и грантам. Светлая тема — выборочная проверка токенов.</div>
-<div class="phone"><div class="p light">
-    <div class="topbar">
-        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <span class="tb-title">Групповые занятия</span>
-        <span class="tbpill">КОНЦЕПТ</span>
-    </div>
-    <div class="content">
-        <div class="classcard">
-            <p class="ch">Круговая тренировка</p>
-            <p class="cm">Пт 20.11 · 19:00 · зал «Атлет» · 60 мин</p>
-            <div class="cfoot">
-                <span class="gchip">5 / 8 мест</span>
-                <button class="btn prime" style="padding:9px 16px;">Записаться</button>
-            </div>
-        </div>
-        <div class="classcard">
-            <p class="ch">Растяжка для новичков</p>
-            <p class="cm">Вс 22.11 · 11:00 · зал «Олимп» · 45 мин</p>
-            <div class="cfoot">
-                <span class="gchip">12 / 12 мест</span>
-                <button class="btn dim" disabled style="padding:9px 16px;">Мест нет</button>
-            </div>
-        </div>
-        <div class="classcard glow">
-            <p class="ch">Здоровая спина</p>
-            <p class="cm">Ср 25.11 · 08:30 · зал «Атлет» · 60 мин</p>
-            <div class="cfoot">
-                <span class="gchip">Вы записаны</span>
-                <button class="btn" style="padding:9px 16px;">Отменить запись</button>
-            </div>
-        </div>
-        <div class="glass">
-            <p class="t1">Создание (вид тренера)</p>
-            <label>Название</label><input value="Круговая тренировка">
-            <div class="brow">
-                <div><label>Дата и время</label><input value="20.11 · 19:00"></div>
-                <div><label>Длительность</label>
-                    <div class="chiprow"><button class="chip">45</button><button class="chip on">60</button><button class="chip">90</button></div>
-                </div>
-            </div>
-            <div class="brow">
-                <div><label>Место</label><input value="зал «Атлет»"></div>
-                <div><label>Лимит мест</label><input value="8"></div>
-            </div>
-            <div class="btnrow"><button class="btn prime wide">🗓 Опубликовать занятие</button></div>
-        </div>
-    </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
-</div></div>
-
-<!-- ================= Э-9 (320px) ================= -->
-<div class="caption">Э-9 · 320px-регресс <span>форма карточки тренера</span></div>
-<div class="note">Самая плотная форма на 320px: поля во всю ширину, «Город/Залы» и «Стаж/Лимит» парами, чипы переносятся, бейдж статуса в шапке сжимается до пилюли. Тоглы-гранты (Э-5) наследуют поведение <code>.setrow</code> Настроек и на 320px уже проверены.</div>
-<div class="phone small"><div class="p">
-    <div class="topbar" style="padding:8px 10px;">
-        <span class="tb-title" style="font-size:15.5px;">Профиль · Режим тренера</span>
-        <span class="tbpill" style="font-size:9px;padding:3px 7px;">⏳ ПРОВЕРКА</span>
-    </div>
-    <div class="content" style="padding:0 10px 110px;">
-        <div class="glass glow" style="padding:11px;">
-            <label style="margin-top:0;">Отображаемое имя</label>
-            <input value="Игорь Соколов" style="padding:8px 10px;">
-            <label>О себе</label>
-            <textarea style="min-height:54px;">Работаю с грыжами и восстановлением после операций.</textarea>
-            <label>Специализации · до 3</label>
-            <div class="chips" style="gap:5px;margin:5px 0;">
-                <button class="chip on" style="padding:6px 10px;font-size:12px;">Реабилитация</button>
-                <button class="chip on" style="padding:6px 10px;font-size:12px;">Набор массы</button>
-                <button class="chip on" style="padding:6px 10px;font-size:12px;">Сила</button>
-                <button class="chip" style="padding:6px 10px;font-size:12px;">Похудение</button>
-                <button class="chip" style="padding:6px 10px;font-size:12px;">Соревнования</button>
-                <button class="chip" style="padding:6px 10px;font-size:12px;">Новички</button>
-            </div>
-            <div class="brow">
-                <div><label>Город</label><input value="Минск" style="padding:8px;"></div>
-                <div><label>Зал(ы)</label><input value="«Атлет»" style="padding:8px;"></div>
-            </div>
-            <div class="brow">
-                <div><label>Стаж, лет</label><input value="6" style="padding:8px;"></div>
-                <div>
-                    <label>Лимит</label>
-                    <div class="chiprow" style="gap:5px;">
-                        <button class="chip" style="padding:6px 10px;font-size:12px;">3</button>
-                        <button class="chip on" style="padding:6px 10px;font-size:12px;">5</button>
-                        <button class="chip" style="padding:6px 10px;font-size:12px;">10</button>
-                    </div>
-                </div>
-            </div>
-            <label>Достижения · 1 из 5</label>
-            <input value="КМС по пауэрлифтингу, 2019" style="padding:8px 10px;">
-            <label>Расписание</label>
-            <input value="Пн–Пт 07:00–21:00" style="padding:8px 10px;">
-            <div class="setrow" style="margin-top:8px;">
-                <span class="lbl"><b style="font-size:13px;">Аватар Telegram</b><span>Инициалы, если выключить</span></span>
-                <button class="switch on"><span class="sw-track"><span class="sw-knob"></span></span></button>
-            </div>
-            <div class="hint" style="margin-top:8px;"><span>🔒</span><span>В поиске — только после подтверждения владельцем.</span></div>
-            <div class="btnrow">
-                <button class="btn prime wide">📤 Отправить на проверку</button>
-                <button class="btn wide">💾 Сохранить черновик</button>
-            </div>
-        </div>
-    </div>
-    <div class="nav" style="padding:6px 8px 10px;">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
-</div></div>
-
-<div class="caption" style="margin-top:40px;">Что дальше</div>
-<div class="note">Это концепты для обсуждения с владельцем: 14 вопросов — §19 спеки <code>docs/spec-trn-s1-trainer.md</code>. После ответов — правка макетов (ревью владельца — обязательный гейт), затем декомпозиция §16.3 в тикеты. Код не пишется до явного «делай».</div>
+<!-- ================= Э-14 (v6): 320px ================= -->
+<div class="caption">Э-14 · 320px-регресс: анкета подопечного <span>аудит полей</span></div>
+<div class="note">Анкета на 320px: поля во всю ширину, textarea сжимается. Spacing тогла «Я тренер» (Э-1) проверен замерами на 320/360/390 — в отчёте раунда.</div><div class="caption" style="margin-top:40px;">Что дальше</div>
+<div class="note">Макет v6 (13.12, третья итерация): подопечный по умолчанию не видит записи тренера; добро тренера — просмотр и/или просмотр + редактирование (Э-10); пилюля «+» и кнопка «Подопечные» в режиме тренера; календарь — на решение владельца (Э-13). Карточка/биография/гранулярность — «Отложено на будущее» (§18б). Ревью владельца — гейт. Спека: <code>docs/spec-trn-s1-trainer.md</code> (ред. v6).</div>
 
 </div>
-</body>
-</html>
