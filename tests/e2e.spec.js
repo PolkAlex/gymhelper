@@ -1144,14 +1144,21 @@ test.describe('GymHelper e2e', function () {
         }, { timeout: 5000 }).toBe('saved');
     });
 
-    test('backbar активной: «← Назад» непрозрачна, видима целиком и клик закрывает карточку (#87)', async ({ page }) => {
+    test('backbar активной: «Назад» непрозрачна (без стрелки, ред.3), видима целиком и клик закрывает карточку (#87)', async ({ page }) => {
         /* [UX-T19] backbar остался только у активной тренировки — проверка непрозрачности на ней;
-           [UX-T22] прежняя «🚪 Выйти» стала «← Назад» (иконка + текст) */
+           [UX-T22] прежняя «🚪 Выйти» стала «Назад»; [DSN-I2 ред.3] SVG-стрелка убрана — только текст */
         await openApp(page);
         await startWorkoutUi(page);
         await openActiveDetail(page);
         const exit = page.locator('.backbar [data-act="closeHistory"]');
         await expect(exit).toBeVisible({ timeout: 5000 });
+        /* [DSN-I2 ред.3] структура bb-back: без SVG-стрелки, только текст «Назад»;
+           aria/текст живы (кликабельность), центрирование даёт .icbtn */
+        await expect(exit.locator('svg')).toHaveCount(0);
+        await expect(exit).toHaveAttribute('aria-label', 'Назад');
+        await expect(exit).toContainText('Назад');
+        const jc = await exit.evaluate(function (el) { return getComputedStyle(el).justifyContent; });
+        if (jc !== 'center') throw new Error('«Назад» не центрирована (justify-content: ' + jc + ')');
         /* корень #87: backbar fixed и при скролле под ним проходит контент; сквозь
            полупрозрачный sec-фон тексты сливаются. Кнопка обязана быть непрозрачной (alpha > 0.5) */
         const bg = await exit.evaluate(function (el) { return getComputedStyle(el).backgroundColor; });
@@ -4269,6 +4276,11 @@ test.describe('UX-S6 календарь', function () {
         const btns = page.locator('.topbar .tb-user');
         await expect(btns.nth(0)).toHaveAttribute('aria-label', 'Календарь');
         await expect(btns.nth(1)).toHaveAttribute('aria-label', 'Настройки');
+        /* [DSN-I2 ред.3] ужатие −10%: 29×29 border-box (было 32×32) — второй ключевой
+           пиксельный ассерт ужимки после .cal-navbtn 29×29 (§14.20) */
+        const tbUser = await btns.nth(0).boundingBox();
+        expect(tbUser.height).toBe(29);
+        expect(tbUser.width).toBe(29);
         /* кнопка есть на КАЖДОЙ из пяти вкладок [S6-update4 — «как и настройки»] */
         for (const t of ['Статистика', 'Техника', 'Профиль']) {
             await page.locator('.nav button', { hasText: t }).click();
