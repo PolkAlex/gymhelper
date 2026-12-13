@@ -1800,7 +1800,7 @@ function render() {
         h += '<div class="backbar"><div class="ab-row">' +
             '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' +
             '<button class="btn prime" data-act="finishWorkout" data-a="' + bw.id + '">✓ Завершить</button>' +
-            '<button class="btn sec icbtn bb-back" data-act="closeHistory" title="Назад" aria-label="Назад">' + ICONS.back + '<span>Назад</span></button>' +
+            '<button class="btn sec icbtn bb-back" data-act="closeHistory" title="Назад" aria-label="Назад"><span>Назад</span></button>' +
             '</div></div>';
         h += '<div style="height:70px"></div>';
     }
@@ -1808,7 +1808,7 @@ function render() {
         h += '<div class="backbar"><div class="ab-row">' +
             '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' +
             '<button class="btn sec icbtn" data-act="newRepeatFrom" data-a="' + bw.id + '" title="Повторить" aria-label="Повторить">' + ICONS.repeat + '<span>Повторить</span></button>' +
-            '<button class="btn sec icbtn bb-back" data-act="closeHistory" title="Назад" aria-label="Назад">' + ICONS.back + '<span>Назад</span></button>' +
+            '<button class="btn sec icbtn bb-back" data-act="closeHistory" title="Назад" aria-label="Назад"><span>Назад</span></button>' +
             '</div></div>';
         h += '<div style="height:70px"></div>';
     }

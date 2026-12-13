@@ -68,6 +68,27 @@ function doneWorkout(id, day, name, w, sets) {
             sets: [{ w: w, s: sets, r: '8-10', t: day + 'T09:32:00' }] }] };
 }
 
+/* [DSN-I2] зажать кнопку мышью и прочитать computed style в состоянии :active.
+   Переход background .22s (секция «плавные анимации») — ждём 350мс, чтобы
+   transition доиграл и читался конечный цвет, а не промежуточный */
+async function pressedStyle(page, loc) {
+    const before = await loc.evaluate(function (el) {
+        const cs = getComputedStyle(el);
+        return { bg: cs.backgroundColor, img: cs.backgroundImage };
+    });
+    const box = await loc.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(350);
+    const during = await loc.evaluate(function (el) {
+        const cs = getComputedStyle(el);
+        return { bg: cs.backgroundColor, img: cs.backgroundImage, active: el.matches(':active') };
+    });
+    await page.mouse.up();
+    if (!during.active) throw new Error(':active не применился при зажатии кнопки — среда не даёт проверить нажатие');
+    return { before: before, during: during };
+}
+
 test.describe('GymHelper e2e', function () {
 
     test('старт: пикер открывается сразу после начала тренировки', async ({ page }) => {
@@ -1123,25 +1144,88 @@ test.describe('GymHelper e2e', function () {
         }, { timeout: 5000 }).toBe('saved');
     });
 
-    test('backbar активной: «← Назад» непрозрачна, видима целиком и клик закрывает карточку (#87)', async ({ page }) => {
+    test('backbar активной: «Назад» непрозрачна (без стрелки, ред.3), видима целиком и клик закрывает карточку (#87)', async ({ page }) => {
         /* [UX-T19] backbar остался только у активной тренировки — проверка непрозрачности на ней;
-           [UX-T22] прежняя «🚪 Выйти» стала «← Назад» (иконка + текст) */
+           [UX-T22] прежняя «🚪 Выйти» стала «Назад»; [DSN-I2 ред.3] SVG-стрелка убрана — только текст */
         await openApp(page);
         await startWorkoutUi(page);
         await openActiveDetail(page);
         const exit = page.locator('.backbar [data-act="closeHistory"]');
         await expect(exit).toBeVisible({ timeout: 5000 });
+        /* [DSN-I2 ред.3] структура bb-back: без SVG-стрелки, только текст «Назад»;
+           aria/текст живы (кликабельность), центрирование даёт .icbtn */
+        await expect(exit.locator('svg')).toHaveCount(0);
+        await expect(exit).toHaveAttribute('aria-label', 'Назад');
+        await expect(exit).toContainText('Назад');
+        const jc = await exit.evaluate(function (el) { return getComputedStyle(el).justifyContent; });
+        if (jc !== 'center') throw new Error('«Назад» не центрирована (justify-content: ' + jc + ')');
         /* корень #87: backbar fixed и при скролле под ним проходит контент; сквозь
            полупрозрачный sec-фон тексты сливаются. Кнопка обязана быть непрозрачной (alpha > 0.5) */
         const bg = await exit.evaluate(function (el) { return getComputedStyle(el).backgroundColor; });
         const parts = String(bg).split(',');
         const alpha = parts.length > 3 ? parseFloat(parts[3]) : 1;
         if (!(alpha > 0.5)) throw new Error('«Назад» просвечивает (' + bg + ') — тексты сливаются с контентом под backbar');
+        /* [DSN-I2] в материале стеклянных кнопок sec могла унаследовать полупрозрачный
+           glass-градиент .btn — фон обязан остаться сплошным, без градиента (фикс #87) */
+        const bimg = await exit.evaluate(function (el) { return getComputedStyle(el).backgroundImage; });
+        if (bimg !== 'none') throw new Error('«Назад» получила glass-градиент (' + bimg + ') — фон backbar .btn.sec обязан остаться сплошным (#87)');
         /* видима целиком в зоне backbar, клик закрывает экран карточки */
         await expect(exit).toBeInViewport({ ratio: 1 });
         await exit.click();
         await expect(page.locator('.backbar')).not.toBeVisible({ timeout: 5000 });
         await expect(page.locator('.pcard').first()).toBeVisible({ timeout: 5000 });
+    });
+
+    /* ===== [DSN-I2] стеклянные кнопки: зажатый выбранный чип/сегмент держит янтарь,
+       не мигает серым pressed (замечание ревью №3); контроли — свободные элементы
+       реагируют на :active, иначе проверка холостая ===== */
+    test('[DSN-I2] .chip.on:active — зажатый выбранный чип держит янтарь, не мигает серым pressed (ревью №3)', async ({ page, request }) => {
+        const today = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [], profile: { sex: 'м', age: 30, height: 180, weight: 90 },
+            workouts: [doneWorkout(1, today, EX, '100', 3)]
+        } } });
+        await openApp(page);
+        await page.locator('.nav button', { hasText: 'Статистика' }).click();
+        const on = page.locator('.perpicker .chip.on');
+        await expect(on).toHaveText('Месяц', { timeout: 5000 });
+        /* зажали выбранный чип — фон обязан остаться янтарём (--accent), а не стеклом pressed */
+        const st = await pressedStyle(page, on);
+        if (st.during.bg !== st.before.bg || st.during.img !== st.before.img) {
+            throw new Error('выбранный чип при нажатии сменил фон: было ' + st.before.bg + '/' + st.before.img +
+                ', при :active ' + st.during.bg + '/' + st.during.img);
+        }
+        /* контроль: :active-механика работает — свободный чип при нажатии уходит в pressed-стекло */
+        const free = page.locator('.perpicker .chip', { hasText: 'Неделя' });
+        const stFree = await pressedStyle(page, free);
+        if (stFree.during.bg === stFree.before.bg && stFree.during.img === stFree.before.img) {
+            throw new Error('свободный чип не реагирует на :active — проверка холостая');
+        }
+    });
+
+    test('[DSN-I2] .seg-btn.on:active — зажатый выбранный сегмент держит янтарь-градиент (ревью №3)', async ({ page }) => {
+        await openApp(page);
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        const row = page.locator('.sexrow');
+        await expect(row).toBeVisible({ timeout: 5000 });
+        /* выбираем «М» — сегмент получает .on и янтарный градиент;
+           300мс — догоняем переход background .22s перед замером «до» */
+        const on = row.locator('.seg-btn', { hasText: 'М' });
+        await on.click();
+        await expect(on).toHaveClass(/on/, { timeout: 5000 });
+        await page.waitForTimeout(300);
+        /* зажали выбранный сегмент — янтарь не сбрасывается в серое стекло pressed */
+        const st = await pressedStyle(page, on);
+        if (st.during.bg !== st.before.bg || st.during.img !== st.before.img) {
+            throw new Error('выбранный сегмент при нажатии сменил фон: было ' + st.before.bg + '/' + st.before.img +
+                ', при :active ' + st.during.bg + '/' + st.during.img);
+        }
+        /* контроль: свободная половина при нажатии уходит в pressed-стекло */
+        const free = row.locator('.seg-btn', { hasText: 'Ж' });
+        const stFree = await pressedStyle(page, free);
+        if (stFree.during.bg === stFree.before.bg && stFree.during.img === stFree.before.img) {
+            throw new Error('свободный сегмент не реагирует на :active — проверка холостая');
+        }
     });
 
     test('превью-карточки: дата текстом без иконки времени, жирное название, правый угол без дня недели', async ({ page }) => {
@@ -4192,6 +4276,11 @@ test.describe('UX-S6 календарь', function () {
         const btns = page.locator('.topbar .tb-user');
         await expect(btns.nth(0)).toHaveAttribute('aria-label', 'Календарь');
         await expect(btns.nth(1)).toHaveAttribute('aria-label', 'Настройки');
+        /* [DSN-I2 ред.3] ужатие −10%: 29×29 border-box (было 32×32) — второй ключевой
+           пиксельный ассерт ужимки после .cal-navbtn 29×29 (§14.20) */
+        const tbUser = await btns.nth(0).boundingBox();
+        expect(tbUser.height).toBe(29);
+        expect(tbUser.width).toBe(29);
         /* кнопка есть на КАЖДОЙ из пяти вкладок [S6-update4 — «как и настройки»] */
         for (const t of ['Статистика', 'Техника', 'Профиль']) {
             await page.locator('.nav button', { hasText: t }).click();
@@ -4669,10 +4758,10 @@ test.describe('UX-S6 календарь', function () {
         /* заглушка смежного месяца — той же высоты [§4.2] */
         const blank = await page.locator('.cal-blank').first().boundingBox();
         expect(blank.height).toBe(38);
-        /* кнопки ‹/› — 32×32 (компакт v3) */
+        /* кнопки ‹/› — 29×29 ([DSN-I2 ред.3] ужатие −10%, было 32×32 компакт v3) */
         const nav = await page.locator('.cal-navbtn').first().boundingBox();
-        expect(nav.height).toBe(32);
-        expect(nav.width).toBe(32);
+        expect(nav.height).toBe(29);
+        expect(nav.width).toBe(29);
     });
 
     /* ниже — усиление тестировщика сверх 20 кейсов спецификации [§14]: переход через

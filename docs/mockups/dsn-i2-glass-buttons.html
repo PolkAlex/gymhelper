@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[DSN-I2] #473 · Стеклянные кнопки и чипы — материал пилюли · Amber Glass</title>
+<style>
+/* ============ страница-презентация ============ */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body.page {
+    background: #08090b;
+    font-family: -apple-system, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
+    color: #c9ccd2;
+    padding: 28px 12px 90px;
+}
+.stage { max-width: 760px; margin: 0 auto; }
+.h1 { max-width: 640px; margin: 0 auto 10px; font-size: 21px; font-weight: 800; color: #f2f3f5; letter-spacing: .2px; }
+.h1 span { color: #ffc220; }
+.intro { max-width: 640px; margin: 0 auto 18px; font-size: 13.5px; color: #7d838e; line-height: 1.65; }
+.intro b { color: #a9aeb8; }
+.intro code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 1px 4px; }
+
+/* переключатели */
+.controls { max-width: 640px; margin: 0 auto 30px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.controls .lbl { font-size: 12.5px; color: #7d838e; margin-right: 2px; }
+.cbtn {
+    padding: 7px 16px; border-radius: 999px; border: 1px solid #2a2d34; cursor: pointer;
+    background: rgba(255,255,255,.04); color: #c9ccd2; font-size: 13px; font-weight: 600; font-family: inherit;
+}
+.cbtn.on { background: #ffc220; border-color: #ffc220; color: #14120a; }
+body.w390 .phone { max-width: 390px; }
+body.w360 .phone { max-width: 360px; }
+
+.caption { margin: 46px auto 12px; max-width: 640px; font-size: 15px; font-weight: 700; color: #f2f3f5; }
+.caption span.cap { color: #ffc220; font-weight: 600; font-size: 12px; margin-left: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.hbadge {
+    display: inline-block; margin-left: 10px; padding: 2px 9px; border-radius: 999px; vertical-align: 2px;
+    background: rgba(255,194,32,.10); border: 1px solid rgba(255,194,32,.28);
+    font-size: 11.5px; font-weight: 700; color: #ffc220; white-space: nowrap;
+}
+.note { margin: -4px auto 14px; max-width: 640px; font-size: 12.5px; color: #7d838e; line-height: 1.6; }
+.note b { color: #a9aeb8; font-weight: 600; }
+.note code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+.footblock {
+    max-width: 640px; margin: 40px auto 0; border: 1px solid #23262c; border-radius: 14px;
+    background: rgba(255,255,255,.03); padding: 14px 16px; font-size: 13px; color: #8f95a0; line-height: 1.65;
+}
+.footblock .t { font-size: 14px; font-weight: 700; color: #f2f3f5; margin-bottom: 8px; }
+.footblock b { color: #a9aeb8; }
+.footblock code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+
+/* ============ темы Amber Glass (прод v61 + новые --glass-btn-* [DSN-I2]) ============ */
+.p, .tzone, body.page {
+    /* тёмная (базовая) — значения из web/style.css v61 */
+    --bg: #101114; --text: #f2f3f5; --muted: #9aa0aa;
+    --accent: #ffc220; --accent-deep: #ffb000; --on-accent: #14120a;
+    --danger: #ff6b5e;
+    --glass: rgba(255,255,255,.055); --glass-brd: rgba(255,255,255,.10);
+    --glow-brd: rgba(255,194,32,.28);
+    --blik: rgba(255,255,255,.06);
+    --pill-a: rgba(255,255,255,.085); --pill-b: rgba(255,255,255,.04); --pill-brd: rgba(255,255,255,.14);
+    --blik-strong: rgba(255,255,255,.12); --float-shadow: rgba(0,0,0,.40);
+    --tab-on: rgba(255,194,32,.13);
+    --card-shadow: rgba(0,0,0,.28); --glow: rgba(255,194,32,.08); --fab-shadow: rgba(255,194,32,.35);
+    --cta-shadow: rgba(255,194,32,.22);
+    --nested: rgba(0,0,0,.18); --nested-brd: rgba(255,255,255,.05);
+    --btn: rgba(255,255,255,.07); --btn-brd: rgba(255,255,255,.08); --btn-pressed: rgba(255,255,255,.12);
+    --sheet: rgba(30,32,38,.92);
+    --nav-idle: #6d737d;
+    --amb1: rgba(255,178,32,.15); --amb2: rgba(255,138,60,.09); --amb3: rgba(150,92,25,.18);
+    --busy-line: rgba(255,255,255,.07);
+    /* новые токены кнопок [DSN-I2] */
+    --glass-btn-a: rgba(255,255,255,.085);
+    --glass-btn-b: rgba(255,255,255,.045);
+    --glass-btn-brd: rgba(255,255,255,.13);
+    --glass-btn-pressed: rgba(255,255,255,.14);
+    /* «до» — прежние значения заливки кнопок (для секции сравнения) */
+    --ob-a: rgba(255,255,255,.07); --ob-brd: rgba(255,255,255,.08);
+}
+body[data-theme="light"] .p, body[data-theme="light"] .tzone, body[data-theme="light"].page {
+    --bg: #f6f6f4; --text: #16181b; --muted: #8a9099;
+    --accent: #ffb000; --accent-deep: #e09000; --on-accent: #14120a;
+    --danger: #e25548;
+    --glass: rgba(255,255,255,.6); --glass-brd: rgba(22,24,27,.08);
+    --glow-brd: rgba(255,176,0,.40);
+    --blik: rgba(255,255,255,.60);
+    --pill-a: rgba(255,255,255,.74); --pill-b: rgba(255,255,255,.55); --pill-brd: rgba(22,24,27,.10);
+    --blik-strong: rgba(255,255,255,.85); --float-shadow: rgba(22,24,27,.16);
+    --tab-on: rgba(255,176,0,.15);
+    --card-shadow: rgba(22,24,27,.10); --glow: rgba(255,176,0,.10); --fab-shadow: rgba(255,176,0,.38);
+    --cta-shadow: rgba(255,176,0,.28);
+    --nested: rgba(22,24,27,.05); --nested-brd: rgba(22,24,27,.05);
+    --btn: rgba(255,255,255,.70); --btn-brd: rgba(22,24,27,.08); --btn-pressed: rgba(22,24,27,.06);
+    --sheet: rgba(250,250,248,.92);
+    --nav-idle: rgba(22,24,27,.48);
+    --amb1: rgba(255,176,0,.10); --amb2: rgba(255,138,60,.06); --amb3: rgba(150,92,25,.08);
+    --busy-line: rgba(22,24,27,.08);
+    --glass-btn-a: rgba(255,255,255,.68);
+    --glass-btn-b: rgba(255,255,255,.52);
+    --glass-btn-brd: rgba(22,24,27,.10);
+    --glass-btn-pressed: rgba(22,24,27,.08);
+    --ob-a: rgba(255,255,255,.70); --ob-brd: rgba(22,24,27,.08);
+}
+
+/* ============ телефон ============ */
+.phone {
+    position: relative; width: 100%; margin: 0 auto;
+    height: 840px; border-radius: 36px; border: 1px solid #23262c;
+    overflow: hidden; background: #101114; box-shadow: 0 24px 70px rgba(0,0,0,.55);
+    transition: max-width .25s ease;
+}
+.p { position: relative; height: 100%; background: var(--bg); color: var(--text);
+    font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; overflow: hidden; }
+.pbg { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background:
+        radial-gradient(420px 300px at 85% -40px, var(--amb1), transparent 70%),
+        radial-gradient(380px 320px at -60px 30%, var(--amb2), transparent 70%),
+        radial-gradient(460px 360px at 110% 80%, var(--amb3), transparent 72%);
+}
+.sc { position: absolute; inset: 0; z-index: 1; overflow-y: auto;
+    padding: 10px 12px calc(120px + env(safe-area-inset-bottom));
+    scrollbar-width: none; }
+.sc::-webkit-scrollbar { display: none; }
+
+/* ---- topbar ---- */
+.topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: linear-gradient(180deg, rgba(16,17,20,.96) 62%, rgba(16,17,20,.8));
+    border: 1px solid var(--glass-brd); border-radius: 16px;
+    padding: 10px 12px; margin: 0 0 12px;
+}
+body[data-theme="light"] .topbar { background: linear-gradient(180deg, rgba(246,246,244,.96) 62%, rgba(246,246,244,.8)); }
+.tb-title { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+
+/* ---- карточки ---- */
+.card {
+    background: var(--glass); border: 1px solid var(--glass-brd); border-radius: 20px;
+    padding: 14px; margin-bottom: 10px;
+    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow);
+}
+.card.glow { border-color: var(--glow-brd); }
+.sub { color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+.sec-t { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+
+/* пилюля упражнения (прод DSN-I1: 8/12/8) */
+.exp { background: var(--nested); border: 1px solid var(--nested-brd); border-radius: 12px;
+    padding: 8px; margin-top: 8px; }
+.exp .exhead { display: flex; align-items: center; gap: 8px; }
+.exp .exhead .eico { width: 28px; height: 28px; border-radius: 9px; flex: none;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+    background: var(--glow); border: 1px solid var(--glow-brd); }
+.exp .exhead .en { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; }
+.exp .exhead .cur { font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.exp .entry { display: flex; align-items: center; gap: 8px; background: transparent;
+    padding: 3px 2px; margin-top: 2px; font-size: 13px; border-radius: 8px; }
+.exp .entry .n { width: 14px; flex: none; font-weight: 700; opacity: .75; }
+.exp .entry .ok { margin-left: auto; color: var(--accent); font-weight: 700; font-size: 12px; white-space: nowrap; }
+.exp .addrow { margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px; background: var(--nested); border: 1px solid var(--nested-brd);
+    color: var(--muted); font-size: 12px; font-weight: 600; }
+
+/* ============================================================
+   [DSN-I2] СТЕКЛЯННЫЕ КНОПКИ — материал nested-glass:
+   градиент + граница 1px + блик. БЕЗ blur, БЕЗ drop-тени.
+   Размеры/радиусы/шрифты = прод (не трогаем).
+   ============================================================ */
+.gbtn {
+    position: relative;
+    border: 1px solid var(--glass-btn-brd);
+    border-radius: 14px;
+    padding: 7px 13px; /* ред.3: −10% (было 9px 14px) */
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    color: var(--text);
+    box-shadow: inset 0 1px 0 var(--blik);
+    font-family: inherit;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    transition: background .22s ease, transform .12s ease;
+}
+.gbtn::after { content: ''; position: absolute; inset: -2px 0; } /* хит ≥40px (§12.2) */
+.gbtn:active { background: var(--glass-btn-pressed); transform: scale(.97); }
+.gbtn.prime {
+    padding: 9px 13px; /* ред.3: было 11px */
+    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
+    border-color: transparent; color: var(--on-accent); font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 8px 26px var(--cta-shadow);
+}
+.gbtn.danger {
+    background: var(--danger); border-color: transparent; color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+}
+.gbtn.wide { flex: 1 1 100%; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.btnrow .gbtn { flex: 1 1 auto; }
+
+/* чипы */
+.gchip {
+    position: relative;
+    border: 1px solid var(--glass-btn-brd);
+    color: var(--text);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik);
+    border-radius: 999px;
+    padding: 7px 12px; /* ред.3: было 8px 13px */
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    font-family: inherit; -webkit-tap-highlight-color: transparent;
+    transition: background .22s ease;
+}
+.gchip::after { content: ''; position: absolute; inset: -3px 0; }
+.gchip:active { background: var(--glass-btn-pressed); }
+.gchip.on {
+    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30);
+}
+.cnt { display: inline-block; min-width: 17px; margin-left: 5px; padding: 1px 5px;
+    border-radius: 999px; background: rgba(255,255,255,.28); font-size: 10.5px; font-weight: 800;
+    font-variant-numeric: tabular-nums; text-align: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 0; }
+
+/* сегмент */
+.gseg { display: flex; margin-top: 8px; border: 1px solid var(--glass-btn-brd); border-radius: 12px;
+    overflow: hidden; background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik); }
+.gseg .gseg-btn { flex: 1 1 0; min-width: 0; height: 36px; /* ред.3: было 40 */ border: none; background: none;
+    color: var(--muted); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; transition: background .22s ease; }
+.gseg .gseg-btn + .gseg-btn { border-left: 1px solid var(--glass-btn-brd); }
+.gseg .gseg-btn.on { background: linear-gradient(135deg, var(--accent-deep), var(--accent));
+    color: var(--on-accent); font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30); }
+.gseg .gseg-btn:active { background: var(--glass-btn-pressed); }
+.gseg .gseg-btn.on:active { background: linear-gradient(135deg, var(--accent-deep), var(--accent)); }
+
+/* календарь: стрелки + сетка (клетки НЕ стеклим) */
+.cal-nav { display: flex; align-items: center; gap: 6px; }
+.gnav { width: 29px; height: 29px; border-radius: 8px; /* ред.3: было 32×32/9 */ border: 1px solid var(--glass-btn-brd);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik);
+    color: var(--text); cursor: pointer; flex: none; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; font-family: inherit;
+    -webkit-tap-highlight-color: transparent; font-size: 14px;
+    transition: background .22s ease; }
+.gnav:active { background: var(--glass-btn-pressed); }
+.gnav.dim { opacity: .35; cursor: default; }
+.cal-title { flex: 1; text-align: center; font-size: 15px; font-weight: 700; }
+.cgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 10px; }
+.cdow { text-align: center; font-size: 10.5px; color: var(--muted); font-weight: 600; padding: 3px 0; }
+.cd { min-height: 34px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; border-radius: 9px; border: 1px solid transparent; }
+.cd.dim { color: var(--muted); opacity: .5; }
+.cd.today { background: var(--glow); border-color: var(--glow-brd); color: var(--accent); font-weight: 700; }
+.cd.sel { background: var(--nested); border-color: var(--btn-brd); }
+
+/* keyrow — кнопки-значения формы */
+.keyrow { display: flex; gap: 4px; margin-top: 5px; }
+.gkey { flex: 1 1 0; min-width: 0; border: 1px solid var(--glass-btn-brd); cursor: pointer;
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik);
+    color: var(--text); border-radius: 10px; padding: 6px 0; /* ред.3.1: ОТКАТ от −10% — размер ред.1, решение владельца 13.12 */
+    font-size: 13px; font-weight: 700;
+    font-variant-numeric: tabular-nums; font-family: inherit; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .12s ease, background .15s ease; }
+.gkey:active { transform: scale(.95); background: var(--glass-btn-pressed); }
+.gkey.plus { border-color: var(--accent); color: var(--accent); }
+
+/* restbar-мини (носитель для rb-sqbtn) */
+.rb { background: var(--sheet); border: 1px solid var(--glass-brd); border-radius: 18px;
+    padding: 8px 10px 13px; position: relative;
+    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--card-shadow), 0 0 22px var(--glow); }
+.rb-row { display: flex; align-items: center; gap: 8px; }
+.rb-ico { width: 28px; height: 28px; border-radius: 9px; flex: none; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 15px;
+    background: rgba(255,194,32,.12); border: 1px solid var(--glow-brd); }
+.rb-time { flex: 1; min-width: 68px; font-size: 22px; font-weight: 800; color: var(--accent);
+    line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.rb-btns { display: flex; gap: 6px; flex: none; }
+.gsq { width: 30px; height: 30px; /* ред.3: было 34×34 */ flex: none; display: flex; align-items: center; justify-content: center;
+    text-align: center; line-height: 1; border: 1px solid var(--glass-btn-brd); border-radius: 9px;
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik);
+    color: var(--text); padding: 0; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer;
+    font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+    transition: background .22s ease; }
+.gsq:active { background: var(--glass-btn-pressed); }
+.gsq.rb-sm { font-size: 11px; letter-spacing: -.3px; }
+
+/* backbar — уровень «плавающий хром»: --sheet НЕМЕНЯЕТСЯ (фикс #87), только блик+тень */
+.gback {
+    width: 100%; border: none; border-radius: 14px; padding: 9px 8px; /* ред.3: было 11px */ font-size: 13px;
+    font-weight: 600; font-family: inherit; cursor: pointer; color: var(--text);
+    background: var(--sheet); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: inset 0 1px 0 var(--blik-strong), 0 10px 28px var(--float-shadow);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* CTA — материал янтарный, только блик добавлен */
+.gcta { display: block; width: 100%; border: none; cursor: pointer; margin-top: 12px;
+    height: 47px; /* ред.3: было 52 */ border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
+    color: var(--on-accent); font-size: 16px; font-weight: 800; font-family: inherit;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 8px 26px var(--cta-shadow); }
+
+/* tb-user */
+.gtb { width: 29px; height: 29px; /* ред.3: было 32×32 */ border-radius: 8px; border: 1px solid var(--glass-btn-brd);
+    background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b));
+    box-shadow: inset 0 1px 0 var(--blik);
+    color: var(--muted); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex: none; font-size: 14px; -webkit-tap-highlight-color: transparent;
+    transition: background .22s ease; }
+.gtb:active { background: var(--glass-btn-pressed); }
+
+/* пилюля-навигация (прод DSN-I1) — контекст */
+.pill { height: 52px; display: flex; align-items: center; padding: 0 5px; border-radius: 999px;
+    border: 1px solid var(--pill-brd);
+    background: linear-gradient(180deg, var(--pill-a), var(--pill-b));
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: inset 0 1px 0 var(--blik-strong), 0 10px 28px var(--float-shadow), 0 2px 6px var(--card-shadow); }
+.p .pill { position: absolute; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40; }
+.pill .nbtn { flex: 1; min-width: 0; height: 44px; margin: 0 1px; background: none; border: none;
+    cursor: pointer; border-radius: 999px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px; color: var(--nav-idle); font-size: 10px; font-weight: 600; font-family: inherit;
+    -webkit-tap-highlight-color: transparent; }
+.pill .nbtn .nlabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pill .nbtn .nico { display: inline-flex; line-height: 1; }
+.pill .nbtn .nico svg { width: 18px; height: 18px; }
+.pill .nbtn.on { color: var(--text); background: var(--tab-on);
+    box-shadow: inset 0 0 0 1px var(--glow-brd), 0 0 14px var(--glow); }
+.pill .nbtn.on .nico { color: var(--accent); }
+.pill .nfab { position: relative; flex: none; width: 40px; height: 40px; margin: 0 5px; border-radius: 50%;
+    border: none; cursor: pointer; background: linear-gradient(135deg, var(--accent-deep), var(--accent));
+    color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 5px 16px var(--fab-shadow), inset 0 1px 0 rgba(255,255,255,.30);
+    -webkit-tap-highlight-color: transparent; }
+.pill .nfab svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.pill .nfab::after { content: ''; position: absolute; inset: -6px; }
+
+/* backbar фиксированный в телефоне (прод: bottom 88px над пилюлей 52px) */
+.p .backfloat { position: absolute; left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 39; }
+
+/* demo-зоны вне телефона */
+.tzone { position: relative; border-radius: 20px; border: 1px solid #23262c;
+    background: var(--bg); overflow: hidden; }
+.tzone .tinner { position: relative; z-index: 1; padding: 16px 14px 18px; }
+.tzone .pbg2 { position: absolute; inset: 0; pointer-events: none;
+    background:
+        radial-gradient(300px 200px at 85% 0%, var(--amb1), transparent 70%),
+        radial-gradient(260px 200px at 0% 100%, var(--amb3), transparent 72%); }
+
+/* ---- секция «до / после» ---- */
+.duo { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 700px) { .duo { grid-template-columns: 1fr 1fr; } }
+.pair { border: 1px solid #23262c; border-radius: 14px; background: rgba(255,255,255,.03); padding: 12px 14px; }
+.pair .pname { font-size: 13px; font-weight: 700; color: #f2f3f5; }
+.pair .pname code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #ffc220; margin-left: 6px; }
+.pair .pnote { font-size: 11px; color: #6d737d; margin-top: 2px; }
+.pairrow { display: flex; align-items: center; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+.pcol { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ptag { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+.ptag.old { color: #6d737d; }
+.ptag.new { color: #ffc220; }
+.ptag.r1 { color: #8f95a0; }
+.ptag.drop { color: #6d737d; text-decoration: line-through; }
+.dropped { opacity: .4; }
+.dropped .ptag { text-decoration: line-through; }
+/* «ред. 1» — стекло с ДО-ужимочными размерами (средняя ступень сравнения) */
+.r1.gbtn { padding: 9px 14px; }
+.r1.gbtn.prime { padding: 11px 13px; }
+.r1.gchip { padding: 8px 13px; }
+.r1.gseg-btn { height: 40px; }
+.r1.gnav { width: 32px; height: 32px; border-radius: 9px; font-size: 15px; }
+.r1.gkey { padding: 6px 14px; }
+.r1.gsq { width: 34px; height: 34px; border-radius: 10px; font-size: 13px; }
+.r1.gtb { width: 32px; height: 32px; border-radius: 9px; }
+.r1.gback { padding: 11px 20px; }
+.r1.gcta { height: 52px; }
+/* «до» — прежний материал (значения --btn/--btn-brd v61) */
+.obtn { border: 1px solid var(--ob-brd); border-radius: 14px; padding: 9px 14px; font-size: 14px;
+    font-weight: 600; cursor: pointer; background: var(--ob-a); color: var(--text); font-family: inherit; }
+.ochip { border: 1px solid var(--ob-brd); border-radius: 999px; padding: 8px 13px; font-size: 13px;
+    font-weight: 600; background: var(--ob-a); color: var(--text); }
+.ochip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.oseg { display: flex; border: 1px solid var(--ob-brd); border-radius: 12px; overflow: hidden; background: var(--field); }
+.oseg .oseg-btn { flex: 1 1 0; height: 40px; border: none; background: none; color: var(--muted);
+    font-size: 14px; font-weight: 600; font-family: inherit; padding: 0 14px; }
+.oseg .oseg-btn + .oseg-btn { border-left: 1px solid var(--ob-brd); }
+.oseg .oseg-btn.on { background: linear-gradient(135deg, var(--accent-deep), var(--accent)); color: var(--on-accent); font-weight: 700; }
+.onav { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--ob-brd); background: var(--ob-a);
+    color: var(--text); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.okey { border: 1px solid var(--ob-brd); background: var(--ob-a); color: var(--text); border-radius: 10px;
+    padding: 6px 14px; font-size: 13px; font-weight: 700; }
+.okey.plus { border-color: var(--accent); color: var(--accent); }
+.osq { width: 34px; height: 34px; border: 1px solid var(--ob-brd); border-radius: 10px; background: var(--ob-a);
+    color: var(--text); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+.otb { width: 32px; height: 32px; border-radius: 9px; background: var(--ob-a); color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.oback { width: auto; padding: 11px 20px; border-radius: 14px; font-size: 13px; font-weight: 600;
+    color: var(--text); background: var(--sheet); display: inline-flex; align-items: center; gap: 6px; }
+.octa { display: inline-block; width: auto; border: none; border-radius: 16px; padding: 14px 22px;
+    background: linear-gradient(135deg, var(--accent-deep), var(--accent)); color: var(--on-accent);
+    font-size: 15px; font-weight: 800; box-shadow: 0 8px 26px var(--cta-shadow); }
+
+/* ---- свотчи токенов ---- */
+.swgrid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 700px) { .swgrid { grid-template-columns: 1fr 1fr; } }
+.sw { border: 1px solid #23262c; border-radius: 14px; background: rgba(255,255,255,.03); padding: 12px 14px; }
+.sw .sname { font-size: 13px; font-weight: 700; color: #f2f3f5; margin-bottom: 8px; }
+.sw .sname code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; margin-left: 6px; }
+.sw .schipbox { position: relative; height: 62px; border-radius: 12px; overflow: hidden; }
+.sw .sval { margin-top: 8px; font-size: 11.5px; color: #8f95a0; line-height: 1.5; }
+.sw .sval code { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: #a9aeb8; }
+.sw .sval i { color: #6d737d; font-style: normal; }
+.recbar-demo { height: 6px; border-radius: 999px; background: var(--btn); margin-top: 8px; overflow: hidden; }
+.recbar-demo i { display: block; height: 100%; width: 60%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
+
+/* правила */
+.rules { border: 1px solid #23262c; border-radius: 14px; background: rgba(255,255,255,.03);
+    padding: 14px 16px; max-width: 640px; }
+.rules .rt { font-size: 13.5px; font-weight: 700; color: #f2f3f5; margin-bottom: 8px; }
+.rules ol { margin: 0; padding-left: 20px; }
+.rules li { font-size: 12.5px; color: #8f95a0; line-height: 1.6; margin-top: 5px; }
+.rules li b { color: #a9aeb8; }
+.rules code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 0 3px; }
+.rules .ladder { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
+.rules .lad { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.rules .lad .lv { flex: none; width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; font-size: 11px; font-weight: 800; font-family: ui-monospace, Consolas, monospace; }
+.rules .lad p { margin: 0; color: #8f95a0; }
+.rules .lad b { color: #a9aeb8; }
+</style>
+</head>
+<body class="page w390" data-theme="dark">
+<div class="stage">
+
+    <div class="h1">[DSN-I2] <span>Стеклянные кнопки и чипы</span> — материал пилюли <span class="hbadge">#473 · ред. 3.1 · −10% + 2 правки</span></div>
+    <div class="intro">
+        Продолжение <a href="dsn-i1-glass-pill.html" style="color:#ffc220">DSN-I1</a>: все вторичные кнопки,
+        чипы, сегменты, стрелки календаря, кнопки-значения формы и квадраты таймера переходят на
+        nested-glass материал пилюли — <b>градиент + граница 1px + блик, без blur и без тени</b>
+        (прецедент expill). <b>Ред. 3 (13.12):</b> геометрия ужата на ~10%, тап-зоны ≥40px держатся
+        скрытыми хит-зонами <code>::after</code>. <b>Ред. 3.1 (правки владельца):</b> keyrow — откат
+        к ред. 1 (~33px, без хита); backbar «Назад» — без стрелки, текст по центру (правка DOM
+        app.js, 2 вхождения). Спека: <code>docs/dsn-i2-glass-buttons.md</code>, §12.
+    </div>
+
+    <div class="controls">
+        <span class="lbl">Тема:</span>
+        <button class="cbtn on" id="btd" onclick="setTheme('dark')">Тёмная</button>
+        <button class="cbtn" id="btl" onclick="setTheme('light')">Светлая</button>
+        <span class="lbl" style="margin-left:14px">Ширина:</span>
+        <button class="cbtn on" id="bw390" onclick="setW('390')">390</button>
+        <button class="cbtn" id="bw360" onclick="setW('360')">360</button>
+    </div>
+
+    <!-- ============ 1. живой телефон ============ -->
+    <div class="caption">Живой экран: кнопки на своих местах <span class="cap">скролльте · вкладки кликабельны</span></div>
+    <div class="note">
+        В одном экране собраны все скоуп-элементы: <b>.btn</b> в btnrow, <b>CTA с бликом</b>,
+        <b>backbar</b> (уровень «плавающий хром» — непрозрачный, фикс #87), <b>keyrow</b> формы подхода,
+        <b>чипы Техники</b> с янтарным selection, <b>календарь</b> (стрелки стеклянные, клетки сетки —
+        не трогаем), <b>сегмент М/Ж</b>, <b>rb-sqbtn</b> таймера, <b>tb-user</b> в шапке.
+        Кнопки можно нажимать — заливка уходит в pressed.
+    </div>
+
+    <div class="phone"><div class="p">
+        <div class="pbg"></div>
+        <div class="sc">
+            <div class="topbar">
+                <div class="tb-title">Дневник</div>
+                <button class="gtb">⚙</button>
+            </div>
+
+            <div class="card glow">
+                <div class="sub">Тренировка идёт</div>
+                <div class="sec-t">Грудь + трицепс</div>
+                <div class="exp">
+                    <div class="exhead"><span class="eico">🏋️</span><span class="en">Жим лёжа</span><span class="cur">62.5 кг</span></div>
+                    <div class="entry"><span class="n">1</span><span>60 кг × 10</span><span class="ok">✓</span></div>
+                    <div class="entry"><span class="n">2</span><span>62.5 кг × 8</span><span class="ok">✓ рекорд</span></div>
+                    <div class="addrow">+ Подход</div>
+                </div>
+                <div class="btnrow">
+                    <button class="gbtn">Отдых 90 сек</button>
+                    <button class="gbtn">Пропустить подход</button>
+                </div>
+                <button class="gcta">Завершить тренировку</button>
+            </div>
+
+            <div class="card">
+                <div class="sub">Форма подхода</div>
+                <div class="keyrow">
+                    <button class="gkey">1.25</button>
+                    <button class="gkey">2.5</button>
+                    <button class="gkey">5</button>
+                    <button class="gkey plus">+1</button>
+                </div>
+                <div class="keyrow">
+                    <button class="gkey">−2.5</button>
+                    <button class="gkey plus">+2.5</button>
+                    <button class="gkey">12</button>
+                    <button class="gkey">15</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="sub">Календарь</div>
+                <div class="cal-nav">
+                    <button class="gnav dim">‹</button>
+                    <div class="cal-title">Декабрь 2026</div>
+                    <button class="gnav">›</button>
+                </div>
+                <div class="cgrid">
+                    <div class="cdow">пн</div><div class="cdow">вт</div><div class="cdow">ср</div><div class="cdow">чт</div><div class="cdow">пт</div><div class="cdow">сб</div><div class="cdow">вс</div>
+                    <div class="cd dim">30</div><div class="cd">1</div><div class="cd">2</div><div class="cd">3</div><div class="cd">4</div><div class="cd">5</div><div class="cd">6</div>
+                    <div class="cd">7</div><div class="cd">8</div><div class="cd">9</div><div class="cd sel">10</div><div class="cd">11</div><div class="cd today">12</div><div class="cd">13</div>
+                    <div class="cd">14</div><div class="cd">15</div><div class="cd">16</div><div class="cd">17</div><div class="cd">18</div><div class="cd">19</div><div class="cd">20</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="sub">Техника · фильтры</div>
+                <div class="chips">
+                    <button class="gchip on">Грудь<span class="cnt">3</span></button>
+                    <button class="gchip">Спина</button>
+                    <button class="gchip">Ноги</button>
+                    <button class="gchip">Руки</button>
+                    <button class="gchip">Плечи</button>
+                    <button class="gchip">Кор</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="sub">Профиль · пол</div>
+                <div class="gseg">
+                    <button class="gseg-btn on">Мужской</button>
+                    <button class="gseg-btn">Женский</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="sub">Таймер отдыха (носитель rb)</div>
+                <div class="rb">
+                    <div class="rb-row">
+                        <div class="rb-ico">⏱</div>
+                        <div class="rb-time">01:30</div>
+                        <div class="rb-btns">
+                            <button class="gsq">⏸</button>
+                            <button class="gsq rb-sm">+30</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="sub">Модалка сохранения (кнопки на --sheet)</div>
+                <div class="btnrow">
+                    <button class="gbtn">Отмена</button>
+                    <button class="gbtn prime" style="flex:1.4">Сохранить</button>
+                </div>
+                <div class="btnrow">
+                    <button class="gbtn danger wide">Удалить тренировку</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- backbar: уровень плавающего хрома, висит над пилюлей; ред.3.1 — без стрелки, текст по центру -->
+        <div class="backfloat"><button class="gback">Назад</button></div>
+
+        <div class="pill" data-live="1">
+            <button class="nbtn on"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5a7.5 7.5 0 11-7.5 7.5"/><path d="M2.9 13.6L4.5 12l1.6 1.6"/><path d="M12 7.5V12l3 1.8"/></svg></span><span class="nlabel">История</span></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 19.5V13"/><path d="M12 19.5v-15"/><path d="M18.5 19.5v-9"/><path d="M3 19.5h18"/></svg></span><span class="nlabel">Статистика</span></button>
+            <button class="nfab" title="Начать тренировку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17.5c2.2-5.5 4.8-8.5 7.5-8.5s5.3 3 7.5 8.5"/><path d="M4.5 19.5h15"/></svg></span><span class="nlabel">Техника</span></button>
+            <button class="nbtn"><span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/></svg></span><span class="nlabel">Профиль</span></button>
+        </div>
+    </div></div>
+
+    <div class="note">
+        <b>Материал кнопки:</b> градиент <code>--glass-btn-a → --glass-btn-b</code> + граница
+        <code>--glass-btn-brd</code> + блик <code>inset 0 1px 0 var(--blik)</code>. Без blur и без
+        drop-тени — прецедент expill. Нажатие: заливка → <code>--glass-btn-pressed</code>,
+        scale сохранён.
+    </div>
+
+    <!-- ============ 2. до / после ============ -->
+    <div class="caption">До / стекло / −10% по каждому элементу <span class="cap">три ступени сравнения</span></div>
+    <div class="note">
+        <b>до · v61</b> — текущий прод (плоская заливка). <b>ред. 1</b> — стекло DSN-I2 (материал,
+        размеры прежние). <b>ред. 2 · −10%</b> — итог: тот же материал, геометрия ужата на ~10%
+        (правка владельца 13.12). Кнопки «ред. 2» живые — можно нажать.
+    </div>
+
+    <div class="duo">
+        <div class="pair">
+            <div class="pname">Вторичная кнопка <code>.btn</code></div>
+            <div class="pnote">~40px → ~36px (padding 9px 14px → 7px 13px); хит ::after −2px → тап 40px</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span><button class="obtn">Сохранить</button></div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span><button class="gbtn r1">Сохранить</button></div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span><button class="gbtn">Сохранить</button></div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">Чипы фильтров <code>.chip</code></div>
+            <div class="pnote">~37px → ~35px (padding 8px 13px → 7px 12px); selection-янтарь и .cnt не тронуты</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span>
+                    <div style="display:flex; gap:6px"><button class="ochip on">Грудь<span class="cnt">3</span></button><button class="ochip">Спина</button></div>
+                </div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span>
+                    <div style="display:flex; gap:6px"><button class="gchip r1 on">Грудь<span class="cnt">3</span></button><button class="gchip r1">Спина</button></div>
+                </div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span>
+                    <div style="display:flex; gap:6px"><button class="gchip on">Грудь<span class="cnt">3</span></button><button class="gchip">Спина</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">Сегмент <code>.seg</code></div>
+            <div class="pnote">40px → 36px; единственное исключение тап-минимума: overflow:hidden контейнера
+            обрезает хиты (§12.2, вопрос №5 владельцу)</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span>
+                    <div class="oseg"><button class="oseg-btn on">М</button><button class="oseg-btn">Ж</button></div>
+                </div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span>
+                    <div class="gseg" style="width:150px"><button class="gseg-btn r1 on">М</button><button class="gseg-btn r1">Ж</button></div>
+                </div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span>
+                    <div class="gseg" style="width:150px"><button class="gseg-btn on">М</button><button class="gseg-btn">Ж</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">Стрелки календаря <code>.cal-navbtn</code></div>
+            <div class="pnote">32×32 → 29×29 (radius 9→8); хит −6px по вертикали → тап 41px</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span>
+                    <div style="display:flex; gap:6px"><button class="onav">‹</button><button class="onav">›</button></div>
+                </div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span>
+                    <div style="display:flex; gap:6px"><button class="gnav r1">‹</button><button class="gnav r1">›</button></div>
+                </div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span>
+                    <div style="display:flex; gap:6px"><button class="gnav">‹</button><button class="gnav">›</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">Кнопки-значения <code>.keyrow .k</code> <span class="hbadge" style="margin-left:6px; vertical-align:1px">ред. 3.1: откат −10%</span></div>
+            <div class="pnote">решение владельца 13.12: стекло ред. 1 — ФИНАЛ (padding 6px, ~33px,
+            scale .95, свой transition, БЕЗ скрытого хита); .plus — контур как были (UX-T26)</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span>
+                    <div style="display:flex; gap:4px"><button class="okey">2.5</button><button class="okey plus">+1</button></div>
+                </div>
+                <div class="pcol"><span class="ptag new">ред. 1 · ФИНАЛ</span>
+                    <div style="display:flex; gap:4px"><button class="gkey">2.5</button><button class="gkey plus">+1</button></div>
+                </div>
+                <div class="pcol dropped"><span class="ptag drop">ред. 2 · −10% — отменено</span>
+                    <div style="display:flex; gap:4px"><button class="gkey" style="padding:4px 14px">2.5</button><button class="gkey plus" style="padding:4px 14px">+1</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">Квадраты таймера <code>.rb-sqbtn</code></div>
+            <div class="pnote">34×34 → 30×30 (radius 10→9); хит −5px → тап 40px</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span>
+                    <div style="display:flex; gap:6px"><button class="osq">⏸</button><button class="osq" style="font-size:11px">+30</button></div>
+                </div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span>
+                    <div style="display:flex; gap:6px"><button class="gsq r1">⏸</button><button class="gsq r1" style="font-size:11px">+30</button></div>
+                </div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span>
+                    <div style="display:flex; gap:6px"><button class="gsq">⏸</button><button class="gsq rb-sm">+30</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">Кнопка профиля в шапке <code>.tb-user</code></div>
+            <div class="pnote">32×32 → 29×29 (не хуже 28 ✓); хит −6px → тап 41px</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span><button class="otb">⚙</button></div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span><button class="gtb r1">⚙</button></div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span><button class="gtb">⚙</button></div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">Backbar <code>.backbar .btn.sec</code> <span class="hbadge" style="margin-left:6px; vertical-align:1px">ред. 3.1: без стрелки</span></div>
+            <div class="pnote">~43px → ~39px (padding 11→9px); материал НЕ полупрозрачнее (фикс #87);
+            стрелка убрана — правка DOM app.js (2 вхождения), текст «Назад» по центру (CSS);
+            хит −1px → тап 41px</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span><button class="oback">Назад</button></div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span><button class="gback r1" style="width:auto">Назад</button></div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span><button class="gback" style="width:auto">Назад</button></div>
+            </div>
+        </div>
+
+        <div class="pair">
+            <div class="pname">CTA <code>.cta</code> / <code>.btn.prime</code></div>
+            <div class="pnote">52px → 47px (высота фиксированная); prime padding 11→9px; блик .30 не тронут</div>
+            <div class="pairrow">
+                <div class="pcol"><span class="ptag old">до · v61</span><button class="octa">Завершить</button></div>
+                <div class="pcol"><span class="ptag r1">ред. 1</span><button class="gcta r1" style="width:auto">Завершить</button></div>
+                <div class="pcol"><span class="ptag new">ред. 2 · −10%</span><button class="gcta" style="width:auto">Завершить</button></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ 3. токены ============ -->
+    <div class="caption">Токены <span class="cap">свотчи живут по переключателю темы</span></div>
+    <div class="note">Новая семья <code>--glass-btn-*</code> (4 токена, обе темы). <code>--btn</code> не меняется —
+        им красят не только кнопки (треки прогресса, точки, кольцо целей), смена значений
+        перекрасила бы не-кнопочные поверхности.</div>
+
+    <div class="swgrid">
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Заливка кнопки <code>--glass-btn-a → --glass-btn-b</code></div>
+            <div class="schipbox" style="border-radius:14px; background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b)); border: 1px solid var(--glass-btn-brd); box-shadow: inset 0 1px 0 var(--blik);"></div>
+            <div class="sval">тёмная <code>rgba(255,255,255,.085 → .045)</code> · светлая <code>.68 → .52</code><br><i>чуть ярче карточного стекла (.055) — читается и на карточке, и на --sheet</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Нажатие <code>--glass-btn-pressed</code></div>
+            <div class="schipbox" style="border-radius:14px; background: var(--glass-btn-pressed); border: 1px solid var(--glass-btn-brd); display:flex; align-items:center; justify-content:center; color: var(--text); font-size: 12.5px; font-weight: 600;">Сохранить · pressed</div>
+            <div class="sval">тёмная <code>rgba(255,255,255,.14)</code> · светлая <code>rgba(22,24,27,.08)</code><br><i>«глубже»: тёмная — светлее, светлая — темнее (текущая логика сохранена)</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Блик кнопки <code>--blik</code> (карточный уровень)</div>
+            <div class="schipbox" style="background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b)); border: 1px solid var(--glass-btn-brd); display:flex; align-items:flex-start; justify-content:center;"><span style="height:2px; width:70%; background: linear-gradient(90deg, transparent, var(--blik), transparent); margin-top:0;"></span></div>
+            <div class="sval">тёмная <code>rgba(255,255,255,.06)</code> · светлая <code>.60</code><br><i>не --blik-strong: кнопки вложенные, сильный блик — только плавающему хрому</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Selection-янтарь <code>.chip.on / .seg-btn.on</code></div>
+            <div class="schipbox" style="border-radius:999px; background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.30); max-width: 150px; height: 40px; display:flex; align-items:center; justify-content:center; font-size: 12.5px; font-weight: 700;">Грудь<span class="cnt" style="margin-left:6px">3</span></div>
+            <div class="sval">сплошной янтарь + блик .30 (как у FAB)<br><i>рекомендация: сохранить (§6 спеки); wash-вариант — вопрос владельцу</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">Блик на янтаре <code>rgba(255,255,255,.30)</code></div>
+            <div class="schipbox" style="border-radius:16px; background: linear-gradient(135deg, var(--accent-deep), var(--accent)); color: var(--on-accent); display:flex; align-items:center; justify-content:center; font-size: 12.5px; font-weight: 800; box-shadow: inset 0 1px 0 rgba(255,255,255,.30), 0 8px 26px var(--cta-shadow);">Завершить тренировку</div>
+            <div class="sval">CTA / prime / chip.on / seg.on / danger (.25)<br><i>материал янтарных НЕ меняется — только блик (решение владельца)</i></div>
+        </div></div>
+
+        <div class="tzone sw"><div class="pbg2"></div><div class="tinner">
+            <div class="sname">НЕ трогаем: <code>--btn</code> (не-кнопочные пользователи)</div>
+            <div class="schipbox" style="display:flex; flex-direction:column; justify-content:center; padding: 0 14px;">
+                <div class="recbar-demo"><i></i></div>
+                <div style="display:flex; gap:5px; margin-top:10px;"><span style="width:8px; height:8px; border-radius:999px; background: var(--btn); border:1px solid var(--btn-brd);"></span><span style="width:20px; height:8px; border-radius:999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent));"></span><span style="width:8px; height:8px; border-radius:999px; background: var(--btn); border:1px solid var(--btn-brd);"></span></div>
+            </div>
+            <div class="sval">тёмная <code>rgba(255,255,255,.07)</code> · светлая <code>.70</code><br><i>--btn красит треки .rec-bar/.rb-line/.gb, кольцо .gring, точки .dots/.steps, .metbadge, .ico — значения фиксируются</i></div>
+        </div></div>
+    </div>
+
+    <!-- ============ 4. правила ============ -->
+    <div class="caption">Иерархия и правила <span class="cap">продолжение §6–7 спеки</span></div>
+    <div class="rules">
+        <div class="rt">Лестница различимости</div>
+        <div class="ladder">
+            <div class="lad"><span class="lv" style="background: linear-gradient(135deg, var(--accent-deep), var(--accent)); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.30);">1</span><p><b>Primary-янтарь:</b> CTA, .btn.prime, .nfab — сплошная заливка + блик .30 + тень</p></div>
+            <div class="lad"><span class="lv" style="background: var(--accent); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.30);">2</span><p><b>Selection-янтарь:</b> .chip.on, .seg-btn.on — сплошная малой площади + блик .30</p></div>
+            <div class="lad"><span class="lv" style="background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b)); border: 1px solid var(--glass-btn-brd); color: var(--text);">3</span><p><b>Secondary-glass:</b> .btn, .seg, .cal-navbtn, .keyrow .k, .rb-sqbtn, .tb-user — материал --glass-btn-*</p></div>
+            <div class="lad"><span class="lv" style="background: linear-gradient(180deg, var(--glass-btn-a), var(--glass-btn-b)); border: 1px solid var(--glass-btn-brd); border-radius: 999px; color: var(--text);">4</span><p><b>Chip-glass:</b> .chip — тот же материал, ступень читается размером и капсулой</p></div>
+            <div class="lad"><span class="lv" style="background: transparent; border: 1px dashed #2a2d34; color: #6d737d;">5</span><p><b>Bare:</b> .barebtn, .clr, .star и др. — без материала (иконка-тап)</p></div>
+        </div>
+        <ol>
+            <li><b>Без blur</b> на кнопках: вложенный blur запрещён (§7.3 DSN-I1) и не виден на мелких элементах.</li>
+            <li><b>Без drop-тени</b>: кнопки вложенные — прецедент expill; тень только у «висящего» (пилюля, backbar, restbar).</li>
+            <li><b>Блик вверх, граница 1px</b> — обязательные слои стекла; без них стекло «рассыпается» (светлая тема).</li>
+            <li><b>.backbar .btn.sec</b> — уровень «плавающий хром»: <code>--sheet</code> непрозрачный (фикс #87 — под кнопкой проходит красная «Удалить»), добавлены только <code>--blik-strong</code> и <code>--float-shadow</code>.</li>
+            <li><b>:active</b> — заливка <code>--glass-btn-pressed</code> + текущие scale (.97/.95); hover <code>brightness(1.05)</code> сохранён.</li>
+            <li><b>Тап-зоны ≥40px:</b> у кнопок ниже 40px видимой высоты — скрытые хиты <code>::after</code> (только по вертикали, инсеты в зазоры сеток — §12.2 спеки); сегмент — единственное исключение (overflow:hidden).</li>
+            <li><b>Радиусы/шрифты не меняются; высоты ужаты на ~10%</b> (ред. 3, решение владельца 13.12 — таблица §12.1 спеки).</li>
+            <li><b>Поправка к DSN-I1 §7.6:</b> сплошной янтарь допускается у малых selection-элементов (чип, сегмент); wash + кольцо — для крупных активных зон (вкладка, текущий подход).</li>
+        </ol>
+    </div>
+
+    <div class="footblock">
+        <div class="t">Как смотреть и что дальше</div>
+        <b>Ред. 3.1 (13.12, правки владельца к ред. 3):</b> keyrow — откат ужимки к ред. 1
+        (клавиши ~33px, без хита — тап достаточен); backbar «Назад» — без стрелки, текст по центру
+        (это правка DOM app.js — 2 вхождения bb-back, не только CSS). Остальная ужимка −10% одобрена.
+        <br><br>
+        Переключайте <b>тему</b> (Тёмная/Светлая) и <b>ширину</b> (390/360). В живом телефоне нажимайте
+        кнопки — материал уходит в pressed; в секции «до/стекло/−10%» сравнивайте ступени
+        (keyrow: ступень −10% зачёркнута — финал это ред. 1).
+        <br><br>
+        <b>Объём:</b> <code>web/style.css</code> + bump <code>?v=62</code> + DOM-правка
+        <code>web/app.js</code> (bb-back ×2). 9 элементов скоупа, 4 новых токена, ужимка по
+        таблице §12.1, хит-зоны §12.2 — <code>--btn</code> не меняется (не-кнопочные
+        пользователи). Полная таблица и чек-лист: <code>docs/dsn-i2-glass-buttons.md</code>.
+        <b>Код не пишется до вашего «ок».</b>
+    </div>
+
+</div>
+
+<script>
+function setTheme(t) {
+    document.body.setAttribute('data-theme', t);
+    document.getElementById('btd').classList.toggle('on', t === 'dark');
+    document.getElementById('btl').classList.toggle('on', t === 'light');
+}
+function setW(w) {
+    document.body.classList.remove('w390', 'w360');
+    document.body.classList.add('w' + w);
+    document.getElementById('bw390').classList.toggle('on', w === '390');
+    document.getElementById('bw360').classList.toggle('on', w === '360');
+}
+/* живые вкладки пилюли */
+document.querySelectorAll('.pill[data-live] .nbtn').forEach(function (b) {
+    b.addEventListener('click', function () {
+        b.parentElement.querySelectorAll('.nbtn').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+    });
+});
+/* живые чипы и сегмент: active-подсветка ездит по тапу */
+document.querySelectorAll('.chips').forEach(function (row) {
+    row.querySelectorAll('.gchip').forEach(function (c) {
+        c.addEventListener('click', function () {
+            row.querySelectorAll('.gchip').forEach(function (x) { x.classList.remove('on'); });
+            c.classList.add('on');
+        });
+    });
+});
+document.querySelectorAll('.gseg').forEach(function (seg) {
+    seg.querySelectorAll('.gseg-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+            seg.querySelectorAll('.gseg-btn').forEach(function (x) { x.classList.remove('on'); });
+            b.classList.add('on');
+        });
+    });
+});
+</script>
+</body>
+</html>
