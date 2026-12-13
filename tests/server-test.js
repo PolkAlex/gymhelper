@@ -33,6 +33,45 @@ let cardFail = false;
 let accounts = {};      // login -> {id, salt, hash, created}
 let tokens = {};        // token -> {id, expiresAt}
 let authAttempts = {};  // 'ip|login' -> [timestamps]
+/* [TRN v6] мок соцслоя «Тренер»: карточки/связки/коды in-memory (зеркало SocialStore v6).
+   Модель добра: link.access none|view|view_edit + accessRequested (§8 v6) */
+let socCards = {};      // id -> {displayName, spec, bio, status}
+let socLinks = [];      // {trainer, student, since, studentName, studentGoal, studentHealth, access, accessRequested}
+let socInvites = {};    // code -> trainerId
+const soc = {
+    card(id) { return socCards[id] || null; },
+    linkBetween(a, b) { return socLinks.find(function (l) { return (l.trainer === a && l.student === b) || (l.trainer === b && l.student === a); }) || null; },
+    myStudentLink(id) { return socLinks.find(function (l) { return l.student === id; }) || null; },
+    studentsOf(id) { return socLinks.filter(function (l) { return l.trainer === id; }); },
+    hasTrainer(id) { return socLinks.some(function (l) { l.student === id; }) || socLinks.some(function (l) { return l.student === id; }); }
+};
+function socBearerId(req) {
+    const bt = bearerToken(req);
+    if (!bt) return 0;
+    return resolveToken(bt);
+}
+function socAgeOk(id) {
+    /* в стабе профиль один (adult) — 18+ считаем выполненным; негативный age-тест
+       (403 reason age) покрыт контрактом Java, здесь не дублируется */
+    return true;
+}
+function socMe(id) {
+    const card = soc.card(id);
+    const asTrainer = soc.studentsOf(id).map(function (l) {
+        return { trainer: l.trainer, student: l.student, since: l.since, studentName: l.studentName,
+            studentGoal: l.studentGoal, studentHealth: l.studentHealth, access: l.access,
+            accessRequested: l.accessRequested, peerName: l.studentName || 'Подопечный' };
+    });
+    const asStudent = socLinks.filter(function (l) { return l.student === id; }).map(function (l) {
+        const tc = soc.card(l.trainer);
+        return { trainer: l.trainer, student: l.student, since: l.since, access: l.access,
+            accessRequested: l.accessRequested, peerName: tc ? tc.displayName : null,
+            trainerSpec: tc ? tc.spec : '' };
+    });
+    return { ok: true, card: card ? { displayName: card.displayName, spec: card.spec, bio: card.bio, status: card.status } : null,
+        linksAsTrainer: asTrainer, linksAsStudent: asStudent,
+        inviteCode: (function () { for (const c in socInvites) if (socInvites[c] === id) return c; return null; })() };
+}
 const AUTH_LIMIT = 5;
 const AUTH_WINDOW_MS = 60_000;
 
@@ -190,6 +229,14 @@ function handle(req, res) {
         accounts = {};
         tokens = {};
         authAttempts = {};
+        /* [TRN v6] соцслой: карточки/связки/коды — тоже in-memory состояние */
+        socCards = {};
+        socLinks = [];
+        socInvites = {};
+        /* [APP-S1] аккаунты/токены тоже тестовое состояние — изоляция сценариев */
+        accounts = {};
+        tokens = {};
+        authAttempts = {};
         /* [UX-S16] /api/reset?cardfail=1 — сброс + /api/card отвечает 429
            (негативная ветка «Картинки»); обычный /api/reset флаг снимает */
         cardFail = (raw.split('?')[1] || '').indexOf('cardfail') >= 0;
@@ -277,6 +324,144 @@ function handle(req, res) {
             } catch (e) {
                 sendJson(res, 400, { ok: false, error: 'bad_request' });
             }
+        });
+        return;
+    }
+    if (req.method === 'GET' && url === '/api/me') {
+        const bt = bearerToken(req);
+        const id = bt ? resolveToken(bt) : -1;
+        if (id <= 0) { sendJson(res, 401, { ok: false, error: 'unauthorized' }); return; }
+        const login = Object.keys(accounts).find(function (l) { return accounts[l].id === id; }) || '';
+        sendJson(res, 200, { ok: true, id: id, login: login });
+        return;
+    }
+    /* [TRN v6] мок соцслоя «Тренер — минимум»: зеркально Java WebServer.handleSocial
+       (карточка v4 активна сразу; связка кодом + анкета; модель добра §8; ведение
+       save-student c author="trainer"). Bearer обязателен (initData-ветки нет). */
+    if (url.indexOf('/api/social/') === 0) {
+        if (req.method !== 'POST') { sendJson(res, 405, { ok: false }); return; }
+        const socId = socBearerId(req);
+        if (socId <= 0) { sendJson(res, 401, { ok: false }); return; }
+        let body = '';
+        req.on('data', function (ch) { body += ch; });
+        req.on('end', function () {
+            let j = {};
+            try { j = JSON.parse(body || '{}'); } catch (e) { sendJson(res, 400, { ok: false }); return; }
+            const action = j.action || '';
+            /* me: моя соцпанель (свежесть после trLoad на входе в Профиль/Тренер) */
+            if (url === '/api/social/me') {
+                return sendJson(res, 200, socMe(socId));
+            }
+            /* card: карточка v4 — активна сразу (без верификации) */
+            if (url === '/api/social/card') {
+                const c = j.card;
+                if (!c || !c.displayName || !c.spec) { sendJson(res, 400, { ok: false, error: 'bad_fields' }); return; }
+                const prev = socCards[socId] || {};
+                socCards[socId] = { displayName: String(c.displayName).slice(0, 40), spec: String(c.spec).slice(0, 60),
+                    bio: String(c.bio || '').slice(0, 300), status: j.enabled === false ? 'hidden' : 'active' };
+                return sendJson(res, 200, { ok: true, card: socCards[socId] });
+            }
+            /* invite: create/revoke/peek/use (+анкета подопечного) */
+            if (url === '/api/social/invite') {
+                if (action === 'create') {
+                    if (!soc.card(socId)) { sendJson(res, 403, { ok: false, reason: 'mode_off' }); return; }
+                    let code = '';
+                    const abc = 'ABCDEFGHJKLMNPRTUVWXY23456789';
+                    do { code = ''; for (let i = 0; i < 6; i++) code += abc[Math.floor(Math.random() * abc.length)]; }
+                    while (socInvites[code]);
+                    socInvites[code] = socId;
+                    return sendJson(res, 200, { ok: true, code: code });
+                }
+                if (action === 'revoke') {
+                    for (const c in socInvites) if (socInvites[c] === socId) delete socInvites[c];
+                    return sendJson(res, 200, { ok: true });
+                }
+                const code = String(j.code || '').toUpperCase();
+                const trainerId = socInvites[code];
+                if (!trainerId) { sendJson(res, 404, { ok: false, error: 'bad_code' }); return; }
+                if (action === 'peek') {
+                    const tc = soc.card(trainerId);
+                    return sendJson(res, 200, { ok: true, trainerName: tc && tc.displayName ? tc.displayName : 'Тренер' });
+                }
+                if (action === 'use') {
+                    if (socId === trainerId) { sendJson(res, 400, { ok: false, error: 'self_code' }); return; }
+                    if (soc.myStudentLink(socId)) { sendJson(res, 409, { ok: false, error: 'already_linked' }); return; }
+                    socLinks.push({ trainer: trainerId, student: socId, since: new Date().toISOString().slice(0, 10),
+                        studentName: String(j.name || '').slice(0, 40), studentGoal: String(j.goal || '').slice(0, 80),
+                        studentHealth: String(j.health || '').slice(0, 300), access: 'none', accessRequested: false });
+                    delete socInvites[code];
+                    return sendJson(res, 200, { ok: true, trainerId: trainerId });
+                }
+                sendJson(res, 400, { ok: false, error: 'bad_request' });
+                return;
+            }
+            /* link: разрыв связи любой стороной (§7.5) */
+            if (url === '/api/social/link') {
+                const peerId = parseInt(j.peerId, 10) || 0;
+                socLinks = socLinks.filter(function (l) {
+                    return !((l.trainer === socId && l.student === peerId) || (l.trainer === peerId && l.student === socId));
+                });
+                return sendJson(res, 200, { ok: true });
+            }
+            /* модель добра (§8 v6) */
+            if (url === '/api/social/access-request') {
+                const l = soc.myStudentLink(socId);
+                if (!l) { sendJson(res, 404, { ok: false, reason: 'nolink' }); return; }
+                l.accessRequested = true;
+                return sendJson(res, 200, { ok: true, accessRequested: true });
+            }
+            if (url === '/api/social/access-grant') {
+                const studentId = parseInt(j.studentId, 10) || 0;
+                const l = soc.linkBetween(socId, studentId);
+                if (!l || l.trainer !== socId) { sendJson(res, 404, { ok: false, reason: 'nolink' }); return; }
+                const mode = j.mode;
+                if (mode !== 'view' && mode !== 'view_edit' && mode !== 'reject') { sendJson(res, 400, { ok: false, error: 'bad_mode' }); return; }
+                if (mode === 'reject') { l.accessRequested = false; }
+                else { l.access = mode; l.accessRequested = false; }
+                return sendJson(res, 200, { ok: true, access: l.access, accessRequested: l.accessRequested });
+            }
+            if (url === '/api/social/access-revoke') {
+                const studentId = parseInt(j.studentId, 10) || 0;
+                const l = studentId > 0 ? soc.linkBetween(socId, studentId) : soc.myStudentLink(socId);
+                if (!l) { sendJson(res, 404, { ok: false, reason: 'nolink' }); return; }
+                l.access = 'none';
+                l.accessRequested = false;
+                return sendJson(res, 200, { ok: true, access: 'none' });
+            }
+            /* ведение: student-data (дневник подопечного тренеру) / save-student */
+            if (url === '/api/social/student-data' || url === '/api/social/save-student' || url === '/api/social/student') {
+                const studentId = parseInt(j.studentId, 10) || 0;
+                const l = soc.linkBetween(socId, studentId);
+                if (!l || l.trainer !== socId) { sendJson(res, 404, { ok: false, reason: 'nolink' }); return; }
+                if (url === '/api/social/student-data' || url === '/api/social/student') {
+                    return sendJson(res, 200, { ok: true, studentId: studentId, name: l.studentName || 'Подопечный',
+                        goal: l.studentGoal, health: l.studentHealth, access: l.access,
+                        workoutCount: (store.workouts || []).length, workouts: store.workouts || [] });
+                }
+                /* save-student: тренировка с author="trainer" — в общий store */
+                const w = j.workout || {};
+                const wid = parseInt(w.id, 10) || 0;
+                const exs = (w.exercises || []).map(function (e) {
+                    return { name: e.name, st: new Date().toISOString(), en: '',
+                        sets: (e.sets || []).map(function (s) { return { w: String(s.w || ''), s: parseInt(s.s, 10) || 1, r: String(s.r || '') }; }) };
+                });
+                let saved;
+                if (wid > 0) {
+                    saved = (store.workouts || []).find(function (x) { return x.id === wid; });
+                    if (saved) saved.exercises = exs;
+                } else {
+                    saved = { id: store.nextId++, date: new Date().toISOString().slice(0, 10),
+                        started: new Date().toISOString(), ended: '', finished: false,
+                        title: '', nutrition: '', exercises: exs, author: 'trainer' };
+                    (store.workouts = store.workouts || []).push(saved);
+                }
+                return sendJson(res, 200, { ok: true, rev: store.rev, workout: saved });
+            }
+            /* report: жалоба — запись в память (зеркало Java, без побочных эффектов) */
+            if (url === '/api/social/report') {
+                return sendJson(res, 200, { ok: true });
+            }
+            sendJson(res, 404, { ok: false });
         });
         return;
     }

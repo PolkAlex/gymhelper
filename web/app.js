@@ -1253,6 +1253,9 @@ const ACTIONS = {
         /* [UX-T42] смена корневой вкладки — новая база стека: история навигации сброшена */
         navResetAll();
         tab = a; viewWid = 0; render();
+        /* [TRN v6] вход в Профиль/«Тренер» — догрузка соцсостояния (запросы/добро
+           меняются обеими сторонами; один POST /api/social/me, render по ответу) */
+        if (a === 'profile' || a === 'coach') trLoad();
     },
     /* [UX-T27] шестерёнка в topbar: экран «Настройки» поверх текущей вкладки [UX-S4 §3] */
     openSettings: function () {
@@ -1373,7 +1376,21 @@ const ACTIONS = {
     },
     /* [UX-T23] ACTION saveWorkout удалён вместе с иконкой 💾 из шапки завершённой:
        сохранение — автосейв при выходе (closeHistory) */
-    startWorkout: function () { startWorkout(); },
+    startWorkout: function () {
+        /* [TRN v6 §9.4] режим тренера: «+» открывает модалку «Новая тренировка» —
+           «Тренируюсь сам» / «Тренировка подопечного» (выбор подопечного) */
+        if (trModeOn()) { trPlusModal(); return; }
+        startWorkout();
+    },
+    trPlusSelf: function () { closeModal(); startWorkout(); },
+    trPlusStudent: function () {
+        closeModal();
+        TR.studentsOpen = true;
+        TR.studentView = 0;
+        TR.student = null;
+        ACTIONS.switchTab('coach');
+        trStudentsLoadCounts();
+    },
     newBlank: function () { closeModal(); startBlank(); },
     newRepeat: function () { newRepeatLast(); },
     newRepeatFrom: function (a) { newRepeatFrom(+a); },
@@ -1773,115 +1790,74 @@ const ACTIONS = {
         document.documentElement.classList.remove('has-bg');
         toast('Фон убран');
     },
-    /* [TRN-T2] режим «Я тренер»: тогл, форма, сохранение/отправка/выключение (§5.1–5.4) */
+    /* [TRN v6] режим «Я тренер»: тогл (вкл — форма инлайн), карточка v4, выключение */
     trToggle: function () {
         if (!trAgeOk()) { toast('Раздел «Тренер» доступен с 18 лет', true); return; }
-        trInitDraft(null);
+        TR.cardOpen = true; /* форма раскрывается инлайн; «Сохранить» создаёт карточку (активна сразу) */
         render();
     },
     trToggleMinor: function () { toast('Раздел «Тренер» доступен с 18 лет', true); },
-    trOpen: function () { trInitDraft(null); render(); },
-    trSubmit: function () { trSaveCard(true); },
-    trSaveDraft: function () { trSaveCard(false); },
-    trChip: function (a) {
-        const i = TR.specs.indexOf(a);
-        if (i >= 0) TR.specs.splice(i, 1);
-        else {
-            if (TR.specs.length >= 3) { toast('Не больше трёх специализаций', true); return; }
-            TR.specs.push(a);
-        }
-        refreshTrChips();
-    },
-    trCap: function (a) { TR.cap = +a; refreshTrCapChips(); },
-    trAv: function () {
-        TR.av = !TR.av;
-        const el = document.querySelector('[data-act="trAv"]');
-        if (el) {
-            el.classList.toggle('on', TR.av);
-            el.setAttribute('aria-checked', TR.av ? 'true' : 'false');
-        }
-    },
-    trAddRow: function (a) {
-        const max = a === 'sched' ? 3 : 5;
-        if (TR.slots[a] >= max) return;
-        const pfx = a === 'ach' ? 'trAch' : a === 'edu' ? 'trEdu' : 'trSched';
-        const el = document.getElementById(pfx + TR.slots[a]);
-        if (el) el.classList.remove('tr-hid');
-        TR.slots[a]++;
-    },
+    trCardOpen: function () { TR.cardOpen = true; render(); },
+    trCardSave: function () { trCardSave(); },
     trLeave: function () { trLeaveMode(); },
-    /* [TRN-T4] разбор заявки кнопками из пуша и модерация грантов */
-    trApplyStart: function (a) { trApplyStartModal(+a); },
-    trApplySend: function () { trApplySend(); },
-    trGrant: function (a) {
-        const l = (trMe().linksAsStudent || [])[0];
-        if (!l || TR.grantBusy) return;
-        trGrantToggle(a, !(l.grants || {})[a]);
+    /* [TRN v6] подопечный: анкета «Добавить тренера» + код (§7.2а) */
+    trAnketaOpen: function () { TR.anketaOpen = true; render(); },
+    trNameFromTg: function () {
+        const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+        const nm = u ? ((u.first_name || '') + ' ' + (u.last_name || '')).trim() : '';
+        if (!nm) { toast('Telegram не передал имя — впишите вручную', true); return; }
+        TR.anketaName = nm;
+        const el = document.getElementById('trAnkName');
+        if (el) el.value = nm;
     },
-    trGrantAll: function (a) { trGrantsAll(a === '1'); },
-    trBreakAsk: function (a) { confirmModal('Разорвать связь? Тренер потеряет доступ к Вашим данным, гранты сбросятся.', 'trBreakDo', a); },
+    trCodeApply: function () { trCodeApply(); },
+    trCodeConfirm: function () { trCodeConfirm(); },
+    /* [TRN v6] доступ подопечного к записям тренера (§8 v6) */
+    trAccessRequest: function () { trAccessRequest(); },
+    trAccessGrant: function (a) { trAccessGrant(a); },
+    trAccessRevoke: function (a) {
+        confirmModal('Отозвать добро? Записи снова станут скрыты от подопечного (данные не удаляются).',
+            'trAccessRevokeGo', a);
+    },
+    trAccessRevokeGo: function (a) { trAccessRevoke(+a); },
+    /* разрыв связи (обе стороны, §7.5) */
+    trBreakAsk: function (a) { confirmModal('Разорвать связь? Тренер потеряет доступ к записям подопечного (данные не удаляются).',
+        'trBreakDo', a); },
     trBreakDo: function (a) { trBreak(+a); },
     trStudentBreak: function (a) {
-        confirmModal('Убрать подопечного? Он потеряет Вас как тренера, данные станут недоступны.', 'trBreakDo', a);
+        confirmModal('Убрать подопечного? Связь будет разорвана, записи подопечного останутся у него.',
+            'trBreakDo', a);
     },
-    trStudents: function () { TR.studentsOpen = true; TR.studentView = 0; ACTIONS.switchTab('coach'); },
-    trStudentsBack: function () { TR.studentsOpen = false; TR.studentView = 0; render(); },
-    trStudentOpen: function (a) {
-        TR.studentView = +a;
-        TR.studentDetail = null;
-        render();
-        trStudentLoad(+a);
-    },
-    trInviteOpen: function () {
-        /* [TRN-T5 фикс] код живёт в разделе «Мои подопечные» — кнопка ведёт туда
-           (прежний флаг TR.inviteOpen нигде не читался — мёртвый код, убран) */
+    /* «Подопечные» (Э-7): список + ведение (§9) */
+    trStudents: function () {
         TR.studentsOpen = true;
         TR.studentView = 0;
+        TR.student = null;
         ACTIONS.switchTab('coach');
+        trStudentsLoadCounts(); /* кол-во тренировок для списка (лениво) */
     },
+    trStudentsBack: function () { TR.studentsOpen = false; TR.studentView = 0; TR.student = null; render(); },
+    trStudentOpen: function (a) { trStudentOpen(+a); },
     trInviteNew: function () { trInviteAction('create'); },
     trInviteRevoke: function () { trInviteAction('revoke'); },
-    trCodeOpen: function () { TR.codeOpen = true; render(); },
-    trCodeClose: function () { TR.codeOpen = false; render(); },
-    trCodeApply: function () { trCodeApply(); },
-    /* [TRN-T4, решение №5] контакт тренера после связки: t.me/<username>;
-       username нормализован сервером ([a-z0-9_]{5,32}) — клиентская отсечка не нужна */
-    trContact: function (a) {
-        const url = 'https://t.me/' + String(a || '');
-        if (tg && tg.openLink) tg.openLink(url);
-        else window.open(url, '_blank');
-    },
-    /* [TRN-T3] поиск: чипы/сброс/повтор/карточка; [TRN-T6] «Сообщество» — открытая TG-группа */
-    trFind: function () { ACTIONS.switchTab('coach'); },
+    trWfNew: function () { trWfNew(); },
+    trWfEdit: function (a) { trWfEdit(+a); },
+    trWfAddRow: function () { TR.wf.rows.push({ n: '', w: '', s: '', r: '' }); trWfModal(); },
+    trWfDelRow: function (a) { TR.wf.rows.splice(+a, 1); if (!TR.wf.rows.length) TR.wf.rows.push({ n: '', w: '', s: '', r: '' }); trWfModal(); },
+    trWfSave: function () { trWfSave(); },
+    trWfDelAsk: function (a) { confirmModal('Удалить эту тренировку из дневника подопечного?', 'trWfDelGo', a); },
+    trWfDelGo: function (a) { trWfDelete(+a); },
     trCommunity: function () {
-        /* ссылка — env GYM_TG_GROUP_URL или файл social-tg.txt (/api/init → tgGroupUrl);
-           не задана — честная заглушка вместо битой ссылки */
-        if (TR.tgGroup) {
-            if (tg && tg.openLink) tg.openLink(TR.tgGroup);
-            else window.open(TR.tgGroup, '_blank');
-            return;
+        /* «Сообщество» — TG-группа сообщества (env GYM_TG_GROUP_URL / social-tg.txt);
+           не настроена — мягкая заглушка-тост (строка остаётся на месте) */
+        const url = TR.tgGroup || '';
+        if (url) {
+            if (tg && tg.openLink) tg.openLink(url);
+            else window.open(url, '_blank');
+        } else {
+            toast('Сообщество скоро откроется — следите за новостями');
         }
-        toast('Сообщество скоро — ссылку добавим в обновлении');
-    },
-    trSpecChip: function (a) {
-        const i = TR.fspecs.indexOf(a);
-        if (i >= 0) TR.fspecs.splice(i, 1);
-        else TR.fspecs.push(a);
-        refreshTrSpecChips();
-        trSearchSoon();
-    },
-    trReset: function () {
-        TR.q = '';
-        TR.fspecs = [];
-        const q = document.getElementById('trQ');
-        if (q) q.value = '';
-        refreshTrSpecChips();
-        trSearchDo();
-    },
-    trRetry: function () { trSearchDo(); },
-    trOpenCard: function (a) { TR.view = +a; render(); },
-    trBack: function () { TR.view = 0; render(); },
-    trEdit: function () { trInitDraft(null); ACTIONS.switchTab('profile'); }
+    }
     /* [UX-T43] тогл полноэкранного режима удалён вместе с самим режимом (решение владельца 20.11) */
 };
 
@@ -1921,9 +1897,11 @@ function render() {
         [UX-T23] у завершённой из истории — свой backbar: 🗑 Удалить c confirm /
         ↻ Повторить (newRepeatFrom, НЕ prime) / ← Назад (автосейв-выход) */
     const bw = (!settingsOpen && tab === 'history' && viewWid) ? findW(viewWid) : null;
+    /* [TRN v6] подопечный не удаляет тренировку «от тренера» (ведение — у тренера) */
+    const bwDel = !(bw && bw.author === 'trainer');
     if (bw && !bw.finished) {
         h += '<div class="backbar"><div class="ab-row">' +
-            '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' +
+            (bwDel ? '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' : '') +
             '<button class="btn prime" data-act="finishWorkout" data-a="' + bw.id + '">✓ Завершить</button>' +
             '<button class="btn sec icbtn bb-back" data-act="closeHistory" title="Назад" aria-label="Назад">' + ICONS.back + '<span>Назад</span></button>' +
             '</div></div>';
@@ -1931,7 +1909,7 @@ function render() {
     }
     if (bw && bw.finished) {
         h += '<div class="backbar"><div class="ab-row">' +
-            '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' +
+            (bwDel ? '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' : '') +
             '<button class="btn sec icbtn" data-act="newRepeatFrom" data-a="' + bw.id + '" title="Повторить" aria-label="Повторить">' + ICONS.repeat + '<span>Повторить</span></button>' +
             '<button class="btn sec icbtn bb-back" data-act="closeHistory" title="Назад" aria-label="Назад">' + ICONS.back + '<span>Назад</span></button>' +
             '</div></div>';
@@ -2066,15 +2044,17 @@ function topbarHtml() {
        шестерёнка справа — пара [ 📅 ][ ⚙ ] всегда в одном месте [§3.2] */
     const calBtn = !viewWid ?
         '<button class="tb-user" data-act="openCal" title="Календарь" aria-label="Календарь">' + ICONS.calendar + '</button>' : '';
+    /* [TRN v6 §9.4] кнопка «Подопечные» вверху (перед календарём) — только в режиме
+       тренера: список подопечных, тап — ведение */
+    const stBtn = (trModeOn() && !viewWid) ?
+        '<button class="tb-user" data-act="trStudents" title="Подопечные" aria-label="Подопечные">👥</button>' : '';
     /* [ONB-T4] пара [ 📅 ][ ⚙ ] обёрнута в .tbpair (носитель подсветки, ред. 5);
        на шаге 3 topbar поднят (tut-lift), чтобы затемнение накрыло нижнюю панель */
     const tutPairSpot = (tutOpen && tutStep === 2) ? '<span class="spot wrap pair" aria-hidden="true"></span>' : '';
     return '<div class="topbar' + (tutOpen && tutStep === 2 ? ' tut-lift' : '') + '">' +
         backBtn +
-        /* [TRN-S1 restore] заголовок вкладки «Тренер» — «GymHelper · Тренер» (брендованный
-           формат подэкрана batch2; остальные вкладки — плоские имена, как на main) */
-        '<span class="tb-title">' + (tab === 'coach' ? 'GymHelper · Тренер' : (names[tab] || 'История')) + '</span>' +
-        '<span class="tbpair">' + calBtn +
+        '<span class="tb-title">' + (tab === 'coach' ? 'Подопечные' : (names[tab] || 'История')) + '</span>' +
+        '<span class="tbpair">' + stBtn + calBtn +
         '<button class="tb-user" data-act="openSettings" title="Настройки" aria-label="Настройки">' + ICONS.gear + '</button>' +
         tutPairSpot + '</span></div>';
 }
@@ -2153,10 +2133,12 @@ function previewCard(w) {
     const p = G.profile;
     const res = p && p.weight > 0 ? calcWorkoutKcal(p, w) : null;
     let h = '<div class="pcard' + (w.finished ? '' : ' glow') + '" data-act="openHistory" data-a="' + w.id + '">';
+    /* [TRN v6 §9.3] тренировки «от тренера» — бейдж авторства рядом с датой */
+    const trBadge = w.author === 'trainer' ? '<span class="pc-pill acc">🧑‍🏫 от тренера</span>' : '';
     /* [UX-T20] иконка времени суток из строки даты убрана — дата осталась текстом */
     h += '<div class="pc-daterow">' +
         '<span class="pc-date">' + esc(hasTitle ? String(w.title).split('\n')[0].trim() : dateStr) + '</span>' +
-        (w.finished ? '' : '<span class="pc-pill">⚫ идёт</span>') + '</div>';
+        (w.finished ? '' : '<span class="pc-pill">⚫ идёт</span>') + trBadge + '</div>';
     h += '<div class="pc-dow">' + rightTop + '</div>';
     h += '<div class="pc-main">';
     if (!show.length) h += '<div class="pc-ex">Без упражнений</div>';
@@ -2182,9 +2164,19 @@ function renderHistoryTab() {
             return workoutCard(w);
         }
     }
-    const fin = G.workouts.filter(w => w.finished).slice().reverse();
-    const act = activeW();
+    /* [TRN v6 §8] модель добра: записи «от тренера» скрыты, пока тренер не дал добро
+       (none); при view/view_edit — видны (бейдж «от тренера»); у подопечного без
+       связки тренерских записей нет */
+    const myLink = trMyLink();
+    const hideTr = !!myLink && (myLink.access || 'none') === 'none';
+    const isTr = w => w.author === 'trainer';
+    let hiddenCnt = 0;
+    if (hideTr) hiddenCnt = G.workouts.filter(w => isTr(w)).length;
+    const fin = G.workouts.filter(w => w.finished && !(hideTr && isTr(w))).slice().reverse();
+    const actRaw = activeW();
+    const act = (actRaw && hideTr && isTr(actRaw)) ? null : actRaw;
     if (!fin.length && !act) {
+        if (hiddenCnt > 0) return trHiddenPlaceholder(myLink);
         /* [ONB-S6] вторичная точка входа импорта (Э9): плашка видна только пока история
            пуста — после импорта исчезает естественно, флаг не нужен (§В.1) */
         return '<div class="card hero"><p class="t1">Пока пусто 💪</p>' +
@@ -2194,11 +2186,20 @@ function renderHistoryTab() {
             '<p class="meta">Импортируйте историю из Strong — тренировки приедут с датами и подходами.</p>' +
             '<div class="btnrow"><button class="btn prime wide" data-act="openImport">Импортировать CSV</button></div></div>';
     }
-    /* [UX-T31] карточка «Рекорд недели» перенесена во вкладку Статистика */
     let h = '';
+    if (hiddenCnt > 0) h += trHiddenPlaceholder(myLink);
     if (act) h += previewCard(act);
     for (const w of fin) h += previewCard(w);
     return h;
+}
+/* «Записи тренера скрыты» (§8 v6, Э-9): состояния скрыто / запрос отправлен */
+function trHiddenPlaceholder(myLink) {
+    const requested = !!(myLink && myLink.accessRequested);
+    let h = '<div class="card"><p class="t1">Записи тренера скрыты</p>' +
+        '<p class="muted">Тренер ведёт ваши тренировки. Для отображения ваших тренировок — запросите у тренера.</p>';
+    if (requested) h += '<p class="meta">Запрос отправлен — ждём добро тренера ⏳</p>';
+    else h += '<div class="btnrow"><button class="btn sec wide" data-act="trAccessRequest">Запросить у тренера</button></div>';
+    return h + '</div>';
 }
 function openHistory(id) {
     editSnap = JSON.stringify(G);
@@ -2908,6 +2909,13 @@ function yearMonthHtml(y, m, byDate, todayIso) {
 /* ---------- карточка тренировки ---------- */
 function workoutCard(w) {
     const lines = titleLines(w);
+    /* [TRN v6 §9.3] тренировка «от тренера»: состав ведёт тренер — подопечному замок
+       (название/время/упражнения); при добре view_edit подопечный логирует подходы
+       (записи), при view — read-only. Свои тренировки (без author) — как раньше */
+    const trAuth = w.author === 'trainer';
+    const acc = trMyAccess();
+    const canLog = !trAuth || acc === 'view_edit';  /* подходы: свои — да; «от тренера» — при view_edit */
+    const canEdit = !trAuth;                         /* состав/название/время — только тренер */
     /* [ONB-T4] шаг 2: карточка поднята (tut-lift), чтобы затемнение спотлайта
        накрыло шапку и нижнюю панель (ред. 5) */
     let h = '<div class="card' + (tutOpen && tutStep === 1 ? ' tut-lift' : '') + '" id="w' + w.id + '">';
@@ -2919,10 +2927,11 @@ function workoutCard(w) {
        [UX-T23]: шапка любой карточки — ТОЛЬКО «⏱ Время»: ←/🔁/💾/🗑 убраны, у завершённой
        действия переехали в нижний backbar (Удалить/Повторить/Назад), у активной выход —
        нижняя «← Назад» */
-    h += '<div class="wchead' + (w.finished ? ' fin' : ' act') + '"><div class="wctitles" data-act="titleModal" data-a="' + w.id + '" title="Переименовать тренировку"><p class="t1">' +
-        esc(lines[0]) + '</p></div>' +
+    h += '<div class="wchead' + (w.finished ? ' fin' : ' act') + '"><div class="wctitles"' +
+        (canEdit ? ' data-act="titleModal" data-a="' + w.id + '" title="Переименовать тренировку"' : '') + '><p class="t1">' +
+        esc(lines[0]) + (trAuth ? ' <span class="tr-mini acc">от тренера</span>' : '') + '</p></div>' +
         '<div class="wcicons">' +
-        '<button class="barebtn" data-act="timeModal" data-a="' + w.id + '" title="Время">' + ICONS.timer + '</button>' +
+        (canEdit ? '<button class="barebtn" data-act="timeModal" data-a="' + w.id + '" title="Время">' + ICONS.timer + '</button>' : '') +
         '</div></div>';
     if (w.started) {
         const sT = String(w.started).slice(11, 16);
@@ -2955,28 +2964,22 @@ function workoutCard(w) {
     exs.forEach((e, ei) => {
         const c = findCatalog(e.name);
         /* тап по названию упражнения — переименование; корзина — удаление упражнения;
-           тап по записи — редактирование (удаление — из окна редактирования);
-           [UX-T35] «+ Добавить подход» — тонкая пилюля на всю ширину плитки под списком
-           подходов (плюсик из шапки [UX-T22] убран); у завершённой пилюли нет —
-           только просмотр [UX-B6];
-           [UX-T32] в шапке упражнения фото-миниатюра из каталога (если есть img,
-           та же .exthumb-логика, что в Технике), «свои»/без img — прежняя иконка */
-        h += '<div class="expill"><div class="exhead" data-act="renameExercise" data-a="' + w.id + '" data-b="' + ei + '">' + (c ? exVisual(c) : ico('custom')) +
+            [TRN v6 §9.3] у тренировки «от тренера» состав ведёт тренер: подопечному —
+            без переименования/удаления (замок); подходы — по добру view_edit */
+        h += '<div class="expill"><div class="exhead"' + (canEdit ? ' data-act="renameExercise" data-a="' + w.id + '" data-b="' + ei + '"' : '') + '>' + (c ? exVisual(c) : ico('custom')) +
             '<span class="exname">' + esc(e.name) + '</span>' +
-            '<button class="barebtn trash-bare" data-act="deleteExercise" data-a="' + w.id + '" data-b="' + ei + '" title="Удалить упражнение">' + ICONS.trash + '</button>' +
+            (canEdit ? '<button class="barebtn trash-bare" data-act="deleteExercise" data-a="' + w.id + '" data-b="' + ei + '" title="Удалить упражнение">' + ICONS.trash + '</button>' : '') +
             '</div>';
         const prSi = prChipSetIdx(w, e);
         e.sets.forEach((s, si) => {
-            h += '<div class="entry" data-act="openEntryModal" data-a="' + w.id + '" data-b="' + ei + '" data-c="' + si + '">' +
+            h += '<div class="entry"' + (canLog ? ' data-act="openEntryModal" data-a="' + w.id + '" data-b="' + ei + '" data-c="' + si + '"' : '') + '>' +
                 '<span class="rectext">' + esc(entryLine(s)) + '</span>' +
                 (si === prSi ? '<span class="prtag">🏆 ' + Math.round(e1rmOf(s)) + '</span>' : '') +
                 '</div>';
         });
         /* [UX-T35] пилюля «Добавить подход» — последняя точка плитки, замыкает список;
-           та же модалка «Новая запись», что у старого «+» (вес прошлого подхода
-           подставляется [UX-T12]); рендер и при 0 подходов — единственный путь первого;
-           [ONB-T4] шаг 2: подсветка ВЛОЖЕНА в реальную пилюлю первого упражнения (ред. 5) */
-        if (!w.finished) {
+            [TRN v6] у «от тренера» подходы добавляются при добре view_edit (canLog) */
+        if (!w.finished && canLog) {
             h += '<button class="ex-addset" data-act="openEntryModal" data-a="' + w.id + '" data-b="' + ei + '" data-c="-1" title="Добавить подход" aria-label="Добавить подход">' + ICONS.plusThin +
                 'Добавить подход' +
                 (tutOpen && tutStep === 1 && ei === 0 ? '<span class="spot wrap box" aria-hidden="true"></span>' : '') + '</button>';
@@ -3603,10 +3606,9 @@ function renderTechTab() {
        [UX-T23] topbar-стрелка (goBack) убрана — возврат к списку через «←»
        в topbar (techBack, эталон tb-user) */
     let h = '<div class="card"><div class="exhead"><p class="t1">📖 Техника упражнений</p></div>' +
-        /* [TRN-T3] инфо-кнопка «Найти тренера» (#52, §6.1): техника рекомендательна —
-           прямой сценарий «посмотрел технику → понял, что нужен тренер» */
+        /* [TRN v6] инфо-кнопка «Найти тренера» удалена вместе с поиском (v2: точки
+           входа поисковой дисковери не реализуются; рекомендация — текстом) */
         '<div class="hint"><span class="hico">🧑‍🏫</span><span>Техника носит рекомендательный характер. При травмах и ограничениях здоровья нагрузки лучше подобрать со специалистом.</span></div>' +
-        '<div class="btnrow"><button class="btn sec wide" data-act="trFind">🧑‍🏫 Найти тренера</button></div>' +
         '<div class="searchbox"><input id="techQ" type="text" placeholder="Поиск упражнения..." value="' + esc(TECH.q) + '"></div>' +
         techChipsHtml() + '</div>';
     h += '<div id="techList">' + techResultsHtml() + '</div>';
@@ -4058,62 +4060,37 @@ function e1rmCardHtml(byEx) {
    T3: поиск тренера (таб «Тренер»: город/зал + чипы, только verified, §6) и детальная
    карточка (без контакта — решение №5; кнопка заявки — каркас до [TRN-T4]).
    Новые тексты — на «Вы» (решение 12.11 №1). */
+/* ============ [TRN-S1 v6] «Тренер — минимум» ============
+   Карточка v4: имя/специализация/о себе — активна сразу, без верификации (§5.3 v4).
+   Связка — ТОЛЬКО код приглашения + анкета подопечного (§7.2а); поиск/заявки отложены.
+   Модель добра (§8 v6): подопечный по умолчанию не видит записей тренера; тренер даёт
+   добро на просмотр и/или +редактирование; отзыв немедленный.
+   Ведение (§9): тренер создаёт/дополняет тренировки подопечного — save-student,
+   author="trainer"; подопечный логирует результаты, состав ведёт тренер. */
 const TR = {
-    me: null,          /* ответ /api/social/me: card, linksAsTrainer/Student, requests, myRequest, inviteCode, grantLog */
+    me: null,            /* /api/social/me: card, linksAsTrainer/Student, inviteCode */
     loaded: false,
-    open: false,       /* форма карточки развёрнута (аккордеон в Профиле, §5.1) */
-    specs: [],         /* черновик чипов формы */
-    cap: 5,            /* черновик лимита подопечных */
-    av: true,          /* черновик тогла аватара */
-    slots: { ach: 2, edu: 2, sched: 2 }, /* видимые слоты списков формы (остальные открывает «＋») */
-    q: '',             /* поиск: город или зал */
-    fspecs: [],        /* поиск: выбранные специализации */
-    results: null,     /* результаты поиска */
-    done: false,       /* поиск выполнялся хоть раз (выбор заглушки) */
-    err: false,        /* последняя ошибка сети поиска */
-    ageErr: false,     /* поиск отклонён 18+ гейтом (возрастная плашка — микро ревью) */
-    view: 0,           /* userId открытой детальной карточки тренера */
-    tgGroup: '',       /* [TRN-T6] ссылка на открытую TG-группу (env GYM_TG_GROUP_URL / social-tg.txt) */
-    applySent: {},     /* [TRN-T4] заявки, отправленные в этой сессии (мгновенный UI до перезагрузки me) */
-    codeOpen: false,   /* «У меня есть код» раскрыт */
-    studentsOpen: false, /* таб «Тренер» в режиме «Мои подопечные» (§9.1) */
-    studentView: 0,    /* [TRN-T5] userId открытой карточки подопечного */
-    studentDetail: null, /* ответ /api/social/student (агрегаты по грантам) */
-    grantBusy: false   /* защита от двойного тогла гранта во время POST */
+    cardOpen: false,     /* форма карточки тренера развёрнута (аккордеон Профиль) */
+    codeOpen: false,     /* блок кода приглашения показан (тренер) */
+    anketaOpen: false,   /* анкета «Добавить тренера» развёрнута (подопечный) */
+    anketaName: '',      /* «Твое имя» — живёт при сворачивании/ошибках */
+    studentsOpen: false, /* подэкран «Подопечные» */
+    studentView: 0,      /* userId подопечного в ведении */
+    student: null,       /* ответ /api/social/student-data (дневник подопечного) */
+    cnt: {},             /* количество тренировок по подопечным (для списка) */
+    wf: null             /* черновик тренировки подопечного {id, rows:[{n,w,s,r}]} */
 };
-const TR_SPECS = [
-    ['rehab', 'Реабилитация'], ['loss', 'Похудение'], ['mass', 'Набор массы'],
-    ['comp', 'Соревнования'], ['power', 'Сила'], ['begin', 'Новички и база'],
-    ['mobility', 'Растяжка и мобильность'], ['group', 'Групповые тренировки']
-];
-/* [TRN-T5] гранты — финал владельца 23.11: ровно 4 (зеркало SocialStore.GRANT_KEYS) */
-const TR_GRANTS = ['progress', 'goals', 'bodyMetrics', 'kcal'];
-function trGrantLabel(k) {
-    if (k === 'progress') return 'Прогресс тренировок';
-    if (k === 'goals') return 'Цели';
-    if (k === 'bodyMetrics') return 'Вес и рост';
-    if (k === 'kcal') return 'Ккал';
-    return k;
-}
-/* подсказка §8.1: не абстрактные «данные», а что именно увидит тренер */
-function trGrantDesc(k) {
-    if (k === 'progress') return 'За 30 дней: количество тренировок, объём, последний рекорд';
-    if (k === 'goals') return 'Название, срок и процент прогресса';
-    if (k === 'bodyMetrics') return 'Текущие значения профиля';
-    if (k === 'kcal') return 'Расход от тренировок';
-    return '';
-}
-function trInitials(name) {
-    return String(name || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0] || ''; }).join('').toUpperCase();
-}
-function trDateRu(iso) {
-    const s = String(iso || '');
-    return s.length >= 10 ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : s;
-}
-function trVolumeTxt(kg) {
-    return kg >= 1000 ? (kg / 1000).toFixed(1).replace('.', ',') + ' т' : Math.round(kg) + ' кг';
-}
 function trMe() { return TR.me || {}; }
+function trModeOn() {
+    const c = trMe().card;
+    return !!(c && c.status !== 'hidden');
+}
+function trMyLink() { return (trMe().linksAsStudent || [])[0] || null; }
+/* доступ подопечного к записям тренера (§8 v6): 'none'|'view'|'view_edit'; null — связки нет */
+function trMyAccess() {
+    const l = trMyLink();
+    return l ? (l.access || 'none') : null;
+}
 function trMyId() {
     /* [APP-S1×TRN] токен-режим: свой id — из AUTH.id (userId из /api/init|register|login);
        Telegram-путь — initDataUnsafe, как было */
@@ -4126,15 +4103,47 @@ function trMyId() {
 function trAgeOk() {
     return G.profile ? ageOf(G.profile) >= 18 : false;
 }
-function trBadge(status) {
-    if (status === 'verified') return '<span class="tr-badge ok">✔ Подтверждён</span>';
-    if (status === 'pending') return '<span class="tr-badge wait">⏳ На проверке</span>';
-    if (status === 'rejected') return '<span class="tr-badge err">✖ Отклонена</span>';
-    return '<span class="tr-badge">Черновик</span>';
+/* имя из Telegram (для дефолта карточки тренера и кнопки анкеты); '' — недоступно */
+function trTgName() {
+    const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+    return u ? ((u.first_name || '') + ' ' + (u.last_name || '')).trim() : '';
 }
-function trSpecName(id) {
-    const f = TR_SPECS.find(s => s[0] === id);
-    return f ? f[1] : String(id || '');
+/* «скрыты / запрос отправлен / просмотр / просмотр + редактирование» (§8 v6) */
+function trAccessRu(l) {
+    const a = l.access || 'none';
+    if (a === 'view_edit') return 'просмотр + редактирование';
+    if (a === 'view') return 'просмотр';
+    return l.accessRequested ? 'запрос отправлен — ждём добро тренера' : 'скрыты (по умолчанию)';
+}
+function trInitials(name) {
+    const s = String(name || '').trim();
+    return s ? s.slice(0, 1).toUpperCase() : '?';
+}
+function trDateRu(iso) {
+    const s = String(iso || '');
+    return s.length >= 10 ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4) : s;
+}
+/* «Сохранить» карточки v4: POST card; активна сразу (§5.3 v4) */
+async function trCardSave() {
+    const v = function (id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const displayName = v('trName');
+    const spec = v('trSpec');
+    const bio = v('trBio');
+    if (!displayName) { toast('Укажите отображаемое имя', true); return; }
+    if (!spec) { toast('Укажите специализацию', true); return; }
+    try {
+        const r = await fetch('/api/social/card', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, card: { displayName: displayName, spec: spec, bio: bio } }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (!j.ok) { toast('Не удалось сохранить карточку', true); return; }
+        TR.me = TR.me || {};
+        TR.me.card = j.card;
+        TR.cardOpen = false;
+        toast('Карточка сохранена — режим тренера активен');
+        trLoad();
+        render();
+    } catch (e) { toast('Нет связи с сервером', true); }
 }
 async function trLoad() {
     /* [APP-S1×TRN] соцслой живёт в обоих режимах: Telegram (initData) и web-аккаунт
@@ -4146,276 +4155,188 @@ async function trLoad() {
         if (j.ok) {
             TR.me = j;
             TR.loaded = true;
-            /* [TRN-T4] связка исчезла (разрыв/отклонение) — выходим из режимов студентов */
+            /* связка исчезла (разрыв в другом окне) — выходим из режимов тренера */
             if (!(TR.me.linksAsTrainer || []).length) {
                 if (TR.studentsOpen) TR.studentsOpen = false;
-                if (TR.studentView) { TR.studentView = 0; TR.studentDetail = null; }
+                if (TR.studentView) { TR.studentView = 0; TR.student = null; }
             }
-            if (tab === 'profile' || tab === 'coach') render();
+            /* [TRN v6] открытую анкету «Добавить тренера» догрузка me не перерисовывает —
+               незаполненные поля не сбрасываются; «Применить» сам вызовет trLoad */
+            if (tab === 'profile' || tab === 'coach' || tab === 'history') { if (!TR.anketaOpen) render(); }
         }
     } catch (e) { /* оффлайн: догрузим при следующем действии */ }
 }
-/* сбор полей формы из DOM → payload карточки; лимиты §5.2 дублирует сервер */
-function trCollect() {
-    const v = function (id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
-    const list = function (pfx, n) {
-        const out = [];
-        for (let i = 0; i < n; i++) { const s = v(pfx + i); if (s) out.push(s); }
-        return out;
-    };
-    const years = parseInt(v('trYears'), 10);
-    return {
-        displayName: v('trName'),
-        bio: v('trBio'),
-        specs: TR.specs.slice(),
-        city: v('trCity'),
-        gyms: v('trGyms'),
-        years: isNaN(years) ? 0 : Math.max(0, Math.min(years, 60)),
-        achievements: list('trAch', 5),
-        education: list('trEdu', 5),
-        schedule: list('trSched', 3),
-        cap: TR.cap,
-        useTgAvatar: TR.av
-    };
-}
-async function trSaveCard(submit) {
-    const card = trCollect();
-    if (!card.displayName) { toast('Укажите отображаемое имя', true); return; }
-    try {
-        const r = await fetch('/api/social/card', { method: 'POST', headers: authHeaders(),
-            /* [TRN-T2 фикс] enabled:true — при первом включении создаёт серверную карточку
-               (card + enabled без prev), при повторном включении hidden сервер вернёт
-               статус draft по своим правилам (§5.4) */
-            body: JSON.stringify({ initData: INIT, card: card, submit: !!submit, enabled: true }) });
-        let j = {};
-        try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (r.status === 403) {
-            if (j.reason === 'age') toast('Раздел «Тренер» доступен с 18 лет', true);
-            else if (j.reason === 'cooldown') toast('Повторная отправка — через ' + j.retryInDays + ' дн.', true);
-            else toast('Действие недоступно', true);
-            return;
-        }
-        if (!j.ok) { toast('Не удалось сохранить: сервер ответил ' + r.status, true); return; }
-        if (TR.me) TR.me.card = j.card;
-        else TR.me = { card: j.card, linksAsTrainer: [], linksAsStudent: [], requests: [], myRequest: null, inviteCode: null };
-        TR.loaded = true;
-        toast(submit ? 'Карточка отправлена на проверку' : 'Черновик сохранён');
-        render();
-    } catch (e) { toast('Нет связи с сервером', true); }
-}
-async function trLeaveMode() {
-    /* выключение режима (§5.4): скрытие из поиска; связи сохраняются — сервер вернёт warning */
-    try {
-        const r = await fetch('/api/social/card', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, enabled: false }) });
-        const j = await r.json();
-        if (!j.ok) { toast('Не удалось выключить режим: ' + r.status, true); return; }
-        if (TR.me) TR.me.card = j.card;
-        TR.open = false;
-        if (j.warning) toast(j.warning, true);
-        else toast('Режим тренера выключен');
-        render();
-    } catch (e) { toast('Нет связи с сервером', true); }
-}
-function trInitDraft(card) {
-    card = card || trMe().card || {};
-    TR.open = true;
-    TR.specs = (card.specs || []).slice();
-    TR.cap = card.cap || 5;
-    TR.av = card.useTgAvatar !== false;
-    TR.slots = { ach: 2, edu: 2, sched: 2 };
-}
+/* карточка «🧑‍🏫 Тренер» на Профиле (Э-1 v6) */
 function trProfileCardHtml() {
     const card = trMe().card;
-    const hidden = card && card.status === 'hidden';
-    const on = !!(card && !hidden);
-    const haveTrainer = (trMe().linksAsStudent || []).length > 0;
+    const on = trCardActive();
     let h = '<div class="card"><p class="t1">🧑‍🏫 Тренер</p>';
     if (!trAgeOk()) {
         /* 18+ (решение 12.11 №12): тогл виден, включение отклоняется с подсказкой */
         h += '<div class="setrow"><span class="lbl"><b>Я тренер</b>' +
             '<span>Раздел доступен с 18 лет. Укажите дату рождения выше — она не публикуется.</span></span>' +
             swToggleHtml(false, 'trToggleMinor', null, 'Я тренер') + '</div>';
-        return h + '<div class="hr"></div>' + trMyTrainerHtml() + trFindRow() + trCommunityRow() + trCodeRow() + '</div>';
+        return h + '<div class="hr"></div>' + trMyTrainerHtml() + trCommunityRow() + '</div>';
     }
     if (!on) {
-        if (TR.open) {
-            /* [TRN-T2 фикс] тогл раскрыл форму (§5.1, макет Э-2): для первого включения —
-               пустой черновик (серверной карточки ещё нет, card:null), для повторного
-               включения hidden — форма с сохранённым контентом (правка hidden → draft,
-               серверные правила статусов); сохранение шлёт enabled:true и создаёт/возвращает
-               серверную карточку */
-            h += '<div class="trhead"><span class="lbl"><b>Режим тренера</b><span>'
-                + (hidden ? 'Карточка была выключена — проверьте данные и отправьте заново'
-                    : 'Новая карточка — заполните и сохраните')
-                + '</span></span>' + trBadge('draft') + '</div>';
-            h += trFormHtml(hidden ? card : { status: 'draft' });
+        h += '<div class="setrow"><span class="lbl"><b>Я тренер</b>' +
+            '<span>Включите, чтобы вести тренировки подопечных. Карточка активна сразу.</span></span>' +
+            swToggleHtml(false, 'trToggle', null, 'Я тренер') + '</div>';
+        /* подопечный: анкета + код тренера (§7.2а v4, Э-3/Э-4) */
+        h += '<div class="hr"></div>' + trAnketaHtml();
+    } else {
+        h += '<div class="trhead"><span class="lbl"><b>Режим тренера</b><span>Карточка активна — вы ведёте тренировки подопечных</span></span></div>';
+        if (TR.cardOpen) {
+            h += trCardFormHtml(card);
         } else {
-            h += '<div class="setrow"><span class="lbl"><b>Я тренер</b>' +
-                '<span>Включите, чтобы создать публичную карточку тренера. В поиске карточка появится только после подтверждения владельцем.</span></span>' +
-                swToggleHtml(false, 'trToggle', null, 'Я тренер') + '</div>';
-            if (hidden) h += '<p class="meta">Режим был выключен — включите тогл и отправьте карточку на проверку заново.</p>';
+            h += '<div class="btnrow"><button class="btn sec wide" data-act="trCardOpen">✏️ Карточка тренера</button></div>';
         }
-        return h + '<div class="hr"></div>' + trMyTrainerHtml() + trFindRow() + trCommunityRow() + trCodeRow() + '</div>';
+        const stCnt = (trMe().linksAsTrainer || []).length;
+        h += '<div class="hr"></div><button class="arow" data-act="trStudents"><span class="aico">👥</span>Подопечные' +
+            (stCnt ? '<span class="newpill">' + stCnt + '</span>' : '') +
+            '<span class="chevr">' + ICONS.chevR + '</span></button>';
+        h += '<div class="hr"></div><button class="arow" data-act="trLeave"><span class="aico">🔒</span>Выключить режим' +
+            '<span class="chevr">' + ICONS.chevR + '</span></button>' +
+            (stCnt ? '<p class="meta">Подопечные (' + stCnt + ') останутся связанными — вернутся при включении режима.</p>' : '');
     }
-    /* режим включён: статус + форма (аккордеон, §5.1) */
-    const st = card.status;
-    h += '<div class="trhead"><span class="lbl"><b>Режим тренера</b>';
-    if (st === 'pending') h += '<span>Карточка подана на проверку</span>';
-    else if (st === 'verified') h += '<span>Карточка опубликована в поиске</span>';
-    else if (st === 'rejected') h += '<span>Карточка отклонена владельцем</span>';
-    else h += '<span>Черновик карточки</span>';
-    h += '</span>' + trBadge(st) + '</div>';
-    if (st === 'rejected' && card.statusNote) h += '<p class="meta">Причина: ' + esc(card.statusNote) + '</p>';
-    const left = trCooldownLeft(card);
-    if (st === 'rejected' && left > 0) h += '<p class="meta">Повторная отправка — через ' + left + ' ' + trDayWord(left) + '.</p>';
-    if (TR.open) h += '<div class="hr"></div>' + trFormHtml(card);
-    else h += '<div class="btnrow"><button class="btn sec wide" data-act="trOpen">✏️ Карточка тренера</button></div>';
-    h += '<div class="hr"></div>' + trMyTrainerHtml();
-    /* [TRN-T4] «Мои подопечные» (§9.1 базово) — список и код приглашения на вкладке «Тренер» */
-    const stCnt = (trMe().linksAsTrainer || []).length;
-    h += '<button class="arow" data-act="trStudents"><span class="aico">👥</span>Мои подопечные' +
-        (stCnt ? '<span class="newpill">' + stCnt + '</span>' : '') +
-        '<span class="chevr">' + ICONS.chevR + '</span></button>';
-    /* [TRN-T4] одноразовый код приглашения (§7.2) */
-    h += '<button class="arow" data-act="trInviteOpen"><span class="aico">🎟</span>Код приглашения' +
-        '<span class="chevr">' + ICONS.chevR + '</span></button>';
-    h += '<div class="hr"></div>' + trFindRow() + trCommunityRow() + trCodeRow();
-    h += '<div class="hr"></div><button class="arow" data-act="trLeave"><span class="aico">🔒</span>Выключить режим' +
-        '<span class="chevr">' + ICONS.chevR + '</span></button>';
-    if (stCnt) {
-        h += '<p class="meta">Подопечные (' + stCnt + ') останутся связанными — разорвать связи можно после выключения.</p>';
-    }
-    return h + '</div>';
+    h += '<div class="hr"></div>' + trMyTrainerHtml() + trCommunityRow() + '</div>';
+    return h;
 }
-/* [TRN-T5] блок «Мой тренер» (§8.1): гранты-тоглы, журнал согласий, разрыв связи */
+/* режим карточки: включается и черновиком-формой до первого сохранения (§5.1 аккордеон) */
+function trCardActive() {
+    const c = trMe().card;
+    return TR.cardOpen || !!(c && c.status !== 'hidden');
+}
+/* форма карточки v4 (§5.2): имя / специализация / о себе; одна кнопка «Сохранить» */
+function trCardFormHtml(card) {
+    card = card || {};
+    return '<div class="hr"></div>' +
+        '<div class="flabel" style="margin-top:0;">Отображаемое имя</div>' +
+        '<input id="trName" maxlength="40" value="' + escAttr(card.displayName || trTgName()) + '" placeholder="Как Вас видит подопечный">' +
+        '<div class="flabel">Специализация</div>' +
+        '<input id="trSpec" maxlength="60" value="' + escAttr(card.spec || '') + '" placeholder="Например: реабилитация и восстановление">' +
+        '<div class="flabel">О себе</div>' +
+        '<textarea id="trBio" maxlength="300" rows="3" placeholder="Коротко: чем занимаетесь, подход">' + esc(card.bio || '') + '</textarea>' +
+        '<div class="btnrow"><button class="btn prime wide" data-act="trCardSave">Сохранить</button></div>';
+}
+/* анкета подопечного (§7.2а v4, Э-4): имя (+TG), цель, пожелания, код тренера */
+function trAnketaHtml() {
+    if (!TR.anketaOpen) {
+        return '<button class="arow" data-act="trAnketaOpen"><span class="aico">➕</span>Добавить тренера' +
+            '<span class="chevr">' + ICONS.chevR + '</span></button>';
+    }
+    const hasTgName = !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user &&
+        ((tg.initDataUnsafe.user.first_name || '') + (tg.initDataUnsafe.user.last_name || '')).trim());
+    return '<div class="hr"></div><div class="flabel" style="margin-top:0;">Добавить тренера</div>' +
+        '<div class="flabel">Твое имя</div>' +
+        '<div class="prow"><div class="pf" style="flex:2 1 120px;"><input id="trAnkName" maxlength="40" value="' + escAttr(TR.anketaName) + '"></div>' +
+        (hasTgName ? '<button class="btn pfsave" data-act="trNameFromTg">Из Telegram</button>' : '') + '</div>' +
+        '<div class="flabel">Цель тренировок</div>' +
+        '<input id="trAnkGoal" maxlength="80" placeholder="Например: вернуться к бегу после травмы">' +
+        '<div class="flabel">Пожелания и особенности здоровья</div>' +
+        '<textarea id="trAnkHealth" maxlength="300" rows="3" placeholder="По желанию — это видит только ваш тренер"></textarea>' +
+        '<div class="flabel">Код тренера</div>' +
+        '<div class="prow"><div class="pf" style="flex:2 1 120px;"><input id="trAnkCode" maxlength="6" style="text-transform:uppercase;" placeholder="6 символов"></div>' +
+        '<button class="btn pfsave" data-act="trCodeApply">Применить</button></div>' +
+        '<p class="meta">Код даёт тренер. Связка создаётся сразу; записи тренера будут скрыты, пока он не даст добро.</p>';
+}
+/* блок «Мой тренер» (§8 v6): имя/специализация, статус добра, запрос/разрыв */
 function trMyTrainerHtml() {
-    const l = (trMe().linksAsStudent || [])[0];
+    const l = trMyLink();
     if (!l) return '';
-    const grants = l.grants || {};
     let h = '<div class="hr"></div><div class="trhead"><span class="lbl"><b>Мой тренер</b>' +
-        '<span>' + esc(l.peerName || 'Тренер') + (l.since ? ' · с ' + trDateRu(l.since) : '') + '</span></span></div>';
-    for (const k of TR_GRANTS) {
-        const on = grants[k] === true;
-        h += '<div class="setrow"><span class="lbl"><b>' + trGrantLabel(k) + '</b>' +
-            '<span>' + trGrantDesc(k) + '</span></span>' +
-            swToggleHtml(on, 'trGrant', k, trGrantLabel(k)) + '</div>';
+        '<span>' + esc(l.peerName || 'Тренер') + (l.trainerSpec ? ' · ' + esc(l.trainerSpec) : '') +
+        (l.since ? ' · с ' + trDateRu(l.since) : '') + '</span></span></div>';
+    if (l.studentGoal) h += '<p class="meta">Цель: ' + esc(l.studentGoal) + '</p>';
+    const acc = l.access || 'none';
+    h += '<p class="meta">Записи тренера: ' + esc(trAccessRu(l)) + '</p>';
+    if (acc === 'none' && !l.accessRequested) {
+        h += '<div class="btnrow"><button class="btn sec wide" data-act="trAccessRequest">Запросить у тренера</button></div>';
     }
-    h += '<div class="btnrow"><button class="btn sec" data-act="trGrantAll" data-a="1">Открыть всё</button>' +
-        '<button class="btn sec" data-act="trGrantAll" data-a="0">Закрыть всё</button></div>' +
-        '<p class="meta">Изменения применяются сразу — тренер видит актуальное состояние.</p>';
-    /* [TRN-T4, решение №5] контакт тренера — раскрыт только после связки; username
-       скрыт настройками Telegram — кнопка не рендерится (без заглушек) */
-    if (l.tgUsername) {
-        h += '<div class="btnrow"><button class="btn sec wide" data-act="trContact" data-a="' + escAttr(l.tgUsername) + '">✉️ Написать в Telegram</button></div>';
-    }
-    const log = trMe().grantLog || [];
-    if (log.length) {
-        h += '<details class="plain"><summary>Журнал согласий<span class="chev">▸</span></summary><div class="ddlist">';
-        for (const e of log.slice(0, 10)) {
-            const ch = e.changes ? Object.keys(e.changes)
-                .map(function (k) { return trGrantLabel(k) + ': ' + (e.changes[k] ? 'вкл' : 'выкл'); }).join(', ') : '';
-            h += '<div class="li"><span>' + esc(trDateRu(e.at) + ' — ' + ch) + '</span></div>';
-        }
-        h += '</div></details>';
+    if (acc === 'view') {
+        h += '<div class="btnrow"><button class="btn sec wide" data-act="trAccessRequest">Запросить + редактирование</button></div>';
     }
     h += '<div class="btnrow"><button class="btn sec wide" data-act="trBreakAsk" data-a="' + l.trainer + '">Разорвать связь</button></div>';
     return h;
 }
-/* [TRN-T4] строка/форма «У меня есть код» — только если тренера ещё нет (§7.4) */
-function trCodeRow() {
-    if (haveTrainerNow()) return '';
-    if (!TR.codeOpen) {
-        return '<button class="arow" data-act="trCodeOpen"><span class="aico">🎟</span>У меня есть код' +
-            '<span class="chevr">' + ICONS.chevR + '</span></button>';
-    }
-    return '<div class="tr-codewrap"><div class="flabel">Код приглашения тренера</div>' +
-        '<div class="prow"><div class="pf"><input id="trCodeInput" maxlength="6" placeholder="6 символов" style="text-transform:uppercase;"></div>' +
-        '<button class="btn pfsave" data-act="trCodeApply">Применить</button></div>' +
-        '<p class="meta">Связка создаётся сразу — код это заранее данное тренером согласие.</p>' +
-        '<button class="barebtn" data-act="trCodeClose" style="margin-top:4px;">Скрыть</button></div>';
+function trCommunityRow() {
+    /* «Сообщество» — Telegram-группа (env GYM_TG_GROUP_URL / social-tg.txt) */
+    return '<button class="arow" data-act="trCommunity"><span class="aico">💬</span>' +
+        '<span style="flex:1;min-width:0;">Сообщество<span class="tr-sub">Чат единомышленников в Telegram</span></span>' +
+        '<span class="chevr">' + ICONS.chevR + '</span></button>';
 }
 function haveTrainerNow() {
     return (trMe().linksAsStudent || []).length > 0;
 }
-/* ============ [TRN-T4] связка: заявка, код, разрыв; [TRN-T5] гранты/подопечные ============ */
-
-/* заявка в подопечные — модалка §6.3 с комментарием ≤200 (сохраняется в SocialRequest) */
-function trApplyStartModal(trainerId) {
-    PENDING = { fn: 'trApplySend', id: trainerId };
-    openModal('<p class="mtitle">Заявка в подопечные</p>' +
-        '<textarea id="trApplyComment" maxlength="200" rows="3" placeholder="Расскажите о себе: цель, опыт, ограничения здоровья…"></textarea>' +
-        '<p class="meta">Тренер увидит комментарий и решит. Заявка висит 14 дней.</p>' +
-        '<div class="btnrow"><button class="btn prime wide" data-act="trApplySend">📤 Отправить заявку</button>' +
-        '<button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
-}
-async function trApplySend() {
-    const el = document.getElementById('trApplyComment');
-    const comment = el ? el.value.trim() : '';
-    const trainerId = PENDING ? +PENDING.id : 0;
-    closeModal();
-    if (!trainerId) return;
+/* ============ связка: анкета+код; разрыв ============ */
+async function trCodeApply() {
+    const g = function (id) { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const name = g('trAnkName');
+    const goal = g('trAnkGoal');
+    const health = g('trAnkHealth');
+    const code = g('trAnkCode').toUpperCase();
+    if (!goal) { toast('Укажите цель тренировок', true); return; }
+    if (code.length !== 6) { toast('Код тренера: 6 символов', true); return; }
+    /* строка согласия (§7.2 v3): peek по коду → имя тренера → подтверждение */
+    let trainerName = 'Тренер';
     try {
-        const r = await fetch('/api/social/apply', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, trainerId: trainerId, comment: comment }) });
-        let j = {};
-        try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) {
-            const rs = j.reason;
-            if (rs === 'hasteacher') toast('У Вас уже есть тренер — один активный тренер в этом обновлении', true);
-            else if (rs === 'cap') toast('Набор закрыт — у тренера лимит подопечных', true);
-            else if (rs === 'request') toast('Заявка уже отправлена', true);
-            else if (rs === 'link') toast('Вы уже связаны с этим тренером', true);
-            else if (rs === 'age') toast('Раздел «Тренер» доступен с 18 лет', true);
-            else toast('Не удалось отправить заявку', true);
+        const rp = await fetch('/api/social/invite', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, action: 'peek', code: code }) });
+        const jp = await rp.json();
+        if (rp.ok && jp.ok && jp.trainerName) trainerName = jp.trainerName;
+        else {
+            toast('Код не найден — проверьте с тренером', true);
             return;
         }
-        TR.applySent[trainerId] = true;
-        toast('Заявка отправлена — тренер получит уведомление');
-        trLoad();
-        render();
-    } catch (e) { toast('Нет связи с сервером', true); }
+    } catch (e) { toast('Нет связи с сервером', true); return; }
+    PENDING = { fn: 'trCodeConfirm', code: code, name: name, goal: goal, health: health, trainerName: trainerName };
+    openModal('<p class="mtitle">Подтвердите связку</p>' +
+        '<p class="msub">Тренер: ' + esc(trainerName) + '</p>' +
+        '<p class="meta">Тренер ' + esc(trainerName) + ' получит доступ к просмотру ваших тренировок.</p>' +
+        (goal ? '<p class="meta">Цель: ' + esc(goal) + '</p>' : '') +
+        '<div class="btnrow"><button class="btn prime wide" data-act="trCodeConfirm">Подтвердить</button>' +
+        '<button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
 }
-/* [TRN-T4] применить код приглашения (§7.2): связка сразу, без стадии заявки */
-async function trCodeApply() {
-    const el = document.getElementById('trCodeInput');
-    const code = el ? el.value.trim().toUpperCase() : '';
-    if (!code) { toast('Введите код', true); return; }
+async function trCodeConfirm() {
+    const p = PENDING;
+    closeModal();
+    if (!p || p.fn !== 'trCodeConfirm') return;
     try {
         const r = await fetch('/api/social/invite', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, action: 'use', code: code }) });
+            body: JSON.stringify({ initData: INIT, action: 'use', code: p.code,
+                name: p.name, goal: p.goal, health: p.health }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
         if (!j.ok) {
-            const rs = j.reason;
-            if (rs === 'hidden') toast('Тренер выключил режим — код не работает', true);
-            else if (rs === 'hasteacher') toast('У Вас уже есть тренер', true);
-            else if (rs === 'cap') toast('Набор закрыт — у тренера лимит подопечных', true);
+            const rs = j.error;
+            if (rs === 'already_linked') toast('У вас уже есть тренер', true);
+            else if (rs === 'self_code') toast('Это ваш собственный код', true);
+            else if (rs === 'mode_off') toast('Тренер выключил режим — код не работает', true);
             else toast('Код не найден или уже использован', true);
             return;
         }
-        TR.codeOpen = false;
+        TR.anketaOpen = false;
+        TR.anketaName = '';
         toast('Готово — тренер добавлен');
         await trLoad();
         render();
     } catch (e) { toast('Нет связи с сервером', true); }
 }
-/* [TRN-T4] разрыв связи §7.5 (обе стороны): гранты умирают со связкой;
-   пуши при разрыве спека §7.5 не предусматривает («мягко») */
+/* разрыв связи §7.5 (обе стороны): доступ умирает со связкой; уведомления — «мягко», без пушей */
 async function trBreak(peerId) {
     try {
         const r = await fetch('/api/social/link', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, action: 'break', userId: peerId }) });
+            body: JSON.stringify({ initData: INIT, action: 'break', peerId: peerId }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
         if (!j.ok) { toast('Не удалось разорвать связь', true); return; }
-        if (TR.studentView === peerId) { TR.studentView = 0; TR.studentDetail = null; }
+        if (TR.studentView === peerId) { TR.studentView = 0; TR.student = null; }
         toast('Связь разорвана');
         await trLoad();
         render();
     } catch (e) { toast('Нет связи с сервером', true); }
 }
-/* [TRN-T4] код приглашения тренера: новый/отозвать (§7.2) */
+/* код приглашения тренера: новый/отозвать (§7.2) */
 async function trInviteAction(action) {
     try {
         const r = await fetch('/api/social/invite', { method: 'POST', headers: authHeaders(),
@@ -4428,400 +4349,270 @@ async function trInviteAction(action) {
         render();
     } catch (e) { toast('Нет связи с сервером', true); }
 }
-/* [TRN-T5] тогл гранта §8.1: немедленно, по журналу согласий на сервере (§13.2) */
-async function trGrantToggle(key, value) {
-    if (TR.grantBusy) return;
-    const l = (trMe().linksAsStudent || [])[0];
-    if (!l) return;
-    TR.grantBusy = true;
+/* доступ подопечного к записям тренера (§8 v6): запрос/отзыв */
+async function trAccessRequest() {
     try {
-        const r = await fetch('/api/social/grants', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, trainerId: l.trainer, grants: { [key]: value } }) });
+        const r = await fetch('/api/social/access-request', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) { toast('Не удалось изменить доступ', true); return; }
-        if (TR.me && TR.me.linksAsStudent[0]) {
-            for (const k of Object.keys(j.grants || {})) TR.me.linksAsStudent[0].grants[k] = j.grants[k];
-        }
-        await trLoad(); /* журнал согласий и актуальные гранты с сервера */
-        render();
-    } catch (e) { toast('Нет связи с сервером', true); } finally { TR.grantBusy = false; }
-}
-/* «Открыть всё»/«Закрыть всё» (§8.2) — один POST всеми известными ключами:
-   сервер пишет в журнал согласий одну запись со всеми изменениями */
-async function trGrantsAll(value) {
-    if (TR.grantBusy) return;
-    const l = (trMe().linksAsStudent || [])[0];
-    if (!l) return;
-    const all = {};
-    for (const k of TR_GRANTS) all[k] = value;
-    TR.grantBusy = true;
-    try {
-        const r = await fetch('/api/social/grants', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, trainerId: l.trainer, grants: all }) });
-        let j = {};
-        try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) { toast('Не удалось изменить доступ', true); return; }
+        if (!j.ok) { toast('Не удалось отправить запрос', true); return; }
+        toast('Запрос отправлен тренеру');
         await trLoad();
         render();
-    } catch (e) { toast('Нет связи с сервером', true); } finally { TR.grantBusy = false; }
-}
-/* [TRN-T5 фикс блокера] загрузка агрегатов карточки подопечного (§9.2):
-   POST /api/social/student → TR.studentDetail + render. 404 nolink (связь
-   разорвана в другом окне/устройстве) — тихий возврат к списку + тост. */
-async function trStudentLoad(studentId) {
-    try {
-        const r = await fetch('/api/social/student', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, studentId: studentId }) });
-        let j = {};
-        try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (TR.studentView !== studentId) return; /* пользователь уже ушёл с экрана */
-        if (!j.ok && j.reason === 'nolink') {
-            /* связь разорвана в другом окне/устройстве — тихий возврат к списку */
-            TR.studentView = 0;
-            TR.studentDetail = null;
-            toast('Связь с этим подопечным уже разорвана');
-            render();
-            return;
-        }
-        if (j.ok) {
-            TR.studentDetail = j;
-            render();
-        }
-        /* прочие ошибки (сеть/сервер недоступен) — остаёмся на карточке: шапка и
-           «Убрать подопечного» отрендерены из me, агрегаты дозагрузятся при
-           повторном открытии */
     } catch (e) { toast('Нет связи с сервером', true); }
 }
-/* «Мои подопечные» (§9.1): список с мини-карточками + код приглашения */
+/* ============ ведение подопечного (§9 v6) ============ */
+/* «Подопечные» (Э-7): список (имя, тренировок, статус добра); тап — ведение */
 function trStudentsHtml() {
-    let h = '<div class="card"><div class="exhead"><p class="t1">👥 Мои подопечные</p>' +
-        '<button class="barebtn" data-act="trStudentsBack" title="К поиску" aria-label="К поиску">' + ICONS.back + '</button></div>';
+    const list = trMe().linksAsTrainer || [];
+    let h = '<div class="card"><div class="exhead"><p class="t1">👥 Подопечные</p>' +
+        '<button class="barebtn" data-act="trStudentsBack" title="К Профилю" aria-label="К Профилю">' + ICONS.back + '</button></div>';
     const code = trMe().inviteCode;
-    h += '<div class="tr-codewrap"><div class="flabel">Код приглашения · одноразовый</div>' +
+    /* «+ Добавить подопечного» — код приглашения (§7.2): одноразовый, «Новый код» гасит */
+    h += '<div class="tr-codewrap"><div class="flabel">➕ Добавить подопечного — код приглашения</div>' +
         '<div class="tr-code">' + esc(code || '—') + '</div>' +
         '<div class="btnrow"><button class="btn sec" data-act="trInviteNew">🎟 Новый код</button>' +
         '<button class="btn sec" data-act="trInviteRevoke">Отозвать</button></div>' +
-        '<p class="meta">Подопечный вводит код: Профиль → Тренер → «У меня есть код» — связка сразу.</p><div class="hr"></div></div>';
-    const list = trMe().linksAsTrainer || [];
+        '<p class="meta">Подопечный вводит код в анкете «Добавить тренера» — связка сразу.</p><div class="hr"></div></div>';
     if (!list.length) {
-        return h + '<div class="empty">Подопечных пока нет.<br>Одобряйте заявки и делитесь кодом приглашения.</div></div>';
+        return h + '<div class="empty">Пока никого.<br>Дайте подопечному код приглашения — связка создастся сразу.</div></div>';
     }
     for (const l of list) {
-        const on = TR_GRANTS.filter(function (k) { return l.grants && l.grants[k] === true; }).map(trGrantLabel);
+        const cnt = TR.cnt[l.student];
+        const acc = trAccessRu(l);
         h += '<button class="tr-res" data-act="trStudentOpen" data-a="' + l.student + '">' +
             '<span class="tr-ava" style="width:44px;height:44px;">' + esc(trInitials(l.studentName)) + '</span>' +
             '<span style="flex:1;min-width:0;"><span class="tr-nm">' + esc(l.studentName || 'Подопечный') + '</span>' +
-            '<span class="tr-sub">в подопечных с ' + esc(trDateRu(l.since)) + '</span>' +
-            '<span class="tr-minis">' + (on.length
-                ? on.map(function (s) { return '<span class="tr-mini acc">' + esc(s) + '</span>'; }).join('')
-                : '<span class="tr-mini">Данные закрыты</span>') + '</span></span></button>';
+            '<span class="tr-sub">с ' + esc(trDateRu(l.since)) +
+            (typeof cnt === 'number' ? ' · ' + cnt + ' ' + trDayWord(cnt) : '') + '</span>' +
+            '<span class="tr-minis"><span class="tr-mini acc">' + esc(acc) + '</span></span></span></button>';
     }
+    h += trCommunityRow();
     return h + '</div>';
 }
-/* [TRN-T5] карточка подопечного (§9.2): read-only агрегаты по грантам (§8.3 —
-   журнала упражнений нет); сервер отдаёт только то, что разрешено */
-function trStudentDetailHtml() {
-    const d = TR.studentDetail;
+/* «Тренировки подопечного» (§9, Э-8): анкета, статус добра + кнопки, список */
+function trStudentHtml() {
+    const d = TR.student;
     const l = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === TR.studentView; });
     let h = '<div class="card"><div class="exhead">' +
         '<span class="tr-ava" style="width:56px;height:56px;">' + esc(trInitials(d ? d.name : (l && l.studentName))) + '</span>' +
         '<span class="t1" style="flex:1;min-width:0;">' + esc(d ? d.name : (l && l.studentName || 'Подопечный')) + '</span>' +
         '<button class="barebtn" data-act="trStudentsBack" title="К списку" aria-label="К списку">' + ICONS.back + '</button></div>';
     if (l && l.since) h += '<p class="meta">в подопечных с ' + esc(trDateRu(l.since)) + '</p>';
-    const g = d ? (d.grants || {}) : {};
-    const on = TR_GRANTS.filter(function (k) { return g[k] === true; }).map(trGrantLabel);
-    h += '<div class="tr-minis" style="margin-top:6px;">' + (on.length
-        ? on.map(function (s) { return '<span class="tr-mini acc">' + esc(s) + '</span>'; }).join('')
-        : '<span class="tr-mini">Данные закрыты</span>') + '</div>';
+    /* анкета подопечного (§7.2а): видна только связанному тренеру */
+    if (d) {
+        if (d.goal) h += '<p class="meta">🎯 Цель: ' + esc(d.goal) + '</p>';
+        if (d.health) h += '<p class="meta">🩺 Пожелания: ' + esc(d.health) + '</p>';
+    }
+    /* модель добра (§8 v6): статус + кнопки тренера */
+    const acc = l ? (l.access || 'none') : 'none';
+    h += '<p class="meta">Доступ подопечного к записям: ' + esc(trAccessRu(l || {})) + '</p>';
+    if (l && l.accessRequested) {
+        h += '<div class="btnrow">' +
+            '<button class="btn sec" data-act="trAccessGrant" data-a="view">👁 Просмотр</button>' +
+            '<button class="btn prime" data-act="trAccessGrant" data-a="view_edit">✏️ Просмотр + редактирование</button>' +
+            '<button class="btn sec" data-act="trAccessGrant" data-a="reject">Отклонить</button></div>';
+    } else if (acc === "none") {
+        h += '<div class="btnrow">' +
+            '<button class="btn sec" data-act="trAccessGrant" data-a="view">👁 Дать добро: просмотр</button>' +
+            '<button class="btn prime" data-act="trAccessGrant" data-a="view_edit">✏️ Добро: + редактирование</button></div>';
+    } else {
+        /* view: апгрейд до view_edit + отзыв (§8 v6: переходы и назад) */
+        h += '<div class="btnrow">' +
+            (acc === 'view' ? '<button class="btn prime" data-act="trAccessGrant" data-a="view_edit">✏️ Просмотр + редактирование</button>' : '') +
+            '<button class="btn sec wide" data-act="trAccessRevoke" data-a="' + TR.studentView + '">Отозвать добро</button></div>';
+    }
     h += '<div class="hr"></div><div class="btnrow"><button class="btn sec wide" data-act="trStudentBreak" data-a="' + TR.studentView + '">Убрать подопечного</button></div></div>';
     if (!d) return h + '<div class="card"><p class="empty">Загрузка…</p></div>';
-    /* 📈 Активность (§9.2): только агрегаты за 30 дней */
-    if (g.progress === true && d.progress) {
-        const p = d.progress;
-        h += '<div class="card"><p class="mtitle">📈 Активность · 30 дней</p>' +
-            '<p class="t1">' + (p.workouts30 || 0) + ' ' + trainWord(p.workouts30 || 0) + '</p>' +
-            '<p class="meta">Объём: ' + trVolumeTxt(p.volume30 || 0) + '</p>' +
-            (p.lastDate ? '<p class="meta">Последняя тренировка: ' + esc(trDateRu(p.lastDate)) + '</p>' : '') + '</div>';
-    } else {
-        h += '<div class="card"><p class="meta">🔒 Активность — подопечный не открыл этот раздел</p></div>';
+    /* тренировки подопечного: все (ведение — суть фичи); тренерские — бейдж */
+    h += '<div class="card"><p class="t1">🏋️ Тренировки · ' + (d.workouts || []).length + '</p>';
+    const ws = (d.workouts || []).slice().reverse();
+    if (!ws.length) {
+        h += '<p class="meta">Тренировок пока нет — создайте первую кнопкой ниже.</p>';
     }
-    /* 🎯 Цели (если грант включён) */
-    if (g.goals === true) {
-        const gl = d.goals || [];
-        if (!gl.length) h += '<div class="card"><p class="mtitle">🎯 Цели</p><p class="meta">Активных целей нет</p></div>';
-        else {
-            h += '<div class="card"><p class="mtitle">🎯 Цели</p>';
-            for (const c of gl) {
-                const nm = c.type === 1 ? (c.ex || 'Силовая цель')
-                    : c.type === 2 ? 'Частота тренировок'
-                    : c.type === 3 ? 'Объём' : 'Вес тела';
-                const cur = c.type === 2 ? c.done + ' ' + trainWord(c.done)
-                    : c.type === 4 ? fmtW(c.done) + ' кг'
-                    : trVolumeTxt(c.done || 0);
-                h += '<div class="rec-l">' + esc(nm) + '</div>' +
-                    '<div class="rec-bar"><i style="width:' + (c.pct || 0) + '%"></i></div>' +
-                    '<p class="meta">' + cur + ' из ' + esc(String(c.target)) +
-                    (c.end ? ' · до ' + esc(trDateRu(c.end)) : '') + '</p>';
-            }
-            h += '</div>';
-        }
-    } else {
-        h += '<div class="card"><p class="meta">🔒 Цели — подопечный не открыл этот раздел</p></div>';
+    for (const w of ws) {
+        const first = (w.exercises && w.exercises[0]) ? w.exercises[0].name : '—';
+        h += '<div class="expill"><div class="exhead">' +
+            '<span class="exname">' + esc(trDateRu(w.date)) + ' · ' + esc(first) +
+            (w.author === 'trainer' ? ' <span class="tr-mini acc">от тренера</span>' : '') + '</span></div>' +
+            '<div class="btnrow"><button class="btn sec" data-act="trWfEdit" data-a="' + w.id + '">✏️ Редактировать</button>' +
+            '<button class="btn sec" data-act="trWfDelAsk" data-a="' + w.id + '">🗑</button></div></div>';
     }
-    /* ⚖️ Вес и рост */
-    if (g.bodyMetrics === true && d.body) {
-        h += '<div class="card"><p class="mtitle">⚖️ Вес и рост</p>' +
-            '<p class="t1">' + fmtW(d.body.weight) + ' кг · ' + d.body.height + ' см</p></div>';
-    } else {
-        h += '<div class="card"><p class="meta">🔒 Вес и рост — подопечный не открыл этот раздел</p></div>';
-    }
-    /* 🔥 Ккал */
-    if (g.kcal === true) {
-        h += '<div class="card"><p class="mtitle">🔥 Ккал · 30 дней</p>' +
-            '<p class="t1">≈ ' + (d.kcal30 || 0) + ' <small>ккал</small></p></div>';
-    } else {
-        h += '<div class="card"><p class="meta">🔒 Ккал — подопечный не открыл этот раздел</p></div>';
-    }
+    h += '<div class="btnrow"><button class="btn prime wide" data-act="trWfNew">➕ Тренировка подопечного</button></div></div>';
     return h;
-}
-function trFindRow() {
-    return '<button class="arow" data-act="trFind"><span class="aico">' + ICONS.search + '</span>Найти тренера' +
-        '<span class="chevr">' + ICONS.chevR + '</span></button>';
-}
-function trCommunityRow() {
-    /* «Сообщество» — Telegram-группа, появится в [TRN-T6]; сейчас мягкая заглушка */
-    return '<button class="arow" data-act="trCommunity"><span class="aico">💬</span>' +
-        '<span style="flex:1;min-width:0;">Сообщество<span class="tr-sub">Чат единомышленников в Telegram</span></span>' +
-        '<span class="chevr">' + ICONS.chevR + '</span></button>';
-}
-function trCooldownLeft(card) {
-    if (!card || !card.rejectedAt) return 0;
-    const end = new Date(card.rejectedAt).getTime() + 30 * 86400000;
-    return Math.max(0, Math.ceil((end - Date.now()) / 86400000));
 }
 function trDayWord(n) {
     const m10 = n % 10, m100 = n % 100;
-    if (m10 === 1 && m100 !== 11) return 'день';
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня';
-    return 'дней';
+    if (m10 === 1 && m100 !== 11) return 'тренировка';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'тренировки';
+    return 'тренировок';
 }
-/* форма карточки тренера (§5.2, экран 2 макета) */
-function trFormHtml(card) {
-    let h = '<div class="flabel" style="margin-top:10px;">Отображаемое имя</div>' +
-        '<input id="trName" maxlength="40" value="' + escAttr(card.displayName || '') + '" placeholder="Как Вас видно в поиске">' +
-        '<div class="flabel">О себе</div>' +
-        '<textarea id="trBio" maxlength="300" rows="3" placeholder="Чем занимаетесь, Ваш подход к работе">' + esc(card.bio || '') + '</textarea>' +
-        '<div class="flabel">Специализации · до 3</div><div class="chips">';
-    for (const sp of TR_SPECS) {
-        h += '<button class="chip' + (TR.specs.indexOf(sp[0]) >= 0 ? ' on' : '') + '" data-act="trChip" data-a="' + sp[0] + '">' + sp[1] + '</button>';
-    }
-    h += '</div><div class="brow">' +
-        '<div class="bf"><label for="trCity">Город</label><input id="trCity" maxlength="40" value="' + escAttr(card.city || '') + '"></div>' +
-        '<div class="bf"><label for="trGyms">Зал(ы)</label><input id="trGyms" maxlength="80" value="' + escAttr(card.gyms || '') + '" placeholder="«Атлет», «Олимп»"></div></div>' +
-        '<div class="brow">' +
-        '<div class="bf"><label for="trYears">Стаж, лет</label><input id="trYears" type="number" inputmode="numeric" min="0" max="60" value="' + (card.years || 0) + '"></div>' +
-        '<div class="bf"><label>Лимит подопечных</label><div class="chips" style="margin-top:0;">';
-    for (const c of [3, 5, 10, 20]) {
-        h += '<button class="chip' + (TR.cap === c ? ' on' : '') + '" data-act="trCap" data-a="' + c + '">' + c + '</button>';
-    }
-    h += '</div></div></div><div class="hr"></div>';
-    h += trListInputs('Достижения · до 5', 'trAch', card.achievements || [], 5, 'КМС по пауэрлифтингу, 2019', 'ach');
-    h += trListInputs('Образование и курсы · до 5', 'trEdu', card.education || [], 5, 'РГУФК, 2015', 'edu');
-    h += trListInputs('Расписание · до 3', 'trSched', card.schedule || [], 3, 'Пн–Пт 07:00–21:00', 'sched');
-    h += '<div class="setrow"><span class="lbl"><b>Показывать мой аватар Telegram</b>' +
-        '<span>Если выключить — в карточке будут Ваши инициалы</span></span>' +
-        '<button class="switch' + (TR.av ? ' on' : '') + '" role="switch" aria-checked="' + (TR.av ? 'true' : 'false') +
-        '" aria-label="Аватар Telegram" data-act="trAv"><span class="sw-track"><span class="sw-knob"></span></span></button></div>' +
-        '<div class="hint"><span>🔒</span><span>Карточка видна в поиске только после подтверждения владельцем. Изменение карточки возвращает её на проверку. Контакты указывать не нужно — их видят только Ваши подопечные.</span></div>' +
-        '<div class="btnrow">';
-    const st = card.status;
-    if (st === 'draft' || st === 'rejected' || st === 'hidden') {
-        h += '<button class="btn prime wide" data-act="trSubmit">📤 Отправить на проверку</button>';
-    }
-    h += '<button class="btn wide" data-act="trSaveDraft">💾 Сохранить черновик</button></div>';
-    if (st === 'verified') h += '<p class="meta">Правка содержимого вернёт карточку на проверку.</p>';
-    if (st === 'pending') h += '<p class="meta">Карточка уже на проверке — правки сохраняются в черновик.</p>';
-    return h;
+function trStudentName() {
+    const d = TR.student;
+    return d ? d.name : 'Подопечный';
 }
-/* слоты списков: первые 2 видны, остальные открывает «＋» (без render — ввод не теряется) */
-function trListInputs(label, pfx, values, max, ph, slotKey) {
-    let h = '<div class="flabel">' + label + '</div>';
-    if (TR.slots[slotKey] < Math.min(values.length + 1, max)) TR.slots[slotKey] = Math.min(values.length + 1, max);
-    for (let i = 0; i < max; i++) {
-        const hidden = i >= TR.slots[slotKey];
-        h += '<input id="' + pfx + i + '" maxlength="80" class="' + (hidden ? 'tr-hid' : '') + '"' +
-            ' value="' + escAttr(values[i] || '') + '" placeholder="' + ph + '">';
-    }
-    if (TR.slots[slotKey] < max) {
-        h += '<button class="btn sec tr-add" data-act="trAddRow" data-a="' + slotKey + '">＋ Добавить строку</button>';
-    }
-    return h;
+/* пилюля «+» в режиме тренера (§9.4, Э-5): «Тренируюсь сам» / «Тренировка подопечного»;
+   без тогла модалки нет — сразу флоу своего дневника (гейт в ACTIONS.startWorkout) */
+function trPlusModal() {
+    openModal('<p class="mtitle">Новая тренировка</p>' +
+        '<div class="btnrow"><button class="btn prime wide" data-act="trPlusSelf">🏋️ Тренируюсь сам</button>' +
+        '<button class="btn sec wide" data-act="trPlusStudent">🧑‍🏫 Тренировка подопечного</button>' +
+        '<button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
 }
-/* живое обновление чипов формы без render (поля ввода не теряют фокус/текст) */
-function refreshTrChips() {
-    document.querySelectorAll('[data-act="trChip"]').forEach(function (el) {
-        el.classList.toggle('on', TR.specs.indexOf(el.getAttribute('data-a')) >= 0);
+/* компакт-создатель тренировки подопечного (§9.1): упражнение + вес/подх/повт; id — дополнение */
+function trWfNew() {
+    TR.wf = { id: 0, rows: [{ n: '', w: '', s: '', r: '' }] };
+    trWfModal();
+}
+function trWfEdit(id) {
+    const w = ((TR.student && TR.student.workouts) || []).find(function (x) { return x.id === id; });
+    if (!w) return;
+    TR.wf = { id: id, rows: (w.exercises || []).map(function (e) {
+        const s0 = (e.sets && e.sets[0]) || {};
+        return { n: e.name, w: s0.w || '', s: s0.s != null ? String(s0.s) : '', r: s0.r || '' };
+    }) };
+    if (!TR.wf.rows.length) TR.wf.rows.push({ n: '', w: '', s: '', r: '' });
+    trWfModal();
+}
+function trWfModal() {
+    const names = CATALOG.map(function (c) { return c.n; });
+    const uniq = names.filter(function (n, i) { return names.indexOf(n) === i; });
+    let rows = '';
+    TR.wf.rows.forEach(function (r, i) {
+        let opts = '<option value="">— упражнение —</option>';
+        for (const n of uniq) {
+            opts += '<option value="' + escAttr(n) + '"' + (n === r.n ? ' selected' : '') + '>' + esc(n) + '</option>';
+        }
+        rows += '<div class="prow" style="flex-wrap:wrap;gap:6px;margin-top:6px;">' +
+            '<div class="pf" style="flex:3 1 150px;"><select id="trWfN' + i + '">' + opts + '</select></div>' +
+            '<div class="pf" style="flex:1 1 56px;"><input id="trWfW' + i + '" placeholder="кг" inputmode="decimal" value="' + escAttr(r.w) + '"></div>' +
+            '<div class="pf" style="flex:1 1 52px;"><input id="trWfS' + i + '" placeholder="подх" inputmode="numeric" value="' + escAttr(r.s) + '"></div>' +
+            '<div class="pf" style="flex:1 1 60px;"><input id="trWfR' + i + '" placeholder="повт" value="' + escAttr(r.r) + '"></div>' +
+            '<button class="barebtn trash-bare" data-act="trWfDelRow" data-a="' + i + '" title="Убрать упражнение">' + ICONS.trash + '</button></div>';
     });
+    openModal('<p class="mtitle">Тренировка подопечного</p>' +
+        '<p class="msub">' + esc(trStudentName()) + (TR.wf.id ? ' · дополнение' : '') + '</p>' +
+        rows +
+        '<button class="btn sec wide" data-act="trWfAddRow">➕ Упражнение</button>' +
+        '<div class="btnrow"><button class="btn prime wide" data-act="trWfSave">💾 Сохранить тренировку</button>' +
+        '<button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
 }
-function refreshTrCapChips() {
-    document.querySelectorAll('[data-act="trCap"]').forEach(function (el) {
-        el.classList.toggle('on', +el.getAttribute('data-a') === TR.cap);
-    });
+async function trWfSave() {
+    if (!TR.studentView || !TR.wf) return;
+    const rows = [];
+    for (let i = 0; i < TR.wf.rows.length; i++) {
+        const v = function (sfx) { const el = document.getElementById('trWf' + sfx + i); return el ? el.value.trim() : ''; };
+        const name = v('N'), w = v('W'), s = parseInt(v('S'), 10), r = v('R');
+        if (!name && !w && !s && !r) continue; /* пустая строка — пропускаем */
+        if (!name) { toast('Строка ' + (i + 1) + ': выберите упражнение', true); return; }
+        if (!(s >= 1 && s <= 30)) { toast('Строка ' + (i + 1) + ': подходы — число от 1 до 30', true); return; }
+        if (w && (w.length > 25 || !/^[\d.,\-\s]+$/.test(w) || !/\d/.test(w))) {
+            toast('Строка ' + (i + 1) + ': вес — число или диапазон', true);
+            return;
+        }
+        if (r.length > 15) { toast('Строка ' + (i + 1) + ': повторения слишком длинные', true); return; }
+        rows.push({ name: name, sets: [{ w: w && +w !== 0 ? w.replace(/[.,;]+$/, '') : '', s: s, r: r, t: nowLocalISO() }] });
+    }
+    if (!rows.length) { toast('Добавьте хотя бы одно упражнение', true); return; }
+    const sid = TR.studentView;
+    try {
+        const r = await fetch('/api/social/save-student', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: sid, workout: { id: TR.wf.id, exercises: rows } }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (!j.ok) {
+            if (j.reason === 'nolink') toast('Связь с подопечным разорвана', true);
+            else toast('Не удалось сохранить тренировку', true);
+            return;
+        }
+        closeModal();
+        toast('Тренировка сохранена — подопечному видна по добру');
+        trStudentOpen(sid); /* перечитать дневник подопечного */
+    } catch (e) { toast('Нет связи с сервером', true); }
 }
-function refreshTrSpecChips() {
-    document.querySelectorAll('[data-act="trSpecChip"]').forEach(function (el) {
-        el.classList.toggle('on', TR.fspecs.indexOf(el.getAttribute('data-a')) >= 0);
-    });
+async function trWfDelete(id) {
+    try {
+        const r = await fetch('/api/social/save-student', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: TR.studentView, deleteId: id }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (!j.ok) { toast('Не удалось удалить тренировку', true); return; }
+        toast('Тренировка удалена');
+        trStudentOpen(TR.studentView);
+    } catch (e) { toast('Нет связи с сервером', true); }
+}
+async function trAccessGrant(mode) {
+    try {
+        const r = await fetch('/api/social/access-grant', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: TR.studentView, mode: mode }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (!j.ok) { toast('Не удалось изменить доступ', true); return; }
+        toast(mode === 'reject' ? 'Запрос отклонён' : 'Добро выдано: ' + (mode === 'view_edit' ? 'просмотр + редактирование' : 'просмотр'));
+        trStudentOpen(TR.studentView);
+    } catch (e) { toast('Нет связи с сервером', true); }
+}
+async function trAccessRevoke(studentId) {
+    try {
+        const r = await fetch('/api/social/access-revoke', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: +studentId || 0 }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (!j.ok) { toast('Не удалось отозвать доступ', true); return; }
+        toast('Добро отозвано — записи скрыты');
+        if (TR.studentView) trStudentOpen(TR.studentView);
+        else { await trLoad(); render(); }
+    } catch (e) { toast('Нет связи с сервером', true); }
+}
+/* «Тренер» экран (v6): «Подопечные» (Э-7) → ведение подопечного (Э-8) */
+function renderCoachTab() {
+    if (TR.studentView) return trStudentHtml();
+    return trStudentsHtml();
+}
+/* открытие ведения: шапка сразу, дневник догружается (/api/social/student-data) */
+async function trStudentOpen(id) {
+    TR.studentsOpen = false;
+    TR.studentView = id;
+    TR.student = null;
+    render(); /* шапка/кнопки добра из me отрисовываются сразу */
+    try {
+        const r = await fetch('/api/social/student-data', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: id }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (TR.studentView !== id) return; /* пользователь уже ушёл с экрана */
+        if (!j.ok && j.reason === 'nolink') {
+            TR.studentView = 0;
+            TR.student = null;
+            toast('Связь с этим подопечным уже разорвана');
+            render();
+            return;
+        }
+        if (j.ok) {
+            TR.student = j;
+            TR.cnt[id] = (j.workouts || []).length;
+            render();
+        }
+    } catch (e) { /* шапка остаётся; данные догрузятся при повторном тапе */ }
+}
+/* «Подопечные»: список; счётчики тренировок дозагрузкой student-data (подопечных мало) */
+async function trStudentsLoadCounts() {
+    const list = (trMe().linksAsTrainer || []);
+    for (const l of list) {
+        if (typeof TR.cnt[l.student] === 'number') continue;
+        try {
+            const r = await fetch('/api/social/student-data', { method: 'POST', headers: authHeaders(),
+                body: JSON.stringify({ initData: INIT, studentId: l.student }) });
+            const j = await r.json();
+            if (j.ok) {
+                TR.cnt[l.student] = (j.workouts || []).length;
+                if (TR.studentsOpen) render();
+            }
+        } catch (e) { /* счётчик необязателен */ }
+    }
 }
 
-/* ---------- [TRN-T3] поиск тренера (таб «Тренер», §6): только verified, §6.2 ---------- */
-function renderCoachTab() {
-    /* [TRN-T5] карточка подопечного у тренера (§9.2) — приоритет над поиском */
-    if (TR.studentView) return trStudentDetailHtml();
-    /* [TRN-T4] «Мои подопечные» + код приглашения (§9.1 базово) */
-    if (TR.studentsOpen) return trStudentsHtml();
-    if (TR.view) {
-        const c = (TR.results || []).find(x => +x.userId === TR.view);
-        if (c) return trDetailHtml(c);
-        TR.view = 0; /* карточка могла уйти из выдачи — вернёмся к поиску */
-    }
-    if (!TR.loaded && (INIT || AUTH.mode)) trLoad();
-    let h = '<div class="card"><p class="t1">🔎 Найти тренера</p>' +
-        '<div class="searchbox"><input id="trQ" type="text" placeholder="Город или зал…" value="' + escAttr(TR.q) + '"></div>' +
-        '<div class="flabel" style="margin-top:8px;">Специализация</div><div class="chips">';
-    for (const sp of TR_SPECS) {
-        h += '<button class="chip' + (TR.fspecs.indexOf(sp[0]) >= 0 ? ' on' : '') + '" data-act="trSpecChip" data-a="' + sp[0] + '">' + sp[1] + '</button>';
-    }
-    h += '</div></div><div id="trList">' + trResultsHtml() + '</div>';
-    return h;
-}
-function trResultsHtml() {
-    /* [TRN-T5 микро ревью] 403 reason age — возрастная плашка вместо «Не удалось загрузить» */
-    if (TR.ageErr) return '<div class="empty">🧑‍🏫 Раздел «Тренер» доступен с 18 лет.<br>' +
-        'Укажите дату рождения в Профиле — она не публикуется.</div>';
-    if (TR.err) return '<div class="empty">Не удалось загрузить. Проверьте связь и попробуйте ещё раз.' +
-        '<br><button class="btn sec" data-act="trRetry" style="margin-top:10px;">Повторить</button></div>';
-    if (!TR.done) return '<div class="empty">Загрузка…</div>';
-    if (!TR.results || !TR.results.length) {
-        if (!TR.q && !TR.fspecs.length) {
-            /* пустой каталог (§6.4) — важно для первых дней */
-            return '<div class="empty">Пока нет подтверждённых тренеров.<br>Загляните позже — карточки публикуются после проверки владельцем.</div>';
-        }
-        /* ничего не найдено (§6.4) + сброс */
-        return '<div class="empty">Ничего не нашлось. Попробуйте другой город или снимите фильтры.' +
-            '<br><button class="btn sec" data-act="trReset" style="margin-top:10px;">Сбросить</button></div>';
-    }
-    let h = '';
-    for (const c of TR.results) {
-        const place = [c.city, c.gyms].filter(Boolean).join(' · ');
-        h += '<button class="tr-res" data-act="trOpenCard" data-a="' + c.userId + '">' + trAvaHtml(c, 44) +
-            '<span style="flex:1;min-width:0;"><span class="tr-nm">' + esc(c.displayName) + ' <span class="tr-v">✔</span></span>' +
-            '<span class="tr-sub">' + esc(place || 'Город не указан') +
-            (c.years > 0 ? ' · стаж ' + c.years + ' ' + trYearsWord(c.years) : '') + '</span>' +
-            '<span class="tr-minis">' + (c.specs || []).slice(0, 3).map(function (s) { return '<span class="tr-mini">' + esc(trSpecName(s)) + '</span>'; }).join('') +
-            '</span></span></button>';
-    }
-    return h;
-}
-function trYearsWord(n) {
-    const m10 = n % 10, m100 = n % 100;
-    if (m10 === 1 && m100 !== 11) return 'год';
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'года';
-    return 'лет';
-}
-/* аватар: фото Telegram (тогл включён и ссылка есть) либо инициалы (§5.2);
-   фото может протухнуть на CDN Telegram — onerror разворачивает инициалы (ревью) */
-function trAvaHtml(c, size) {
-    const ini = String(c.displayName || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0] || ''; }).join('').toUpperCase();
-    if (c.useTgAvatar && c.photoUrl) {
-        const fb = '<span class="tr-ava" style="width:' + size + 'px;height:' + size + 'px;">' + esc(ini || '?') + '</span>';
-        return '<img class="tr-ava" src="' + escAttr(c.photoUrl) + '" data-fb="' + escAttr(fb) + '"' +
-            ' onerror="this.outerHTML=this.dataset.fb" width="' + size + '" height="' + size +
-            '" alt="" loading="lazy" referrerpolicy="no-referrer">';
-    }
-    return '<span class="tr-ava" style="width:' + size + 'px;height:' + size + 'px;">' + esc(ini || '?') + '</span>';
-}
-let __trSearchTimer = null;
-function trSearchSoon() {
-    if (__trSearchTimer) clearTimeout(__trSearchTimer);
-    __trSearchTimer = setTimeout(trSearchDo, 350);
-}
-async function trSearchDo() {
-    const box = document.getElementById('trList');
-    if (box) box.innerHTML = '<div class="empty">Загрузка…</div>';
-    try {
-        const r = await fetch('/api/social/search', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, city: TR.q, specs: TR.fspecs }) });
-        const j = await r.json();
-        TR.err = !j.ok && j.reason !== 'age';
-        /* [TRN-T5 микро ревью] 403 age — возрастная плашка, не «ошибка сети» */
-        TR.ageErr = !j.ok && j.reason === 'age';
-        if (j.ok) TR.results = j.cards || [];
-        TR.done = true;
-    } catch (e) { TR.err = true; TR.done = true; }
-    refreshTrList();
-}
-function refreshTrList() {
-    const box = document.getElementById('trList');
-    if (box) box.innerHTML = trResultsHtml();
-}
-/* детальная карточка тренера (§6.3): контакта нет — раскрывается только после связки
-   (решение №5); кнопка заявки — [TRN-T4]: модалка с комментарием ≤200 */
-function trDetailHtml(c) {
-    let h = '<div class="card"><div class="exhead">' + trAvaHtml(c, 56) +
-        '<span class="t1" style="flex:1;min-width:0;">' + esc(c.displayName) + ' <span class="tr-v">✔</span></span>' +
-        '<button class="barebtn" data-act="trBack" title="К поиску" aria-label="К поиску">' + ICONS.back + '</button></div>';
-    const place = [c.city, c.gyms].filter(Boolean).join(' · ');
-    if (place) h += '<p class="meta">' + esc(place) + '</p>';
-    if (c.years > 0) h += '<p class="meta">Стаж: ' + c.years + ' ' + trYearsWord(c.years) + '</p>';
-    if (c.specs && c.specs.length) {
-        h += '<div class="tr-minis" style="margin-top:6px;">' +
-            c.specs.map(function (s) { return '<span class="tr-mini acc">' + esc(trSpecName(s)) + '</span>'; }).join('') + '</div>';
-    }
-    if (+c.userId === trMyId()) {
-        /* своя карточка в поиске — «Это Вы» (§6.4): кнопка заявки заменена на редактирование */
-        h += '<div class="tr-self">Это Вы</div><div class="btnrow"><button class="btn sec wide" data-act="trEdit">✏️ Редактировать карточку</button></div>';
-    } else {
-        /* [TRN-T4] заявка в подопечные (§7.1): состояния кнопки §6.3 */
-        const myTrainer = (trMe().linksAsStudent || []).find(l => +l.trainer === +c.userId);
-        const anyTrainer = (trMe().linksAsStudent || []).length > 0;
-        const pending = (trMe().myRequest && +trMe().myRequest.trainer === +c.userId) || TR.applySent[+c.userId];
-        if (myTrainer) {
-            h += '<div class="btnrow"><button class="btn sec wide" disabled>Уже Ваш тренер ✓</button></div>';
-            /* [TRN-T4, решение №5] контакт раскрыт после связки (tgUsername из search для связанного) */
-            if (c.tgUsername) {
-                h += '<div class="btnrow"><button class="btn sec wide" data-act="trContact" data-a="' + escAttr(c.tgUsername) + '">✉️ Написать в Telegram</button></div>';
-            }
-        } else if (pending) {
-            h += '<div class="btnrow"><button class="btn sec wide" disabled>Заявка отправлена ⏳</button></div>' +
-                '<p class="meta">Тренер получит уведомление. Заявка висит 14 дней.</p>';
-        } else if (anyTrainer) {
-            h += '<div class="btnrow"><button class="btn sec wide" disabled>🤝 Стать подопечным</button></div>' +
-                '<p class="meta">У Вас уже есть тренер — в этом обновлении он один.</p>';
-        } else {
-            h += '<div class="btnrow"><button class="btn prime wide" data-act="trApplyStart" data-a="' + c.userId + '">🤝 Стать подопечным</button></div>';
-        }
-    }
-    h += '</div>';
-    if (c.bio) h += '<div class="card"><p class="mtitle">О себе</p><p class="exdesc">' + esc(c.bio) + '</p></div>';
-    if (c.schedule && c.schedule.length) {
-        h += '<div class="card"><p class="mtitle">Расписание</p>';
-        for (const s of c.schedule) h += '<p class="meta">' + esc(s) + '</p>';
-        h += '</div>';
-    }
-    if (c.achievements && c.achievements.length) {
-        h += '<div class="card"><p class="mtitle">Достижения</p>';
-        for (const s of c.achievements) h += '<p class="meta">🏆 ' + esc(s) + '</p>';
-        h += '</div>';
-    }
-    if (c.education && c.education.length) {
-        h += '<div class="card"><p class="mtitle">Образование и курсы</p>';
-        for (const s of c.education) h += '<p class="meta">🎓 ' + esc(s) + '</p>';
-        h += '</div>';
-    }
-    return h;
-}
 
 /* ============ [GOA-S1] цели тренировок (docs/spec-goa-s1-goals.md §3/§4/§8) ============ */
 const GOAL_LIMIT = 5; /* активных целей ≤ 5 (§10.3, решение владельца 12.11) */
