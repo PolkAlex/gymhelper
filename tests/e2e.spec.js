@@ -8215,6 +8215,76 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         /* кнопка «Из Telegram» вне Telegram (initDataUnsafe пуст) — не рендерится */
         await expect(page.locator('[data-act="trNameFromTg"]')).toHaveCount(0);
     });
+/* [TRN v6 dobor, revyu 7] 320px: anketa, forma kartochki i dobro-stroki bez overflow */
+    test('320px: анкета, форма карточки и добро-строки без overflow', async ({ page, browser, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'coach320');
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await becomeTrainer(page, 'Тренер Триста', 'Осанка');
+        await page.locator('.arow', { hasText: 'Подопечные' }).click();
+        await page.locator('button', { hasText: 'Новый код' }).click();
+        await expect(page.locator('.tr-code')).not.toHaveText('—', { timeout: 5000 });
+        const code = (await page.locator('.tr-code').textContent()).trim();
+        const ctxB = await browser.newContext({ viewport: { width: 320, height: 640 } });
+        const pb = await ctxB.newPage();
+        await registerWeb(pb, 'student320');
+        await pb.locator('.nav button', { hasText: 'Профиль' }).click();
+        await pb.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        await expect(pb.locator('#trAnkName')).toBeVisible({ timeout: 5000 });
+        const ovAnk = await pb.evaluate(function () {
+            const vw = window.innerWidth, bad = [];
+            ['#trAnkName', '#trAnkGoal', '#trAnkHealth', '#trAnkCode', '[data-act=trCodeApply]'].forEach(function (sel) {
+                document.querySelectorAll(sel).forEach(function (el) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) bad.push(sel);
+                });
+            });
+            return { sw: document.documentElement.scrollWidth, vw: vw, bad: bad };
+        });
+        if (ovAnk.sw > ovAnk.vw + 1) throw new Error('320px anketa: h-scroll ' + ovAnk.sw + '/' + ovAnk.vw);
+        if (ovAnk.bad.length) throw new Error('320px anketa overflow: ' + JSON.stringify(ovAnk.bad));
+        await pb.locator('#trAnkName').fill('Борис 320');
+        await pb.locator('#trAnkGoal').fill('Вернуть форму');
+        await pb.locator('#trAnkCode').fill(code);
+        await pb.locator('[data-act=trCodeApply]').click();
+        const conf = pb.locator('.modal.open');
+        await expect(conf).toContainText('получит доступ к просмотру', { timeout: 5000 });
+        await conf.locator('[data-act=trCodeConfirm]').click();
+        await expect(pb.locator('.prof')).toContainText('Мой тренер', { timeout: 5000 });
+        await pb.locator('button', { hasText: 'Запросить у тренера' }).click();
+        await expect(pb.locator('.prof')).toContainText('запрос отправлен', { timeout: 5000 });
+        const ovDobro = await pb.evaluate(function () {
+            const vw = window.innerWidth;
+            const r = document.querySelector('.prof').getBoundingClientRect();
+            return { sw: document.documentElement.scrollWidth, vw: vw, right: Math.round(r.right) };
+        });
+        if (ovDobro.sw > ovDobro.vw + 1) throw new Error('320px dobro-stroki: h-scroll ' + ovDobro.sw + '/' + ovDobro.vw);
+        if (ovDobro.right > ovDobro.vw) throw new Error('.prof shire viewporta');
+        await ctxB.close();
+        const ctxC = await browser.newContext({ viewport: { width: 320, height: 640 } });
+        const pc = await ctxC.newPage();
+        await registerWeb(pc, 'coach320b');
+        await pc.locator('.nav button', { hasText: 'Профиль' }).click();
+        await pc.locator('.prof .setrow', { hasText: 'Я тренер' }).locator('[role=switch]').click();
+        await expect(pc.locator('#trName')).toBeVisible({ timeout: 5000 });
+        const ovForm = await pc.evaluate(function () {
+            const vw = window.innerWidth, bad = [];
+            ['#trName', '#trSpec', '#trBio', '[data-act=trCardSave]'].forEach(function (sel) {
+                document.querySelectorAll(sel).forEach(function (el) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0 && (r.right > vw + 1 || r.left < -1)) bad.push(sel);
+                });
+            });
+            return { sw: document.documentElement.scrollWidth, vw: vw, bad: bad };
+        });
+        if (ovForm.sw > ovForm.vw + 1) throw new Error('320px forma: h-scroll ' + ovForm.sw + '/' + ovForm.vw);
+        if (ovForm.bad.length) throw new Error('320px forma overflow: ' + JSON.stringify(ovForm.bad));
+        await pc.locator('#trName').fill('Тренер Триста');
+        await pc.locator('#trSpec').fill('Осанка');
+        await pc.locator('[data-act=trCardSave]').click();
+        await expect(pc.locator('.trhead', { hasText: 'Режим тренера' })).toBeVisible({ timeout: 5000 });
+        await ctxC.close();
+    });
 });
 
 
