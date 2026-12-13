@@ -429,14 +429,9 @@ public final class BotLogic {
             handleDeleteData(chatId, "confirm".equals(delCmd));
             return;
         }
-        /* [TRN-T2] верификация карточек — только владелец: строго, /trainer_okx и
-           /trainer_pendingx не матчатся (§2.7); проверка доступа — в обработчике */
-        String[] trAdmin = parseTrainerAdmin(text);
-        if (trAdmin != null) {
-            handleTrainerAdmin(chatId, trAdmin);
-            return;
-        }
-        /* [TRN-T2] личный статус «Тренер» (§14.4): строго, /trainerx не матчится (§2.7) */
+        /* [TRN-T2] личный статус «Тренер» (§14.4): строго, /trainerx не матчится (§2.7).
+           [APP-S1 v6] админ-верификация /trainer_pending|ok|no удалена (§5.3 v4 —
+           карточка активна сразу, «проверка владельцем» больше не существует) */
         if (low.equals("/trainer")) {
             handleTrainerStatus(chatId);
             return;
@@ -664,10 +659,8 @@ public final class BotLogic {
             }
             case "ef:del" -> deleteEntry(chatId, messageId, dataModel, st);
             default -> {
-                if (data.startsWith("soc:")) {
-                    /* [TRN-T4] разбор заявки в подопечные прямо из пуша (§14.1) */
-                    handleSocialCallback(chatId, messageId, data);
-                } else if (data.startsWith("ex:i_")) {
+                /* [TRN v6] soc:* callback'и заявок удалены вместе с онлайн-заявками (v2) */
+                if (data.startsWith("ex:i_")) {
                     pickExercise(chatId, messageId, dataModel, st, Exercises.CATALOG[Integer.parseInt(data.substring(5))]);
                 } else if (data.startsWith("w:l_")) {
                     int idx = Integer.parseInt(data.substring(4));
@@ -3242,164 +3235,10 @@ public final class BotLogic {
             + "\nВернуться — просто напиши боту или открой Mini App", null);
     }
 
-    /* ===== [TRN-T2] раздел «Тренер»: личный статус + верификация карточек ===== */
+    /* ===== [TRN-T2] раздел «Тренер»: личный статус (v6 — без верификации, §5.3 v4) ===== */
 
-    /* разбор админ-команд верификации (§14.5): {"pending"} — /trainer_pending;
-       {"ok", id} — /trainer_ok <id>; {"no", id, причина} — /trainer_no <id> <причина>.
-       Причина сохраняет регистр (берётся из исходного текста, как в /announce).
-       Строго: /trainer_okx, /trainer_pendingx, /trainer_nox не матчатся (§2.7).
-       static — для юнит-теста без конструктора. */
-    public static String[] parseTrainerAdmin(String text) {
-        if (text == null) return null;
-        String low = text.toLowerCase();
-        if (low.equals("/trainer_pending")) return new String[]{"pending"};
-        if (low.equals("/trainer_ok") || low.startsWith("/trainer_ok ")) {
-            return new String[]{"ok", text.substring("/trainer_ok".length()).trim()};
-        }
-        if (low.equals("/trainer_no") || low.startsWith("/trainer_no ")) {
-            String rest = text.substring("/trainer_no".length()).trim();
-            int sp = rest.indexOf(' ');
-            if (sp < 0) return new String[]{"no", rest, ""};
-            return new String[]{"no", rest.substring(0, sp), rest.substring(sp + 1).trim()};
-        }
-        return null;
-    }
-
-    /* админ-команды верификации: только chat id владельца из env GYM_ADMIN_CHAT_ID
-       (как /announce — 0/чужой id тихо игнорируется, команду нельзя прощупать) */
-    private void handleTrainerAdmin(long chatId, String[] cmd) {
-        if (adminChatId <= 0 || chatId != adminChatId) return;
-        switch (cmd[0]) {
-            case "pending" -> trainerQueue(chatId);
-            case "ok" -> trainerVerify(chatId, cmd[1]);
-            case "no" -> trainerReject(chatId, cmd[1], cmd.length > 2 ? cmd[2] : "");
-        }
-    }
-
-    /* /trainer_pending — очередь карточек «на проверке» с чек-листом. ФИНАЛЬНЫЙ чек
-       верификации (решение владельца 23.11): обязательные — ① город/зал ② ≥1 специализация
-       ③ стаж ≥1 или образование-подтверждение; мягкие (владелец смотрит глазами) — аватар
-       Telegram и отсутствие жалоб; автомата-браковки нет (§5.3) */
-    private void trainerQueue(long chatId) {
-        SocialData d = storage.social().get();
-        StringBuilder b = new StringBuilder("🧑‍🏫 Очередь проверки карточек\n\n");
-        int n = 0;
-        for (Map.Entry<Long, TrainerCard> e : d.trainers.entrySet()) {
-            TrainerCard c = e.getValue();
-            if (!TrainerCard.STATUS_PENDING.equals(c.status)) continue;
-            n++;
-            b.append("#").append(e.getKey()).append(" · ").append(esc(c.displayName));
-            if (!c.city.isEmpty()) b.append(" · ").append(esc(c.city));
-            b.append(" · обновлено ").append(shortDate(c.updatedAt)).append('\n');
-            b.append(checkLine("город/зал", !c.city.isEmpty() || !c.gyms.isEmpty()))
-                .append(checkLine("специализация", !c.specs.isEmpty()))
-                .append(checkLine("стаж/образование", c.years >= 1 || !c.education.isEmpty()))
-                .append(' ').append(c.useTgAvatar ? "👤 аватар вкл" : "👤 аватар выкл")
-                .append(" · жалоб: ").append(reportsAbout(d, e.getKey())).append("\n\n");
-        }
-        if (n == 0) b.append("Очередь пуста — новых заявок нет.\n\n");
-        b.append("Подтвердить: /trainer_ok <id>\n")
-            .append("Отклонить: /trainer_no <id> причина");
-        api.sendMessage(chatId, b.toString(), null);
-    }
-
-    private static String checkLine(String label, boolean ok) {
-        return (ok ? "✅ " : "❌ ") + label + "\n";
-    }
-
-    private static int reportsAbout(SocialData d, long userId) {
-        int n = 0;
-        for (SocialReport r : d.reports) {
-            if (r.about == userId) n++;
-        }
-        return n;
-    }
-
-    /* «23-11» из ISO-даты-времени; неразборчиво — «—» */
-    private static String shortDate(String iso) {
-        try {
-            return LocalDate.parse(iso.substring(0, 10)).format(DDM);
-        } catch (Exception e) {
-            return "—";
-        }
-    }
-
-    /* id из админ-команды: положительное число; пусто/мусор — подсказка формата, -1 */
-    private long parseUserId(long chatId, String s) {
-        String t = s == null ? "" : s.trim();
-        try {
-            long id = Long.parseLong(t);
-            if (id > 0) return id;
-        } catch (NumberFormatException ignored) {
-        }
-        api.sendMessage(chatId, "Нужен id пользователя (число) из списка /trainer_pending", null);
-        return -1;
-    }
-
-    /* карточка для верификации существует и режим не выключен (hidden нельзя
-       «публиковать» — иначе выключенный режим внезапно включится) */
-    private boolean trainerCardEditable(long chatId, long userId, String action) {
-        TrainerCard card = storage.social().get().trainers.get(userId);
-        if (card == null) {
-            api.sendMessage(chatId, "Карточка #" + userId + " не найдена — тренер должен отправить её из приложения.", null);
-            return false;
-        }
-        if (TrainerCard.STATUS_HIDDEN.equals(card.status)) {
-            api.sendMessage(chatId, "Карточка #" + userId + " скрыта (режим тренера выключен) — " + action + " недоступно.", null);
-            return false;
-        }
-        return true;
-    }
-
-    /* /trainer_ok <id>: публикация (§5.3) + уведомление тренеру (§14.5) */
-    private void trainerVerify(long chatId, String idStr) {
-        long userId = parseUserId(chatId, idStr);
-        if (userId <= 0) return;
-        if (!trainerCardEditable(chatId, userId, "подтверждение")) return;
-        TrainerCard card = storage.social().get().trainers.get(userId);
-        card.status = TrainerCard.STATUS_VERIFIED;
-        card.verifiedAt = nowIsoSocial();
-        card.statusNote = "";
-        card.rejectedAt = "";
-        storage.social().save();
-        if (stats != null) stats.inc("socialCardVerified");
-        api.sendMessage(chatId, "✅ Карточка #" + userId + " (" + esc(card.displayName) + ") подтверждена и опубликована. Тренеру отправлено уведомление.", null);
-        api.sendMessage(userId, "🎉 Карточка тренера подтверждена\n\n"
-            + "Ваша карточка опубликована в поиске. Изменение содержимого карточки вернёт её на проверку.\n\n"
-            + "📱 Открыть раздел «Тренер» — кнопкой ниже.", trainerOpenKb());
-    }
-
-    /* /trainer_no <id> <причина>: rejected + причина тренеру (§14.5);
-       повторная отправка блокируется на 30 дней (rejectedAt, финал владельца 23.11) */
-    private void trainerReject(long chatId, String idStr, String reason) {
-        long userId = parseUserId(chatId, idStr);
-        if (userId <= 0) return;
-        if (reason.isEmpty()) {
-            api.sendMessage(chatId, "Формат: /trainer_no <id> причина\nПричина (до 200 символов) уходит тренеру.", null);
-            return;
-        }
-        if (!trainerCardEditable(chatId, userId, "отклонение")) return;
-        String note = reason.length() > TrainerCard.MAX_NOTE ? reason.substring(0, TrainerCard.MAX_NOTE) : reason;
-        TrainerCard card = storage.social().get().trainers.get(userId);
-        card.status = TrainerCard.STATUS_REJECTED;
-        card.statusNote = note;
-        card.rejectedAt = nowIsoSocial();
-        storage.social().save();
-        api.sendMessage(chatId, "✖️ Карточка #" + userId + " (" + esc(card.displayName) + ") отклонена. Тренеру отправлена причина.", null);
-        api.sendMessage(userId, "✖️ Карточка отклонена\n\nПричина: " + esc(note)
-            + "\nИсправьте и отправьте снова — повторная заявка через 30 дней.", null);
-    }
-
-    /* кнопки раздела «Тренер»: deep-link приложения (если задан) + меню */
-    private List<List<Map<String, Object>>> trainerOpenKb() {
-        List<List<Map<String, Object>>> kb = new ArrayList<>();
-        if (appLink != null) kb.add(List.of(TelegramApi.urlButton("📱 Открыть раздел «Тренер»", appLink)));
-        kb.add(List.of(TelegramApi.button("🏠 Меню", "home")));
-        return kb;
-    }
-
-    /* /trainer — личный статус (§14.4): 18+ гейт (решение 12.11 №12), статус карточки,
-       подопечные/заявки, связь как подопечного с грантами */
+    /* /trainer — личный статус (§14.4 v6): 18+ гейт (решение 12.11 №12), режим
+       вкл/выкл, подопечные, связь как подопечного + статус добра (§8 v6) */
     private void handleTrainerStatus(long chatId) {
         /* 18+ для соцфункций (решение владельца 12.11 №12): возраст из birth-данных GymData;
            дата рождения нигде не публикуется — только для этой проверки */
@@ -3414,7 +3253,7 @@ public final class BotLogic {
         TrainerCard card = d.trainers.get(chatId);
         StringBuilder b = new StringBuilder("🧑‍🏫 Тренер\n\n");
         if (card == null || TrainerCard.STATUS_HIDDEN.equals(card.status)) {
-            /* выключенный режим (§5.4): связи сохраняются, новые заявки невозможны */
+            /* выключенный режим (§5.4): связи сохраняются */
             b.append("Режим тренера выключен.\n");
             int linked = d.studentCount(chatId);
             if (linked > 0) {
@@ -3422,142 +3261,37 @@ public final class BotLogic {
                     .append(plural(linked, "подопечный", "подопечных", "подопечных"))
                     .append(" — разорвать можно в приложении.\n");
             }
-            b.append("Включить режим или найти тренера — в приложении: Профиль → «Тренер».\n");
+            b.append("Включить режим или добавить тренера — в приложении: Профиль → «Тренер».\n");
         } else {
-            switch (card.status) {
-                case TrainerCard.STATUS_PENDING -> b.append("Карточка: ⏳ На проверке\n");
-                case TrainerCard.STATUS_VERIFIED -> b.append("Карточка: ✔ Подтверждена\n");
-                case TrainerCard.STATUS_REJECTED -> {
-                    b.append("Карточка: ✖ Отклонена\n");
-                    if (!card.statusNote.isEmpty()) b.append("Причина: ").append(esc(card.statusNote)).append('\n');
-                }
-                default -> b.append("Карточка: черновик\n");
-            }
-            b.append("Подопечных: ").append(d.studentCount(chatId)).append(" из ").append(card.cap).append('\n');
-            int req = 0;
-            for (SocialRequest r : d.requests) {
-                if (r.trainer == chatId) req++;
-            }
-            if (req > 0) b.append("Заявок: ").append(req).append(" новых\n");
+            b.append("Режим тренера ВКЛ — карточка активна.\n");
+            b.append("Подопечных: ").append(d.studentCount(chatId)).append('\n');
         }
-        /* связь как подопечного (один активный тренер, §7.4) */
+        /* связь как подопечного (один активный тренер, §7.4) + статус добра (§8 v6) */
         for (SocialLink l : d.links) {
             if (l.student != chatId) continue;
             TrainerCard peer = d.trainers.get(l.trainer);
             b.append("\nВы подопечный: ").append(peer == null ? "—" : esc(peer.displayName))
                 .append(" (с ").append(l.since.isEmpty() ? "—" : l.since).append(")\n");
-            b.append("Тренер видит: ").append(grantsRu(l)).append('\n');
+            b.append("Записи тренера: ").append(accessRu(l)).append('\n');
         }
         b.append("\n📱 Открыть раздел «Тренер» — кнопкой ниже.");
         api.sendMessage(chatId, b.toString(), trainerOpenKb());
     }
 
-    /* «прогресс · цели · вес и рост · ккал» — только включённые гранты связки (§8) */
-    private static String grantsRu(SocialLink l) {
-        List<String> on = new ArrayList<>();
-        if (Boolean.TRUE.equals(l.grants.get(SocialStore.GRANT_PROGRESS))) on.add("прогресс");
-        if (Boolean.TRUE.equals(l.grants.get(SocialStore.GRANT_GOALS))) on.add("цели");
-        if (Boolean.TRUE.equals(l.grants.get(SocialStore.GRANT_BODY))) on.add("вес и рост");
-        if (Boolean.TRUE.equals(l.grants.get(SocialStore.GRANT_KCAL))) on.add("ккал");
-        return on.isEmpty() ? "данные закрыты" : String.join(" · ", on);
+    private List<List<Map<String, Object>>> trainerOpenKb() {
+        List<List<Map<String, Object>>> kb = new ArrayList<>();
+        if (appLink != null) kb.add(List.of(TelegramApi.urlButton("📱 Открыть раздел «Тренер»", appLink)));
+        kb.add(List.of(TelegramApi.button("🏠 Меню", "home")));
+        return kb;
     }
 
-    /* ISO-дата-время для server-side статусов social.json (verifiedAt/rejectedAt) */
-    private static String nowIsoSocial() {
-        return LocalDateTime.now().withNano(0).toString();
+    /* «скрыты / запрос отправлен / просмотр / просмотр + редактирование» (§8 v6) */
+    private static String accessRu(SocialLink l) {
+        if (SocialLink.ACCESS_VIEW_EDIT.equals(l.access)) return "просмотр + редактирование";
+        if (SocialLink.ACCESS_VIEW.equals(l.access)) return "просмотр";
+        return l.accessRequested ? "запрос отправлен — ждём добро тренера" : "скрыты (по умолчанию)";
     }
 
-    /* ===== [TRN-T4] разбор заявки кнопками из пуша (§14.1): те же инварианты, что и
-       в /api/social/link у WebServer — заявка жива, тренер активен, у подопечного
-       нет другого тренера, лимит карточки. Итог: связка (гранты дефолтные:
-       «Прогресс» ВКЛ — финал 23.11) + пуш подопечному. Разбор доступен только
-       адресату заявки (chatId — тренер). ===== */
-
-    private void handleSocialCallback(long chatId, long messageId, String data) {
-        boolean accept = data.startsWith("soc:link_ok:");
-        boolean reject = data.startsWith("soc:link_no:");
-        if (!accept && !reject) return;
-        long studentId;
-        try {
-            studentId = Long.parseLong(data.substring(accept ? "soc:link_ok:".length() : "soc:link_no:".length()));
-        } catch (NumberFormatException e) {
-            api.editMessageText(chatId, messageId, "Некорректная ссылка заявки.", null);
-            return;
-        }
-        SocialData d = storage.social().get();
-        long now = System.currentTimeMillis();
-        SocialRequest r = d.activeRequest(chatId, studentId, now);
-        if (r == null) {
-            api.editMessageText(chatId, messageId,
-                "Заявка не найдена — истекла (14 дней) или уже разобрана.", null);
-            return;
-        }
-        if (reject) {
-            d.requests.remove(r);
-            storage.social().save();
-            if (stats != null) stats.inc("socialReject");
-            api.editMessageText(chatId, messageId, "Заявка отклонена.", null);
-            String tName = SocialData.trainerNameOf(d, chatId);
-            api.sendMessage(studentId, "Заявка отклонена\n\n" + esc(tName)
-                + " пока не может принять Вас в подопечные.\n"
-                + "Посмотрите других тренеров: Профиль → Тренер → «Найти тренера».", null);
-            return;
-        }
-        if (d.linkBetween(chatId, studentId) != null) {
-            api.editMessageText(chatId, messageId, "Связка с этим пользователем уже есть.", null);
-            return;
-        }
-        if (!trainerCardActive(d, chatId)) {
-            api.editMessageText(chatId, messageId,
-                "Режим тренера выключен — принять заявку нельзя. Включите режим в приложении.", null);
-            return;
-        }
-        if (d.hasTrainer(studentId)) {
-            api.editMessageText(chatId, messageId,
-                "У пользователя уже есть тренер — связка невозможна (один активный тренер).", null);
-            return;
-        }
-        TrainerCard card = d.trainers.get(chatId);
-        int cap = card == null ? TrainerCard.DEFAULT_CAP : card.cap;
-        if (d.studentCount(chatId) >= cap) {
-            api.editMessageText(chatId, messageId,
-                "Набор закрыт: достигнут лимит подопечных (" + cap + ") из карточки.", null);
-            return;
-        }
-        SocialLink link = new SocialLink();
-        link.trainer = chatId;
-        link.student = studentId;
-        link.since = LocalDate.now().toString();
-        link.grants.putAll(SocialLink.defaultGrants());
-        link.source = SocialLink.SOURCE_APPLY;
-        link.studentName = r.studentName;
-        d.requests.remove(r);
-        d.links.add(link);
-        storage.social().save();
-        if (stats != null) stats.inc("socialApprove");
-        api.editMessageText(chatId, messageId,
-            "✅ Заявка принята — " + esc(r.studentName) + " в подопечных."
-            + "\nЧто тренер видит, решает подопечный: Профиль → Тренер.", trainerOpenKb());
-        notifyStudentAcceptedBot(studentId, SocialData.trainerNameOf(d, chatId), false);
-    }
-
-    /* локальная проверка «карточка есть и не hidden» (§5.4) — зеркало WebServer.trainerActive */
-    private static boolean trainerCardActive(SocialData d, long trainerId) {
-        TrainerCard c = d.trainers.get(trainerId);
-        return c != null && !TrainerCard.STATUS_HIDDEN.equals(c.status);
-    }
-
-    /* [TRN-T4] пуш подопечному о принятой заявке (§14.1, на «Вы») — бот-сторона
-       (HTTP-сторона того же текста — WebServer.notifyStudentAccepted) */
-    private void notifyStudentAcceptedBot(long studentId, String trainerName, boolean byCode) {
-        StringBuilder b = new StringBuilder(byCode ? "✅ Вы в подопечных\n\n" : "✅ Заявка принята\n\n");
-        b.append(esc(trainerName)).append(byCode
-            ? " принял Вас в подопечные по коду приглашения.\n\n"
-            : " принял Вас в подопечные.\n\n");
-        b.append("Теперь решите, что он может видеть: Профиль → Тренер → «Что видит тренер».\n")
-            .append("По умолчанию тренер видит прогресс тренировок.");
-        api.sendMessage(studentId, b.toString(), trainerOpenKb());
-    }
 
     private void showKcal(long chatId, Long mid, GymData data, long id) {
         Workout w = data.findById(id);

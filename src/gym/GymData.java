@@ -294,6 +294,10 @@ public final class GymData {
                 только String — мусорное значение (число и т.п.) игнорируется без падения */
             Object sid = w.get("shareId");
             if (sid instanceof String && !((String) sid).isEmpty()) workout.shareId = (String) sid;
+            /* [TRN v6] author: ключа нет → null («от тренера» — только когда сервер
+                проставил при ведении подопечного; свои тренировки ключа не имеют) */
+            Object au = w.get("author");
+            if (au instanceof String && !((String) au).isEmpty()) workout.author = (String) au;
             for (Object eo : Json.list(w.get("exercises"))) {
                 Map<String, Object> e = Json.map(eo);
                 ExerciseEntry entry = new ExerciseEntry(Json.str(e, "name"));
@@ -416,6 +420,8 @@ public final class GymData {
             if (w.note != null && !w.note.isBlank()) wm.put("note", w.note);
             /* [UX-I16] shareId пишется только когда задан — файлы без шеринга байт-в-байт прежние */
             if (w.shareId != null) wm.put("shareId", w.shareId);
+            /* [TRN v6] авторство «от тренера» пишется только когда проставлено сервером */
+            if (w.author != null && !w.author.isEmpty()) wm.put("author", w.author);
             List<Object> es = new ArrayList<>();
             for (ExerciseEntry e : w.exercises) {
                 Map<String, Object> em = new LinkedHashMap<>();

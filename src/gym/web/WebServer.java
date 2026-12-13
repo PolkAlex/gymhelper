@@ -1201,13 +1201,13 @@ public final class WebServer {
         }
     }
 
-    /* ============ [TRN-T1] соцслой «Тренер»: каркас API (спека [TRN-S1] §4.2) ============
-       Все эндпоинты POST с initData в теле — как /api/init|save|share (initData длинный,
-       в URL не передаём). Здесь только чтение/запись SocialStore: карточки, поиск,
-       заявки, связки, гранты, коды приглашений, жалобы. Верификация/админ-команды и
-       уведомления бота — [TRN-T2/T4], экраны Mini App — [TRN-T3/T5]. /api/social/health
-       не реализован: поле «Здоровье» отложено (решение владельца 23.11). */
-
+    /* ============ [TRN-T1] соцслой «Тренер» — v6 «минимум» (спека ред. v6) ============
+       Единый путь связки — код приглашения (§7.2); поиск/онлайн-заявки отложены (v2,
+       не возвращаются). Карточка тренера v4 — активна сразу (§5.3). Модель добра (§8
+       v6): подопечный по умолчанию не видит записей тренера; тренер даёт добро на
+       просмотр и/или +редактирование; тренер ведёт подопечного (§9: создание/ведение
+       записей с author="trainer"). Авторизация — общая для /api/* (resolveUserId:
+       Bearer web-аккаунта или initData Telegram), 18+ — общий гейт. */
     private void handleSocial(HttpExchange ex, String path) throws IOException {
         if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
             sendJson(ex, 405, Map.of("ok", false));
@@ -1228,13 +1228,11 @@ public final class WebServer {
             sendJson(ex, 401, Map.of("ok", false));
             return;
         }
-        /* [TRN-T2] 18+ для ВСЕГО соцслоя (решение владельца 12.11 №12 — «18+ для
-           соцфункций», не только режим тренера): возраст self-declared — birth-данные
-           или поле age (ProfileData.ageOf()); неизвестный возраст или < 18 — 403 на
-           любой эндпоинт (и чтение, и запись) */
+        /* 18+ для ВСЕГО соцслоя (решение владельца 12.11 №12): возраст self-declared —
+           birth-данные или поле age (ProfileData.ageOf()); неизвестный возраст или < 18
+           — 403 на любой эндпоинт (и чтение, и запись) */
         ProfileData prof = storage.load(userId).profile;
         if (prof == null || prof.ageOf() < 18) {
-            /* [TRN-T5 микро ревью] лог minors — не чаще раза в минуту (не спамим журнал) */
             long nowWarn = System.currentTimeMillis();
             if (nowWarn - lastAgeWarnAt > 60_000L) {
                 lastAgeWarnAt = nowWarn;
@@ -1247,23 +1245,22 @@ public final class WebServer {
         switch (path) {
             case "/api/social/me" -> sendJson(ex, 200, socialMe(social, userId));
             case "/api/social/card" -> socialCard(social, userId, body, ex);
-            case "/api/social/search" -> sendJson(ex, 200, socialSearch(social, userId, body));
-            case "/api/social/apply" -> socialApply(social, userId, body, ex);
-            case "/api/social/link" -> socialLinkAction(social, userId, body, ex);
             case "/api/social/invite" -> socialInvite(social, userId, body, ex);
-            case "/api/social/grants" -> socialGrants(social, userId, body, ex);
+            case "/api/social/link" -> socialLinkAction(social, userId, body, ex);
+            case "/api/social/access-request" -> socialAccessRequest(social, userId, ex);
+            case "/api/social/access-grant" -> socialAccessGrant(social, userId, body, ex);
+            case "/api/social/access-revoke" -> socialAccessRevoke(social, userId, body, ex);
+            case "/api/social/student-data" -> socialStudentData(social, userId, body, ex);
+            case "/api/social/save-student" -> socialSaveStudent(social, userId, body, ex);
             case "/api/social/report" -> socialReport(social, userId, body, ex);
-            case "/api/social/student" -> socialStudent(social, userId, body, ex);
             default -> sendJson(ex, 404, Map.of("ok", false));
         }
     }
 
-    /* «моя соцпанель» (§4.2 /api/social/me): своя карточка, связки в обе стороны
-       (с именем контрагента), входящие заявки (тренер), моя исходящая заявка, мой код.
-       Истёкшие заявки не показываются и гасятся при следующей записи (§7.1). */
+    /* «моя соцпанель» (§4.2 /api/social/me): карточка v4, связи в обе стороны
+       (анкета подопечного/имя тренера + статус добра), мой активный код приглашения */
     private Map<String, Object> socialMe(SocialStore social, long userId) {
         SocialData d = social.get();
-        long now = System.currentTimeMillis();
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("ok", true);
         TrainerCard card = d.trainers.get(userId);
@@ -1271,64 +1268,38 @@ public final class WebServer {
         List<Object> asTrainer = new ArrayList<>();
         List<Object> asStudent = new ArrayList<>();
         for (SocialLink l : d.links) {
-            if (l.trainer == userId) asTrainer.add(linkView(l, d.trainers.get(l.student), null));
-            if (l.student == userId) asStudent.add(linkView(l, d.trainers.get(l.trainer), d.trainers.get(l.trainer)));
+            if (l.trainer == userId) {
+                Map<String, Object> m = l.toJson();
+                TrainerCard self = d.trainers.get(userId);
+                m.put("peerName", l.studentName.isEmpty() ? "Подопечный" : l.studentName);
+                m.put("studentGoal", l.studentGoal);
+                m.put("studentHealth", l.studentHealth);
+                if (self != null && !self.tgUsername.isEmpty()) m.put("tgUsername", self.tgUsername);
+                asTrainer.add(m);
+            }
+            if (l.student == userId) {
+                Map<String, Object> m = l.toJson();
+                TrainerCard tc = d.trainers.get(l.trainer);
+                m.put("peerName", tc == null ? null : tc.displayName);
+                m.put("trainerSpec", tc == null ? "" : tc.spec);
+                asStudent.add(m);
+            }
         }
         resp.put("linksAsTrainer", asTrainer);
         resp.put("linksAsStudent", asStudent);
-        List<Object> incoming = new ArrayList<>();
-        Map<String, Object> outgoing = null;
-        for (SocialRequest r : d.requests) {
-            if (r.expired(now)) continue;
-            if (r.trainer == userId) incoming.add(r.toJson());
-            if (r.student == userId && outgoing == null) outgoing = r.toJson();
-        }
-        resp.put("requests", incoming);
-        resp.put("myRequest", outgoing);
         SocialInvite invite = d.inviteOf(userId);
         resp.put("inviteCode", invite == null ? null : invite.code);
-        /* [TRN-T5] журнал согласий §13.2 — только СВОИ записи, свежие сверху */
-        List<Object> gl = new ArrayList<>();
-        for (SocialData.GrantLogEntry e : d.grantLog) {
-            if (e.by == userId) gl.add(e.toJson());
-        }
-        Collections.reverse(gl);
-        resp.put("grantLog", gl);
         return resp;
     }
 
-    /* связка для /api/social/me: данные как в файле + имя контрагента (после связки
-       контакт раскрыт — §13.1). Имя тренера — из его карточки; имя подопечного —
-       снимок из initData при связке (studentName); карточки у контрагента нет — null */
-    /* связка для /api/social/me: данные как в файле + имя контрагента (после связки
-       контакт раскрыт — §13.1). Имя тренера — из его карточки; имя подопечного —
-       снимок из initData при связке (studentName); карточки у контрагента нет — null.
-       [TRN-T4, решение №5] username тренера — только СВОЕМУ подопечному (trainerCard). */
-    private Map<String, Object> linkView(SocialLink l, TrainerCard peer, TrainerCard trainerCard) {
-        Map<String, Object> m = l.toJson();
-        m.put("peerName", peer == null ? null : peer.displayName);
-        if (trainerCard != null && !trainerCard.tgUsername.isEmpty()) {
-            m.put("tgUsername", trainerCard.tgUsername);
-        }
-        return m;
-    }
-
-    /* POST /api/social/card {initData, card:{…}, submit?, enabled?} — карточка режима
-       «Я тренер» (§5.2). Переходы статусов [TRN-T2]: новая — draft; submit → pending
-       (после отказа — не раньше чем через 30 дней, rejectedAt — финал владельца 23.11);
-       правка содержимого подтверждённой возвращает в pending (§5.3); enabled=false —
-       выключение режима (§5.4: скрытие из поиска, связи сохраняются — при них вернётся
-       warning; полный разрыв связей — [TRN-T4]). 18+ гейт (решение 12.11 №12): возраст
-       из birth-данных GymData. Клиентские поля замещаются целиком с лимитами формы;
-       status/statusNote/verifiedAt/rejectedAt/updatedAt/photoUrl — server-owned. */
+    /* POST /api/social/card {initData, card:{displayName, spec, bio}, enabled?} —
+       карточка v4 (§5.2): активна сразу (§5.3), одна кнопка «Сохранить» на клиенте;
+       enabled=false — выключение режима (§5.4: связи сохраняются). Имя обязательно. */
     private void socialCard(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
         Map<String, Object> in = Json.map(body.get("card"));
-        boolean submit = Boolean.TRUE.equals(body.get("submit"));
         boolean disable = body.containsKey("enabled") && !Boolean.TRUE.equals(body.get("enabled"));
         boolean enable = Boolean.TRUE.equals(body.get("enabled"));
-        /* submit/enabled без card разрешены: у клиента уже есть карточка — меняется только
-           статус; но хотя бы что-то одно прийти обязано. 18+ гейт — общий в handleSocial */
-        if (in == null && !submit && !disable && !enable) {
+        if (in == null && !disable && !enable) {
             sendJson(ex, 400, Map.of("ok", false));
             return;
         }
@@ -1338,86 +1309,48 @@ public final class WebServer {
             sendJson(ex, 400, Map.of("ok", false));
             return;
         }
-        /* [TRN-T2 фикс ревью] стартуем с ПОЛНОЙ копии prev: путь «только статус»
-           (submit/enabled без card) не теряет контент карточки; client-поля ниже
-           замещаются поверх копии, server-owned остаются как были */
+        /* стартуем с полной копии prev: путь «только режим» не теряет контент */
         TrainerCard card = TrainerCard.copyOf(prev);
+        String warning = null;
         if (in != null) {
             String name = clamp(in, "displayName", TrainerCard.MAX_NAME);
-            if (name.isEmpty()) { /* имя — единственное обязательное поле формы (§5.2: 2–40) */
-                sendJson(ex, 400, Map.of("ok", false));
+            String spec = clamp(in, "spec", TrainerCard.MAX_SPEC);
+            if (name.isEmpty() || spec.isEmpty()) {
+                /* имя и специализация — обязательные поля формы v4 (§5.2) */
+                sendJson(ex, 400, Map.of("ok", false, "error", "bad_fields"));
                 return;
             }
             card.displayName = name;
+            card.spec = spec;
             card.bio = clamp(in, "bio", TrainerCard.MAX_BIO);
-            card.city = clamp(in, "city", TrainerCard.MAX_CITY);
-            card.gyms = clamp(in, "gyms", TrainerCard.MAX_GYMS);
-            /* [TRN-T2 фикс ревью] card — копия prev: клиентские списки ЗАМЕЩАЮТ содержимое */
-            card.specs.clear();
-            card.specs.addAll(clampList(in, "specs", TrainerCard.MAX_SPECS, 16));
-            card.specs.removeIf(s -> !TrainerCard.SPEC_IDS.contains(s)); /* только набор §5.2 */
-            int y = (int) Json.lng(in.get("years"));
-            card.years = Math.max(0, Math.min(y, TrainerCard.MAX_YEARS));
-            card.achievements.clear();
-            card.achievements.addAll(clampList(in, "achievements", TrainerCard.MAX_LIST_ITEMS, TrainerCard.MAX_ITEM_LEN));
-            card.education.clear();
-            card.education.addAll(clampList(in, "education", TrainerCard.MAX_LIST_ITEMS, TrainerCard.MAX_ITEM_LEN));
-            card.schedule.clear();
-            card.schedule.addAll(clampList(in, "schedule", TrainerCard.MAX_SCHEDULE_ITEMS, TrainerCard.MAX_SCHEDULE_LEN));
-            int c = (int) Json.lng(in.get("cap"));
-            card.cap = TrainerCard.CAPS.contains(c) ? c : TrainerCard.DEFAULT_CAP;
-            Object av = in.get("useTgAvatar");
-            if (av instanceof Boolean b) card.useTgAvatar = b;
-            /* [TRN-T3] аватар Telegram — ТОЛЬКО из подписанного initData (user.photo_url);
-               клиентский payload не доверенный (по образцу initUserName, ревью №3);
-               пустой photo_url (Telegram не дал ссылку) прежний аватар не затирает */
-            String photo = initUserPhoto((String) body.get("initData"));
-            if (!photo.isEmpty()) card.photoUrl = photo;
-            /* [TRN-T4, решение №5] username тренера — снимок из initData (служебное поле,
-               контакт подопечному раскрывается только после связки); пустой/скрытый
-               username прежний не затирает */
+            /* [TRN-T4, решение №5] username тренера — снимок из initData; аватар —
+               ТОЛЬКО из подписанного initData (server-owned, client payload не доверенный) */
             String uname = initUserUsername((String) body.get("initData"));
             if (!uname.isEmpty()) card.tgUsername = uname;
+            String photo = initUserPhoto((String) body.get("initData"));
+            if (!photo.isEmpty()) card.photoUrl = photo;
             card.updatedAt = nowIso();
-            /* [TRN-T2] правка содержимого возвращает подтверждённую карточку на проверку (§5.3) */
-            if (TrainerCard.STATUS_VERIFIED.equals(card.status)) card.status = TrainerCard.STATUS_PENDING;
-            if (prev == null) stats.inc("socialTrainerOn"); /* включение режима (§17) */
         }
-        boolean alreadyPending = TrainerCard.STATUS_PENDING.equals(card.status);
-        if (submit && !alreadyPending) { /* «Отправить на проверку» (§5.2 → §14.5) */
-            if (TrainerCard.STATUS_REJECTED.equals(card.status)) {
-                long left = resubmitLeftDays(card.rejectedAt);
-                if (left > 0) { /* после отказа — через 30 дней (решение владельца 23.11) */
-                    sendJson(ex, 403, Map.of("ok", false, "reason", "cooldown", "retryInDays", left));
-                    return;
-                }
-            }
-            card.status = TrainerCard.STATUS_PENDING;
-            card.updatedAt = nowIso();
-            stats.inc("socialCardPending");
-            notifyOwnerPending(userId, card);
-        }
-        /* повторный submit при уже-pending — тихий успех: статус не меняется, владелец
-           повторно не уведомляется, счётчик не растёт (замечание ревью батча T1–T3) */
-        String warning = null;
-        if (disable) { /* выключение режима (§5.4): вне поиска, связи сохраняются */
+        if (disable) {
             card.status = TrainerCard.STATUS_HIDDEN;
             card.updatedAt = nowIso();
             int linked = d.studentCount(userId);
             if (linked > 0) {
-                warning = "Режим выключен, карточка скрыта из поиска. Связи сохранены: "
-                    + linked + " " + BotLogic.plural(linked, "подопечный", "подопечных", "подопечных")
-                    + " — разорвать их можно в разделе «Мои подопечные»";
+                warning = "Режим выключен. Связи сохранены: " + linked + " "
+                    + BotLogic.plural(linked, "подопечный", "подопечных", "подопечных");
             }
         } else if (enable && TrainerCard.STATUS_HIDDEN.equals(card.status)) {
-            /* повторное включение — черновик; submit снова отправит на проверку */
-            card.status = TrainerCard.STATUS_DRAFT;
+            card.status = TrainerCard.STATUS_ACTIVE;
             card.updatedAt = nowIso();
+        } else if (in != null) {
+            /* сохранение карточки — активна сразу (§5.3 v4) */
+            card.status = TrainerCard.STATUS_ACTIVE;
         }
+        boolean wasOff = prev == null;
         d.trainers.put(userId, card);
         social.save();
-        System.out.println("[social] card user " + userId + " status " + card.status
-            + " specs " + card.specs.size() + " years " + card.years);
+        if (wasOff) stats.inc("socialTrainerOn");
+        System.out.println("[social] card user " + userId + " status " + card.status);
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("ok", true);
         resp.put("card", card.toMap());
@@ -1425,31 +1358,289 @@ public final class WebServer {
         sendJson(ex, 200, resp);
     }
 
-    /* [TRN-T2] сколько дней осталось до конца 30-дневного кулдауна повторной отправки
-       после отказа; 0 — кулдаун истёк, отказа не было или дата неразборчива.
-       rejectedAt — локальное серверное время (как LocalDateTime.now()) → зона системная */
-    private static long resubmitLeftDays(String rejectedAt) {
-        if (rejectedAt == null || rejectedAt.isEmpty()) return 0;
+    /* POST /api/social/invite {initData, action, code?, profile?}:
+       action=create — тренер генерирует одноразовый код 6 симв (старый гасится);
+       action=revoke — погасить код;
+       action=peek — подопечный по коду получает имя тренера (строка согласия §7.2);
+       action=use — применить код + анкета подопечного (§7.2а): связка сразу,
+       access=none (§8 v6: подопечный по умолчанию ничего не видит). */
+    private void socialInvite(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
+        String action = Json.str(body, "action");
+        if (action == null || action.isEmpty()) action = "create";
+        SocialData d = social.get();
+        if ("create".equals(action)) {
+            TrainerCard card = d.trainers.get(userId);
+            if (card == null || TrainerCard.STATUS_HIDDEN.equals(card.status)) {
+                sendJson(ex, 403, Map.of("ok", false, "reason", "mode_off"));
+                return;
+            }
+            /* старый код гасится (одноразовость + заменяемость, §7.2) */
+            d.invites.removeIf(i -> i.trainer == userId);
+            SocialInvite inv = new SocialInvite();
+            inv.trainer = userId;
+            inv.code = randomCode();
+            d.invites.add(inv);
+            social.save();
+            sendJson(ex, 200, Map.of("ok", true, "code", inv.code));
+            return;
+        }
+        if ("revoke".equals(action)) {
+            d.invites.removeIf(i -> i.trainer == userId);
+            social.save();
+            sendJson(ex, 200, Map.of("ok", true));
+            return;
+        }
+        String code = clamp(body, "code", SocialInvite.CODE_LEN).toUpperCase();
+        if (code.isEmpty()) {
+            sendJson(ex, 400, Map.of("ok", false, "error", "bad_code"));
+            return;
+        }
+        SocialInvite inv = d.invites.stream().filter(i -> i.code.equals(code)).findFirst().orElse(null);
+        if (inv == null) {
+            /* неверный код — тост на клиенте; существование кода не раскрываем подробнее */
+            sendJson(ex, 404, Map.of("ok", false, "error", "bad_code"));
+            return;
+        }
+        if ("peek".equals(action)) {
+            TrainerCard card = d.trainers.get(inv.trainer);
+            sendJson(ex, 200, Map.of("ok", true, "trainerName",
+                card == null || card.displayName.isEmpty() ? "Тренер" : card.displayName));
+            return;
+        }
+        /* use: подопечный применяет код + анкета (§7.2а). Повторная связка с тем же
+           тренером невозможна (§7.4: один активный тренер; уже связан — 409) */
+        if (d.links.stream().anyMatch(l -> l.student == userId)) {
+            sendJson(ex, 409, Map.of("ok", false, "error", "already_linked"));
+            return;
+        }
+        if (inv.trainer == userId) {
+            sendJson(ex, 400, Map.of("ok", false, "error", "self_code"));
+            return;
+        }
+        String name = clamp(body, "name", 40);
+        String goal = clamp(body, "goal", 80);
+        String health = clamp(body, "health", 300);
+        SocialLink l = new SocialLink();
+        l.trainer = inv.trainer;
+        l.student = userId;
+        l.since = nowIso().substring(0, 10);
+        l.studentName = name;
+        l.studentGoal = goal;
+        l.studentHealth = health;
+        l.source = SocialLink.SOURCE_INVITE;
+        d.links.add(l);
+        /* код одноразовый — гасим (§7.2); новый тренер генерирует «Новый код» */
+        d.invites.remove(inv);
+        social.save();
+        stats.inc("socialInviteUse");
+        /* уведомления (§14.2 v6): тренеру — новый подопечный; подопечному — связка есть */
+        notifyUser(inv.trainer, "🤝 Новый подопечный: " + BotLogic.esc(name.isEmpty() ? "Без имени" : name)
+            + "\nЦель: " + BotLogic.esc(goal));
+        notifyUser(userId, "Связка с тренером оформлена. Записи тренера скрыты — доступ по запросу (§8).");
+        sendJson(ex, 200, Map.of("ok", true, "trainerId", l.trainer,
+            "trainerName", d.trainers.get(inv.trainer) == null ? "" : d.trainers.get(inv.trainer).displayName));
+    }
+
+    /* POST /api/social/link {initData, action:'break', peerId} — разрыв связи любой
+       стороной (§7.5): немедленно, данные не удаляются, повторная связка не блокируется */
+    private void socialLinkAction(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
+        long peerId = Json.lng(body.get("peerId"));
+        SocialData d = social.get();
+        SocialLink link = peerId > 0 ? d.linkBetween(userId, peerId) : null;
+        if (link == null) {
+            sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
+            return;
+        }
+        d.links.removeIf(l -> l == link);
+        social.save();
+        sendJson(ex, 200, Map.of("ok", true));
+    }
+
+    /* POST /api/social/access-request {initData} — подопечный просит добро (§8 v6):
+       accessRequested=true тренеру; уведомление тренеру (§14.2 v6) */
+    private void socialAccessRequest(SocialStore social, long userId, HttpExchange ex) throws IOException {
+        SocialData d = social.get();
+        SocialLink link = d.links.stream().filter(l -> l.student == userId).findFirst().orElse(null);
+        if (link == null) {
+            sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
+            return;
+        }
+        if (!link.accessRequested) {
+            link.accessRequested = true;
+            social.save();
+            notifyUser(link.trainer, "🔔 Запрос на доступ от подопечного "
+                + BotLogic.esc(link.studentName.isEmpty() ? "Без имени" : link.studentName)
+                + "\nОткрыть: приложение → кнопка «Подопечные»");
+        }
+        sendJson(ex, 200, Map.of("ok", true, "accessRequested", true));
+    }
+
+    /* POST /api/social/access-grant {initData, studentId, mode} — тренер даёт добро
+       (mode=view|view_edit) или отклоняет запрос (mode=reject) (§8 v6); уведомление
+       подопечному; отзыв — access-revoke */
+    private void socialAccessGrant(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
+        long studentId = Json.lng(body.get("studentId"));
+        String mode = Json.str(body, "mode");
+        SocialData d = social.get();
+        SocialLink link = studentId > 0 ? d.linkBetween(userId, studentId) : null;
+        if (link == null || link.trainer != userId) {
+            sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
+            return;
+        }
+        boolean reject = "reject".equals(mode);
+        if (!reject && !SocialLink.ACCESS_VIEW.equals(mode) && !SocialLink.ACCESS_VIEW_EDIT.equals(mode)) {
+            sendJson(ex, 400, Map.of("ok", false, "error", "bad_mode"));
+            return;
+        }
+        if (reject) {
+            link.accessRequested = false;
+        } else {
+            link.access = mode;
+            link.accessRequested = false;
+        }
+        social.save();
+        String txt = reject
+            ? "Тренер отклонил запрос на доступ."
+            : (SocialLink.ACCESS_VIEW_EDIT.equals(mode)
+                ? "Тренер дал добро: записи доступны для просмотра и редактирования."
+                : "Тренер дал добро: записи доступны для просмотра.");
+        notifyUser(link.student, txt);
+        sendJson(ex, 200, Map.of("ok", true, "access", link.access, "accessRequested", link.accessRequested));
+    }
+
+    /* POST /api/social/access-revoke {initData, studentId?} — отзыв добра любой
+       стороной (§8 v6: немедленно → скрыто; данные не удаляются). Тренер указывает
+       studentId; подопечный — не указывает (его связь одна). */
+    private void socialAccessRevoke(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
+        long studentId = Json.lng(body.get("studentId"));
+        SocialData d = social.get();
+        SocialLink link = studentId > 0 ? d.linkBetween(userId, studentId)
+            : d.links.stream().filter(l -> l.student == userId).findFirst().orElse(null);
+        if (link == null) {
+            sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
+            return;
+        }
+        boolean trainerRevoked = link.trainer == userId;
+        link.access = SocialLink.ACCESS_NONE;
+        link.accessRequested = false;
+        social.save();
+        if (trainerRevoked) notifyUser(link.student, "Тренер отозвал доступ — записи снова скрыты.");
+        sendJson(ex, 200, Map.of("ok", true, "access", SocialLink.ACCESS_NONE));
+    }
+
+    /* POST /api/social/student-data {initData, studentId} — тренер читает дневник
+       подопечного (ведение, §9): тренировки целиком (read + база для редактирования).
+       Доступ тренера к дневнику — по факту связки (ведение — суть фичи, не гейтится
+       добром; добро регулирует видимость записей тренера ПОДОПЕЧНОМУ). */
+    private void socialStudentData(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
+        long studentId = Json.lng(body.get("studentId"));
+        SocialData d = social.get();
+        SocialLink link = studentId > 0 ? d.linkBetween(userId, studentId) : null;
+        if (link == null || link.trainer != userId) {
+            sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
+            return;
+        }
+        GymData g = storage.load(studentId);
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("ok", true);
+        resp.put("studentId", studentId);
+        resp.put("name", link.studentName.isEmpty() ? "Подопечный" : link.studentName);
+        resp.put("goal", link.studentGoal);
+        resp.put("health", link.studentHealth);
+        resp.put("access", link.access);
+        resp.put("workoutCount", g.workouts.size());
+        /* сериализация тренировок — через GymData (общий JSON-формат с /api/save) */
+        GymData outAll = new GymData();
+        outAll.workouts.addAll(g.workouts);
+        resp.put("workouts", Json.map(outAll.toJson()).get("workouts"));
+        sendJson(ex, 200, resp);
+    }
+
+    /* POST /api/social/save-student {initData, studentId, workout} / {studentId, deleteId} —
+       тренер ведёт подопечного (§9): добавляет/заменяет/удаляет тренировку в дневнике
+       подопечного; записи тренера помечены author="trainer" (бейдж «от тренера»).
+       Право записи — по факту связки (тренер-токен). */
+    private void socialSaveStudent(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
+        long studentId = Json.lng(body.get("studentId"));
+        SocialData d = social.get();
+        SocialLink link = studentId > 0 ? d.linkBetween(userId, studentId) : null;
+        if (link == null || link.trainer != userId) {
+            sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
+            return;
+        }
+        GymData g = storage.load(studentId);
+        long deleteId = Json.lng(body.get("deleteId"));
+        if (deleteId > 0) {
+            g.workouts.removeIf(w -> w.id == deleteId);
+            g.rev++;
+            storage.save(studentId, g);
+            sendJson(ex, 200, Map.of("ok", true, "rev", g.rev));
+            return;
+        }
+        Map<String, Object> wj = Json.map(body.get("workout"));
+        if (wj == null) {
+            sendJson(ex, 400, Map.of("ok", false));
+            return;
+        }
+        /* парсинг/сериализация тренировки — через GymData (один формат ключей с /api/save) */
+        Map<String, Object> wrapIn = new LinkedHashMap<>();
+        wrapIn.put("workouts", java.util.List.of(wj));
+        GymData incoming = GymData.fromJson(wrapIn);
+        if (incoming.workouts.isEmpty()) {
+            sendJson(ex, 400, Map.of("ok", false));
+            return;
+        }
+        Workout w = incoming.workouts.get(0);
+        if (w.title == null) w.title = "";
+        if (w.nutrition == null) w.nutrition = "";
+        w.author = "trainer"; /* бейдж «от тренера» (§9.1) — ставит только сервер */
+        if (w.date == null || w.date.isEmpty()) w.date = java.time.LocalDate.now().toString();
+        if (w.startedAt == null || w.startedAt.isEmpty()) w.startedAt = java.time.LocalDateTime.now().toString();
+        Workout prev = g.workouts.stream().filter(x -> x.id == w.id).findFirst().orElse(null);
+        if (prev != null) {
+            /* сохраняем служебные поля, которые клиент тренера не редактирует */
+            if (w.endedAt == null || w.endedAt.isEmpty()) w.endedAt = prev.endedAt;
+            if (w.finished) w.finished = prev.finished;
+            if ((w.nutrition == null || w.nutrition.isEmpty()) && prev.nutrition != null) w.nutrition = prev.nutrition;
+            if ((w.note == null || w.note.isEmpty()) && prev.note != null) w.note = prev.note;
+            if ((w.shareId == null || w.shareId.isEmpty()) && prev.shareId != null) w.shareId = prev.shareId;
+            g.workouts.set(g.workouts.indexOf(prev), w);
+        } else {
+            if (w.id < 1) w.id = Math.max(g.nextId, 1);
+            if (w.id >= g.nextId) g.nextId = w.id + 1;
+            g.workouts.add(w);
+        }
+        g.rev++;
+        storage.save(studentId, g);
+        /* ответ: та же тренировка в общем JSON-формате (клиент обновляет карточку) */
+        GymData out = new GymData();
+        out.workouts.add(w);
+        java.util.List<Object> wl = (java.util.List<Object>) Json.map(out.toJson()).get("workouts");
+        sendJson(ex, 200, Map.of("ok", true, "rev", g.rev, "workout", wl == null || wl.isEmpty() ? Map.of() : wl.get(0)));
+    }
+
+    /* уведомление пользователю соцслоя (§14.2 v6). Работает для Telegram-участников
+       (userId = chat id); web-аккаунт (id 7xx-млн) не имеет TG-чата — отправка тихо
+       не удаётся, состояние участника клиент видит через /api/social/me при открытии.
+       GYM_SOC_NOTIFY=0 выключает отправку (контракт/e2e-тесты: без сетевых стуков);
+       прод — не задаёт (уведомления ВКЛ). */
+    private void notifyUser(long userId, String text) {
+        if (userId <= 0) return;
+        if ("0".equals(System.getenv("GYM_SOC_NOTIFY"))) return;
         try {
-            long ms = LocalDateTime.parse(rejectedAt)
-                .plusDays(TrainerCard.RESUBMIT_COOLDOWN_DAYS)
-                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                - System.currentTimeMillis();
-            return ms <= 0 ? 0 : (ms + 86_399_999) / 86_400_000; /* вверх до целого дня */
+            api.sendMessage(userId, text, null);
         } catch (Exception e) {
-            return 0;
+            System.out.println("[warn] social notify " + userId + ": " + e.getMessage());
         }
     }
 
-    /* [TRN-T2] уведомление владельцу о карточке «на проверке» (§5.2 → §14.5);
-       ownerChatId не задан (контракт-тесты, env пуст) — тихо. sendMessage шлёт в
-       HTML-режиме — имя/город экранируются (замечание ревью) */
-    private void notifyOwnerPending(long userId, TrainerCard card) {
-        if (ownerChatId <= 0) return;
-        api.sendMessage(ownerChatId, "🧑‍🏫 Карточка отправлена на проверку\n\n#"
-            + userId + " · " + BotLogic.esc(card.displayName)
-            + (card.city.isEmpty() ? "" : " · " + BotLogic.esc(card.city))
-            + "\n\nРазбор очереди: /trainer_pending", null);
+    /* одноразовый код приглашения (§7.2): 6 символов, алфавит без похожих */
+    private String randomCode() {
+        String abc = "ABCDEFGHJKLMNPRTUVWXY23456789";
+        SecureRandom rnd = new SecureRandom();
+        StringBuilder sb = new StringBuilder(SocialInvite.CODE_LEN);
+        for (int i = 0; i < SocialInvite.CODE_LEN; i++) sb.append(abc.charAt(rnd.nextInt(abc.length())));
+        return sb.toString();
     }
 
     /* [TRN-T3] аватар Telegram из ПОДПИСАННОГО initData (user.photo_url) — server-owned
@@ -1477,314 +1668,8 @@ public final class WebServer {
         }
     }
 
-    /* POST /api/social/search {initData, city?, specs?:[id]} — публичный каталог:
-       только verified-карточки (§6.2); анонимного каталога нет (initData обязателен).
-       city — вхождение без регистра в city и gyms; specs — совпадение по любой (OR).
-       Сортировка: свежие подтверждения сверху (§6.2); пока verifiedAt не проставляется
-       ([TRN-T2]) — по updatedAt; строки ISO сравниваются лексикографически. */
-    private Map<String, Object> socialSearch(SocialStore social, long userId, Map<String, Object> body) {
-        String city = clamp(body, "city", 80).toLowerCase();
-        List<String> specs = clampList(body, "specs", TrainerCard.MAX_SPECS, 16);
-        SocialData d = social.get();
-        stats.inc("socialSearch"); /* [TRN-T3] поиски тренера (§17) */
-        List<Map.Entry<Long, TrainerCard>> hits = new ArrayList<>();
-        for (Map.Entry<Long, TrainerCard> e : d.trainers.entrySet()) {
-            TrainerCard card = e.getValue();
-            if (!TrainerCard.STATUS_VERIFIED.equals(card.status)) continue;
-            if (!city.isEmpty() && !card.city.toLowerCase().contains(city)
-                && !card.gyms.toLowerCase().contains(city)) continue;
-            if (!specs.isEmpty() && card.specs.stream().noneMatch(specs::contains)) continue;
-            hits.add(e);
-        }
-        hits.sort((a, b) -> {
-            String ka = a.getValue().verifiedAt.isEmpty() ? a.getValue().updatedAt : a.getValue().verifiedAt;
-            String kb = b.getValue().verifiedAt.isEmpty() ? b.getValue().updatedAt : b.getValue().verifiedAt;
-            return kb.compareTo(ka);
-        });
-        List<Object> cards = new ArrayList<>();
-        for (Map.Entry<Long, TrainerCard> e : hits) {
-            Map<String, Object> cm = e.getValue().publicMap();
-            cm.put("userId", e.getKey());
-            /* [TRN-T4, решение №5] контакт — только запрашивающему, связанному с этим
-               тренером (после связки §13.1); остальным поиск контакта не отдаёт */
-            if (!e.getValue().tgUsername.isEmpty() && d.linkBetween(e.getKey(), userId) != null) {
-                cm.put("tgUsername", e.getValue().tgUsername);
-            }
-            cards.add(cm);
-        }
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("ok", true);
-        resp.put("cards", cards);
-        return resp;
-    }
-
-    /* POST /api/social/apply {initData, trainerId, comment?} — заявка в подопечные (§7.1):
-       только на verified-карточку, не к себе, без существующей связки и дубля активной
-       заявки; лимит подопечных тренера («Набор закрыт», §6.4). Истёкшие заявки гаснут. */
-    private void socialApply(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
-        long trainerId = Json.lng(body.get("trainerId"));
-        String comment = clamp(body, "comment", SocialRequest.MAX_COMMENT);
-        if (trainerId <= 0 || trainerId == userId) {
-            sendJson(ex, 400, Map.of("ok", false, "reason", "self"));
-            return;
-        }
-        SocialData d = social.get();
-        long now = System.currentTimeMillis();
-        TrainerCard card = d.trainers.get(trainerId);
-        if (card == null || !TrainerCard.STATUS_VERIFIED.equals(card.status)) {
-            sendJson(ex, 404, Map.of("ok", false, "reason", "card"));
-            return;
-        }
-        d.purgeExpiredRequests(now);
-        if (d.activeRequest(trainerId, userId, now) != null) {
-            sendJson(ex, 409, Map.of("ok", false, "reason", "request"));
-            return;
-        }
-        if (d.linkBetween(trainerId, userId) != null) {
-            sendJson(ex, 409, Map.of("ok", false, "reason", "link"));
-            return;
-        }
-        /* [TRN-T4] у подопечного один активный тренер (§7.4) — понятный отказ на UI */
-        if (d.hasTrainer(userId)) {
-            sendJson(ex, 409, Map.of("ok", false, "reason", "hasteacher"));
-            return;
-        }
-        if (d.studentCount(trainerId) >= card.cap) {
-            sendJson(ex, 409, Map.of("ok", false, "reason", "cap"));
-            return;
-        }
-        SocialRequest r = new SocialRequest();
-        r.trainer = trainerId;
-        r.student = userId;
-        r.comment = comment;
-        r.createdAt = nowIso();
-        /* [TRN-T4] имя заявителя — снимок из подписанного initData (для пуша тренеру) */
-        r.studentName = initUserName((String) body.get("initData")) == null
-            ? "Подопечный" : initUserName((String) body.get("initData"));
-        d.requests.add(r);
-        social.save();
-        stats.inc("socialApply"); /* §17 */
-        System.out.println("[social] apply user " + userId + " -> trainer " + trainerId);
-        notifyTrainerApply(trainerId, r, ex);
-        sendJson(ex, 200, Map.of("ok", true));
-    }
-
-    /* [TRN-T4] пуш тренеру о новой заявке (§14.1): кнопки разбора прямо в сообщении.
-       sendMessage шлёт в HTML-режиме — имя/комментарий экранируются (ревью батча 2) */
-    private void notifyTrainerApply(long trainerId, SocialRequest r, HttpExchange ex) {
-        String name = r.studentName == null || r.studentName.isEmpty() ? "Новый пользователь" : r.studentName;
-        StringBuilder b = new StringBuilder("📋 Новая заявка в подопечные\n\n")
-            .append(BotLogic.esc(name)).append(" хочет заниматься с Вами.\n\n");
-        if (!r.comment.isEmpty()) b.append("Комментарий: «").append(BotLogic.esc(r.comment)).append("»\n\n");
-        b.append("Принять или отклонить — кнопками ниже.");
-        List<List<Map<String, Object>>> kb = new ArrayList<>();
-        kb.add(List.of(
-            TelegramApi.button("✅ Принять", "soc:link_ok:" + r.student),
-            TelegramApi.button("✖️ Отклонить", "soc:link_no:" + r.student)));
-        kb.add(List.of(TelegramApi.urlButton("📱 Открыть приложение", appDeepLink())));
-        api.sendMessage(trainerId, b.toString(), kb);
-    }
-
-    /* deep-link приложения (Mini App) для кнопок ботовских уведомлений */
-    private String appDeepLink() {
-        return "https://t.me/" + botUsername + "?startapp=app";
-    }
-
-    /* POST /api/social/link {initData, action, userId} — механика связки (§7):
-       accept — тренер принимает заявку (связка создаётся, гранты дефолтные:
-       «Прогресс» ВКЛ — финал владельца 23.11), reject — отклоняет, break — любая
-       из сторон разрывает связь (гранты умирают вместе со связкой, §7.5/§8.2).
-       Уведомления бота — [TRN-T4]. */
-    private void socialLinkAction(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
-        String action = Json.str(body, "action");
-        long peer = Json.lng(body.get("userId"));
-        SocialData d = social.get();
-        long now = System.currentTimeMillis();
-        if ("break".equals(action)) {
-            SocialLink link = peer > 0 ? d.linkBetween(userId, peer) : null;
-            if (link == null) {
-                sendJson(ex, 404, Map.of("ok", false));
-                return;
-            }
-            d.links.remove(link);
-            social.save();
-            stats.inc("socialLinkBreak"); /* §17 */
-            System.out.println("[social] break user " + userId + " peer " + peer);
-            sendJson(ex, 200, Map.of("ok", true));
-            return;
-        }
-        if ("reject".equals(action) || "accept".equals(action)) {
-            /* заявки разбирает только тренер (я — адресат заявки) */
-            SocialRequest r = peer > 0 ? d.activeRequest(userId, peer, now) : null;
-            if (r == null) {
-                sendJson(ex, 404, Map.of("ok", false));
-                return;
-            }
-            if ("reject".equals(action)) {
-                d.requests.remove(r);
-                social.save();
-                stats.inc("socialReject"); /* §17 */
-                System.out.println("[social] reject user " + userId + " student " + peer);
-                /* [TRN-T4] мягкий пуш подопечному без причины (§7.1, §14.1); esc — HTML-режим */
-                String tName = SocialData.trainerNameOf(d, userId);
-                api.sendMessage(peer, "Заявка отклонена\n\n" + BotLogic.esc(tName)
-                    + " пока не может принять Вас в подопечные.\n"
-                    + "Посмотрите других тренеров: Профиль → Тренер → «Найти тренера».", null);
-                sendJson(ex, 200, Map.of("ok", true));
-                return;
-            }
-            if (d.linkBetween(userId, peer) != null) {
-                sendJson(ex, 409, Map.of("ok", false, "reason", "link"));
-                return;
-            }
-            /* [TRN-T2 фикс ревью] выключенный (hidden) тренер не принимает заявок (§5.4) */
-            if (!trainerActive(d, userId)) {
-                sendJson(ex, 409, Map.of("ok", false, "reason", "hidden"));
-                return;
-            }
-            /* [TRN-T2 фикс ревью] у подопечного один активный тренер (§7.4 MVP):
-               не только дубль этой пары, но и любая другая действующая связка */
-            if (d.hasTrainer(peer)) {
-                sendJson(ex, 409, Map.of("ok", false, "reason", "hasteacher"));
-                return;
-            }
-            TrainerCard card = d.trainers.get(userId);
-            int cap = card == null ? TrainerCard.DEFAULT_CAP : card.cap;
-            if (d.studentCount(userId) >= cap) {
-                sendJson(ex, 409, Map.of("ok", false, "reason", "cap"));
-                return;
-            }
-            SocialLink link = new SocialLink();
-            link.trainer = userId;
-            link.student = peer;
-            link.since = LocalDate.now().toString();
-            link.grants.putAll(SocialLink.defaultGrants());
-            link.source = SocialLink.SOURCE_APPLY;
-            /* [TRN-T4] имя подопечного — из заявки (снимок initData при apply) */
-            link.studentName = r.studentName;
-            d.requests.remove(r);
-            d.links.add(link);
-            social.save();
-            stats.inc("socialApprove"); /* §17 */
-            System.out.println("[social] accept user " + userId + " student " + peer);
-            /* [TRN-T4] пуш подопечному «заявка принята» (§14.1, на «Вы») */
-            notifyStudentAccepted(peer, SocialData.trainerNameOf(d, userId), false);
-            Map<String, Object> resp = new LinkedHashMap<>();
-            resp.put("ok", true);
-            resp.put("link", link.toJson());
-            sendJson(ex, 200, resp);
-            return;
-        }
-        sendJson(ex, 400, Map.of("ok", false));
-    }
-
-    /* [TRN-T4] пуш подопечному «связка установлена» (§14.1; по коду — §14.2, на «Вы») */
-    private void notifyStudentAccepted(long studentId, String trainerName, boolean byCode) {
-        StringBuilder b = new StringBuilder(byCode ? "✅ Вы в подопечных\n\n" : "✅ Заявка принята\n\n");
-        b.append(BotLogic.esc(trainerName)).append(byCode
-            ? " принял Вас в подопечные по коду приглашения.\n\n"
-            : " принял Вас в подопечные.\n\n");
-        b.append("Теперь решите, что он может видеть: Профиль → Тренер → «Что видит тренер».\n")
-            .append("По умолчанию тренер видит прогресс тренировок.");
-        List<List<Map<String, Object>>> kb = new ArrayList<>();
-        kb.add(List.of(TelegramApi.urlButton("📱 Открыть приложение", appDeepLink())));
-        api.sendMessage(studentId, b.toString(), kb);
-    }
-
-    /* [TRN-T2 фикс ревью] карточка тренера существует и режим не выключен: новые заявки
-       и раздача кодов невозможны при hidden (§5.4) — иначе выключенный режим обходится
-       напрямую через API в обход поиска */
-    private static boolean trainerActive(SocialData d, long trainerId) {
-        TrainerCard c = d.trainers.get(trainerId);
-        return c != null && !TrainerCard.STATUS_HIDDEN.equals(c.status);
-    }
-
-    /* POST /api/social/invite {initData, action, code?} — код приглашения (§7.2):
-       create — новый одноразовый код (прежний гасится), revoke — отозвать,
-       use — подопечный применяет код: связка сразу, без стадии заявки. */
-    private void socialInvite(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
-        String action = Json.str(body, "action");
-        SocialData d = social.get();
-        if ("create".equals(action)) {
-            /* [TRN-T2 фикс ревью] код раздаёт только активный (не hidden) тренер (§5.4) */
-            if (!trainerActive(d, userId)) {
-                sendJson(ex, 403, Map.of("ok", false));
-                return;
-            }
-            d.invites.removeIf(i -> i.trainer == userId);
-            SocialInvite inv = new SocialInvite();
-            inv.trainer = userId;
-            inv.code = newInviteCode(d);
-            d.invites.add(inv);
-            social.save();
-            System.out.println("[social] invite create user " + userId);
-            sendJson(ex, 200, Map.of("ok", true, "code", inv.code));
-            return;
-        }
-        if ("revoke".equals(action)) {
-            d.invites.removeIf(i -> i.trainer == userId);
-            social.save();
-            sendJson(ex, 200, Map.of("ok", true));
-            return;
-        }
-        if ("use".equals(action)) {
-            String code = Json.str(body, "code");
-            SocialInvite inv = code == null ? null : d.inviteByCode(code.strip());
-            if (inv == null || inv.trainer == userId) {
-                sendJson(ex, 404, Map.of("ok", false));
-                return;
-            }
-            /* [TRN-T2 фикс ревью] код выключенного (hidden) тренера не работает (§5.4) */
-            if (!trainerActive(d, inv.trainer)) {
-                sendJson(ex, 409, Map.of("ok", false));
-                return;
-            }
-            /* [TRN-T2 фикс ревью] у подопечного один активный тренер (§7.4 MVP) */
-            if (d.hasTrainer(userId)) {
-                sendJson(ex, 409, Map.of("ok", false));
-                return;
-            }
-            if (d.linkBetween(inv.trainer, userId) != null) {
-                sendJson(ex, 409, Map.of("ok", false));
-                return;
-            }
-            TrainerCard card = d.trainers.get(inv.trainer);
-            int cap = card == null ? TrainerCard.DEFAULT_CAP : card.cap;
-            if (d.studentCount(inv.trainer) >= cap) {
-                sendJson(ex, 409, Map.of("ok", false));
-                return;
-            }
-            SocialLink link = new SocialLink();
-            link.trainer = inv.trainer;
-            link.student = userId;
-            link.since = LocalDate.now().toString();
-            link.grants.putAll(SocialLink.defaultGrants());
-            link.source = SocialLink.SOURCE_INVITE;
-            /* [TRN-T4] имя подопечного — снимок из подписанного initData студента */
-            String sName = initUserName((String) body.get("initData"));
-            link.studentName = sName == null ? "Подопечный" : sName;
-            d.invites.remove(inv); /* код одноразовый — гасится применением (§7.2) */
-            d.links.add(link);
-            social.save();
-            stats.inc("socialInviteUse"); /* §17 */
-            System.out.println("[social] invite use user " + userId + " trainer " + inv.trainer);
-            /* [TRN-T4] уведомления обоим (§14.2, на «Вы»); esc — HTML-режим (ревью батча 2) */
-            api.sendMessage(inv.trainer, "✅ Новый подопечный по коду: "
-                + BotLogic.esc(link.studentName) + ".\nСписок подопечных — в приложении.", null);
-            notifyStudentAccepted(userId, SocialData.trainerNameOf(d, inv.trainer), true);
-            Map<String, Object> resp = new LinkedHashMap<>();
-            resp.put("ok", true);
-            resp.put("link", link.toJson());
-            sendJson(ex, 200, resp);
-            return;
-        }
-        sendJson(ex, 400, Map.of("ok", false));
-    }
-
-    /* [TRN-T4, решение №5] Telegram-username тренера из ПОДПИСАННОГО initData
-       (user.username) — server-owned ПДн, клиентский payload не доверенный.
-       Нормализация: trim/lowercase/ведущий @ отрезается, [a-z0-9_]{5,32};
-       мусор или скрытый username → пусто (кнопка контакта не рендерится). */
+    /* [TRN-T4, решение №5] username тренера — снимок из подписанного initData;
+       пустой/скрытый — прежний не затирается */
     static String initUserUsername(String initData) {
         if (initData == null || initData.isEmpty()) return "";
         try {
@@ -1798,74 +1683,16 @@ public final class WebServer {
             String userJson = params.get("user");
             if (userJson == null) return "";
             Map<String, Object> user = Json.map(Json.parse(userJson));
-            String u = Json.str(user, "username");
-            if (u == null) return "";
-            u = u.strip().toLowerCase();
-            if (u.startsWith("@")) u = u.substring(1);
-            return u.matches("[a-z0-9_]{5,32}") ? u : "";
+            String un = Json.str(user, "username");
+            return un == null ? "" : un.strip();
         } catch (Exception e) {
             return "";
         }
     }
 
-    /* 6 символов, алфавит без похожих (§7.2); коллизия в пределах активных кодов
-       исключена перегенерацией (как newShareId) */
-    private static final String INVITE_ALPHABET = "ABCDEFGHJKLMNPRTUVWXY23456789";
 
-    private String newInviteCode(SocialData d) {
-        Set<String> active = new HashSet<>();
-        for (SocialInvite i : d.invites) active.add(i.code);
-        StringBuilder b = new StringBuilder(SocialInvite.CODE_LEN);
-        do {
-            b.setLength(0);
-            for (int i = 0; i < SocialInvite.CODE_LEN; i++) {
-                b.append(INVITE_ALPHABET.charAt(shareRandom.nextInt(INVITE_ALPHABET.length())));
-            }
-        } while (active.contains(b.toString()));
-        return b.toString();
-    }
-
-    /* POST /api/social/grants {initData, trainerId, grants:{key:bool}} — согласие
-       подопечного (§8): меняет только его связку, применяется немедленно; уведомлений
-       тренеру нет (спам-риск, §8.2). Незнакомые ключи клиента игнорируются, ранее
-       сохранённые (будущие гранты) не теряются. [TRN-T5] каждое РЕАЛЬНОЕ изменение
-       пишется в журнал согласий §13.2 (grantLog, кап 20 на пользователя). */
-    private void socialGrants(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
-        long trainerId = Json.lng(body.get("trainerId"));
-        Map<String, Object> in = Json.map(body.get("grants"));
-        SocialData d = social.get();
-        SocialLink link = trainerId > 0 ? d.linkBetween(trainerId, userId) : null;
-        if (link == null || link.student != userId || in == null) {
-            sendJson(ex, 404, Map.of("ok", false));
-            return;
-        }
-        Map<String, Boolean> changed = new LinkedHashMap<>();
-        for (String k : SocialStore.GRANT_KEYS) {
-            Object v = in.get(k);
-            if (v instanceof Boolean b && !b.equals(link.grants.get(k))) changed.put(k, b);
-        }
-        if (!changed.isEmpty()) { /* no-op — журнал и счётчик не трогаем */
-            for (Map.Entry<String, Boolean> c : changed.entrySet()) link.grants.put(c.getKey(), c.getValue());
-            SocialData.GrantLogEntry e = new SocialData.GrantLogEntry();
-            e.by = userId;
-            e.trainer = trainerId;
-            e.at = nowIso();
-            e.changes.putAll(changed);
-            d.addGrantLog(e);
-            social.save();
-            stats.inc("socialGrantChange"); /* §17 */
-        }
-        System.out.println("[social] grants user " + userId + " trainer " + trainerId
-            + " changed " + changed.size());
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("ok", true);
-        resp.put("grants", link.toJson().get("grants"));
-        sendJson(ex, 200, resp);
-    }
-
-    /* POST /api/social/report {initData, about, text} — жалоба (§13.4): кнопка «Пожаловаться»
-       дублируется владельцу через feedback-канал (deep-link на клиенте), здесь — запись
-       в social.json + [TRN-T6] уведомление владельцу; разбор — админ-команды [TRN-T2]. */
+    /* POST /api/social/report {initData, about, text} — жалоба (§13.4): владельцу по
+       существующему feedback-каналу, сервер — только запись в social.json */
     private void socialReport(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
         long about = Json.lng(body.get("about"));
         String text = clamp(body, "text", SocialReport.MAX_TEXT);
@@ -1881,120 +1708,8 @@ public final class WebServer {
         r.text = text;
         d.reports.add(r);
         social.save();
-        stats.inc("socialComplaint"); /* §17 */
         System.out.println("[social] report user " + userId + " about " + about);
-        /* [TRN-T6] уведомление владельцу (если настроен GYM_OWNER_CHAT_ID) */
-        if (ownerChatId > 0) {
-            api.sendMessage(ownerChatId, "⚠️ Жалоба в соцслое «Тренер»\n\n#"
-                + userId + " пожаловался на #" + about + "\n\n"
-                + BotLogic.esc(text) + "\n\nКарточки на проверке: /trainer_pending", null);
-        }
         sendJson(ex, 200, Map.of("ok", true));
-    }
-
-    /* POST /api/social/student {initData, studentId} — [TRN-T5] read-only карточка
-       подопечного для ЕГО тренера (§9.2): только агрегаты, разрешённые грантами
-       (§8.3: журнала упражнений нет и не будет). 404 {reason:"nolink"} — связки нет /
-       не его подопечный (единообразно с другими статусными ответами соц-API). */
-    private void socialStudent(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
-        long studentId = Json.lng(body.get("studentId"));
-        SocialData d = social.get();
-        SocialLink link = studentId > 0 ? d.linkBetween(userId, studentId) : null;
-        if (link == null || link.trainer != userId) {
-            sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
-            return;
-        }
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("ok", true);
-        resp.put("studentId", studentId);
-        resp.put("name", link.studentName.isEmpty() ? "Подопечный" : link.studentName);
-        resp.put("since", link.since);
-        resp.put("grants", link.toJson().get("grants"));
-        /* [TRN-T4, №5] контакт запрашивающего тренера — его подопечному */
-        TrainerCard selfCard = d.trainers.get(userId);
-        if (selfCard != null && !selfCard.tgUsername.isEmpty()) {
-            resp.put("tgUsername", selfCard.tgUsername);
-        }
-        GymData g = storage.load(studentId);
-        LocalDateTime now = LocalDateTime.now();
-        String cutoff = now.minusDays(30).toLocalDate().toString();
-        if (Boolean.TRUE.equals(link.grants.get(SocialStore.GRANT_PROGRESS))) {
-            int cnt = 0;
-            double volume = 0;
-            String last = null;
-            for (Workout w : g.workouts) {
-                if (!w.finished || w.date == null || w.date.compareTo(cutoff) < 0) continue;
-                cnt++;
-                volume += BotLogic.workoutVolume(w);
-                if (last == null || w.date.compareTo(last) > 0) last = w.date;
-            }
-            Map<String, Object> p = new LinkedHashMap<>();
-            p.put("workouts30", cnt);
-            p.put("volume30", Math.round(volume));
-            p.put("lastDate", last);
-            resp.put("progress", p);
-        }
-        if (Boolean.TRUE.equals(link.grants.get(SocialStore.GRANT_BODY)) && g.profile != null) {
-            Map<String, Object> bm = new LinkedHashMap<>();
-            bm.put("weight", g.profile.weight);
-            bm.put("height", g.profile.height);
-            resp.put("body", bm);
-        }
-        if (Boolean.TRUE.equals(link.grants.get(SocialStore.GRANT_KCAL))) {
-            long kcal = 0;
-            for (Workout w : g.workouts) {
-                if (!w.finished || w.date == null || w.date.compareTo(cutoff) < 0) continue;
-                long k = BotLogic.calcKcal(g.profile, w, now);
-                if (k > 0) kcal += k;
-            }
-            resp.put("kcal30", kcal);
-        }
-        if (Boolean.TRUE.equals(link.grants.get(SocialStore.GRANT_GOALS))) {
-            List<Object> goals = new ArrayList<>();
-            for (Goal gl : g.goals) {
-                if (gl.status != 1) continue;
-                Map<String, Object> gm = new LinkedHashMap<>();
-                gm.put("type", gl.type);
-                gm.put("target", gl.target);
-                double done = goalProgress(g, gl);
-                gm.put("done", Math.round(done * 10) / 10.0);
-                if (gl.type == 1) gm.put("ex", gl.exercise == null ? "" : gl.exercise);
-                if (gl.start != null) gm.put("start", gl.start);
-                if (gl.end != null) gm.put("end", gl.end);
-                double pct = gl.target > 0 ? Math.min(100.0, Math.round(done / gl.target * 1000) / 10.0) : 0;
-                gm.put("pct", pct);
-                goals.add(gm);
-            }
-            resp.put("goals", goals);
-        }
-        sendJson(ex, 200, resp);
-    }
-
-    /* [TRN-T5] текущий результат активной цели для карточки подопечного (агрегат):
-       1 силовая — лучший e1RM упражнения по истории (Records.e1rm);
-       2 частота — тренировки в окне [start..end]; 3 объём — кг в окне;
-       4 вес тела — текущее значение профиля */
-    private double goalProgress(GymData g, Goal gl) {
-        String from = gl.start;
-        String to = gl.end;
-        if (gl.type == 4) return g.profile == null ? 0 : g.profile.weight;
-        double total = 0;
-        for (Workout w : g.workouts) {
-            if (!w.finished || w.date == null) continue;
-            if (from != null && w.date.compareTo(from) < 0) continue;
-            if (to != null && w.date.compareTo(to) > 0) continue;
-            if (gl.type == 2) { total += 1; continue; }
-            if (gl.type == 3) { total += BotLogic.workoutVolume(w); continue; }
-            /* type 1: лучший e1RM подхода этого упражнения за всю историю */
-            for (ExerciseEntry e : w.exercises) {
-                if (e.name == null || gl.exercise == null || !e.name.equalsIgnoreCase(gl.exercise)) continue;
-                for (SetEntry s : e.sets) {
-                    double v = Records.e1rm(s);
-                    if (v > total) total = v;
-                }
-            }
-        }
-        return total;
     }
 
     /* [TRN-T1] серверная обрезка строк по лимитам формы (§5.2) — как initUserName

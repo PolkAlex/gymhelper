@@ -76,6 +76,11 @@ tasks.register('accountsTest', JavaExec) {
     classpath = sourceSets.contractTest.runtimeClasspath
     mainClass = 'gym.AccountsTest'
 }
+/* соц-уведомления в контракте/e2e-стабе выключены (GYM_SOC_NOTIFY=0): JavaExec без
+    сети — sendMessage не стучится в api.telegram.org (зависания на DNS/подключении) */
+tasks.named('contractTest') {
+    environment 'GYM_SOC_NOTIFY', '0'
+}
 
 // проверка: gradlew check -> build + контрактный тест + юнит-тесты (логика + Accounts)
 tasks.named('check') {

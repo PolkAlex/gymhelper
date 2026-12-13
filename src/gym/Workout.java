@@ -17,5 +17,9 @@ public final class Workout {
     /* [UX-I16] id публичной ссылки /w/<shareId>; null у старых тренировок (создаётся лениво,
        при первом шеринга в Mini App) — ключ «shareId» в JSON пишется только когда задан */
     public String shareId;
+    /* [TRN v6] авторство «от тренера»: "trainer" — тренировка создана/ведётся тренером
+       (соцслой §9); null у обычных тренировок — ключ «author» в JSON пишется только
+       когда задан (файлы без соцслоя байт-в-байт прежние) */
+    public String author;
     public final List<ExerciseEntry> exercises = new ArrayList<>();
 }
