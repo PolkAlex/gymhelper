@@ -1709,6 +1709,9 @@ html.has-bg body::after {
    docs/mockups/ux-s6-calendar.html (§4–7); высоты — компакт v3, ред. 7.3 (§4.3) */
 .cal { padding: 10px 12px 12px; }
 .cal-nav { display: flex; align-items: center; gap: 6px; }
+/* [П.6] фильтр подопечных над сеткой календаря (тренер-режим) */
+.cal-filter { padding: 0 10px 8px; }
+.cal-filter .chips { gap: 5px; }
 .cal-navbtn {
     width: 32px;
     height: 32px;

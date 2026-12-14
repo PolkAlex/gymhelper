@@ -3,6 +3,7 @@ package gym;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -58,7 +59,16 @@ public final class Storage {
             if (Files.exists(f)) {
                 backupCurrent(chatId, f);
             }
-            Files.writeString(f, Json.write(data.toJson()), StandardCharsets.UTF_8);
+            /* [П.7 синхронизация] атомарная запись: tmp + move — обрыв/падение между
+               записью и сбросом не оставит битый chat_<id>.json (load вернул бы пустой
+               GymData = потери). ATOMIC_MOVE при поддержке ФС, иначе обычный replace */
+            Path tmp = dir.resolve("chat_" + chatId + ".tmp.json");
+            Files.writeString(tmp, Json.write(data.toJson()), StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.io.IOException atomicUnsupported) {
+                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Exception e) {
             System.out.println("[warn] save: " + e.getMessage());
         }
@@ -109,13 +119,20 @@ public final class Storage {
     }
 
     /* [TRN-T1] запись social.json: бэкап ПЕРЕД перезаписью — то же правило, что у
-       чат-файлов (TODO.md «Восстановление тренировки», §4.1 спеки [TRN-S1]) */
+       чат-файлов (TODO.md «Восстановление тренировки», §4.1 спеки [TRN-S1]);
+       запись атомарная tmp+move (П.7 синхронизация — как у chat-файлов) */
     public synchronized void saveSocialJson(String content) {
         try {
             Files.createDirectories(dir);
             Path f = dir.resolve("social.json");
             if (Files.exists(f)) backupSocial(f);
-            Files.writeString(f, content, StandardCharsets.UTF_8);
+            Path tmp = dir.resolve("social.tmp.json");
+            Files.writeString(tmp, content, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.io.IOException atomicUnsupported) {
+                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Exception e) {
             System.out.println("[warn] saveSocial: " + e.getMessage());
         }

@@ -27,6 +27,9 @@ let settingsOpen = false;
    gymCalView/gymCalDate; старый gymCalMonth читается один раз как fallback-миграция и больше
    не пишется (§2.1, решение владельца §12.8) */
 let calOpen = false;
+/* [П.5] «чей дневник» на Истории/Статистике: 0 = свои, иначе studentId (память вкладки) */
+let trHistId = 0;
+let trStatsId = 0;
 let CAL = { view: 'week', date: '', panel: false };
 /* [ANA-S2]/[ANA-T8] пикер периода «Статистики» (docs/spec-ana-t7-periods.md §2): память
    сессии, НЕ localStorage и НЕ GymData (§2.3 — «прикидка на взгляд», после переоткрытия
@@ -1279,6 +1282,23 @@ const ACTIONS = {
         /* [Э-13 v6] тренер: дни подопечных — перезагрузка при каждом открытии календаря */
         if (trModeOn()) trCalLoad();
     },
+    /* [П.5/П.6] переключатели «чей дневник» (память вкладки) */
+    trHistPick: function (a) {
+        trHistId = +a || 0;
+        TR.hist.workouts = [];
+        render();
+        if (trHistId) trLoadStudentWorkouts(trHistId, 'hist');
+    },
+    trStatsPick: function (a) {
+        trStatsId = +a || 0;
+        TR.stats.workouts = [];
+        render();
+        if (trStatsId) trLoadStudentWorkouts(trStatsId, 'stats');
+    },
+    trCalFilter: function (a) {
+        TR.calFilter = +a || 0;
+        render();
+    },
     closeCal: function () {
         calOpen = false;
         tab = calFromTab; /* возврат на вкладку, с которой открыли календарь [§3.4] */
@@ -1818,10 +1838,16 @@ const ACTIONS = {
     trCodeConfirm: function () { trCodeConfirm(); },
     /* [TRN v6] доступ подопечного к записям тренера (§8 v6) */
     trAccessRequest: function () { trAccessRequest(); },
-    trAccessGrant: function (a) { trAccessGrant(a); },
-    trAccessRevoke: function (a) {
-        confirmModal('Отозвать добро? Записи снова станут скрыты от подопечного (данные не удаляются).',
-            'trAccessRevokeGo', a);
+    /* [П.2/П.4] дропдаун добра: grant-выбор → access-grant; «Скрыты» → revoke (с confirm) */
+    trAccApply: function () {
+        const el = document.getElementById('trAccSel');
+        if (!el || !TR.studentView) return;
+        const mode = el.value;
+        if (mode === 'none') {
+            confirmModal('Скрыть записи от подопечного? Записи снова станут скрытыми (данные не удаляются).', 'trAccessRevokeGo', TR.studentView);
+            return;
+        }
+        if (mode === 'view' || mode === 'view_edit') trAccessGrant(mode);
     },
     trAccessRevokeGo: function (a) { trAccessRevoke(+a); },
     /* разрыв связи (обе стороны, §7.5) */
@@ -2129,7 +2155,7 @@ function recordsCardHtml(records, per) {
 }
 
 /* ---------- превью-карточки истории ---------- */
-function previewCard(w) {
+function previewCard(w, ro) {
     const d = parseDateISO(w.date);
     const dateStr = firstLine(w);
     const rightTop = d ? d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] : '';
@@ -2139,7 +2165,8 @@ function previewCard(w) {
     const sets = (w.exercises || []).reduce((a, e) => a + setsCount(e), 0);
     const p = G.profile;
     const res = p && p.weight > 0 ? calcWorkoutKcal(p, w) : null;
-    let h = '<div class="pcard' + (w.finished ? '' : ' glow') + '" data-act="openHistory" data-a="' + w.id + '">';
+    /* [П.5] ro — read-only превью чужого дневника (История подопечного): без клика */
+    let h = '<div class="pcard' + (w.finished ? '' : ' glow') + '"' + (ro ? '' : ' data-act="openHistory" data-a="' + w.id + '"') + '>';
     /* [TRN v6 §9.3] тренировки «от тренера» — бейдж авторства рядом с датой */
     const trBadge = w.author === 'trainer' ? '<span class="pc-pill acc">🧑‍🏫 от тренера</span>' : '';
     /* [UX-T20] иконка времени суток из строки даты убрана — дата осталась текстом */
@@ -2165,10 +2192,24 @@ function previewCard(w) {
 
 /* ---------- история и карточка ---------- */
 function renderHistoryTab() {
+    /* [П.5] тренер: переключатель «чей дневник»; подопечный — его тренировки
+       read-only (списком), редактирование — через «Открыть ведение» (save-student) */
+    const chips = trWhoseChipsHtml(trHistId, 'trHistPick');
+    if (trHistId) {
+        const st = trStudentById(trHistId);
+        let h = chips +
+            '<div class="card"><p class="t1">🏋️ Тренировки · ' + esc(st ? (st.studentName || 'Подопечный') : 'Подопечный') +
+            ' · ' + (TR.hist.workouts || []).length + '</p>' +
+            '<div class="btnrow"><button class="btn sec wide" data-act="trStudentOpen" data-a="' + trHistId + '">Открыть ведение</button></div>';
+        const ws = (TR.hist.workouts || []).slice().reverse();
+        if (!ws.length) return h + '<p class="meta">Тренировок пока нет.</p></div>';
+        for (const w of ws) h += previewCard(w, true);
+        return h;
+    }
     if (viewWid) {
         const w = findW(viewWid);
         if (!w) { viewWid = 0; } else {
-            return workoutCard(w);
+            return chips + workoutCard(w);
         }
     }
     /* [TRN v6 §8] модель добра: записи «от тренера» скрыты, пока тренер не дал добро
@@ -2183,17 +2224,17 @@ function renderHistoryTab() {
     const actRaw = activeW();
     const act = (actRaw && hideTr && isTr(actRaw)) ? null : actRaw;
     if (!fin.length && !act) {
-        if (hiddenCnt > 0) return trHiddenPlaceholder(myLink);
+        if (hiddenCnt > 0) return chips + trHiddenPlaceholder(myLink);
         /* [ONB-S6] вторичная точка входа импорта (Э9): плашка видна только пока история
            пуста — после импорта исчезает естественно, флаг не нужен (§В.1) */
-        return '<div class="card hero"><p class="t1">Пока пусто 💪</p>' +
+        return chips + '<div class="card hero"><p class="t1">Пока пусто 💪</p>' +
             '<p class="muted">Начни первую тренировку — кнопка ниже или «+» в нижнем меню.</p>' +
             '<div class="btnrow"><button class="btn prime wide" data-act="startWorkout">🏋️ Начать тренировку</button></div></div>' +
             '<div class="card imp-cta"><p class="t1">📦 Переезд из Strong?</p>' +
             '<p class="meta">Импортируйте историю из Strong — тренировки приедут с датами и подходами.</p>' +
             '<div class="btnrow"><button class="btn prime wide" data-act="openImport">Импортировать CSV</button></div></div>';
     }
-    let h = '';
+    let h = chips;
     if (hiddenCnt > 0) h += trHiddenPlaceholder(myLink);
     if (act) h += previewCard(act);
     for (const w of fin) h += previewCard(w);
@@ -2391,6 +2432,18 @@ function renderMonth() {
         '<div class="cal-title">' + MONTHS_FULL[CALm] + ' ' + CALy + '</div>' +
         '<button class="cal-navbtn' + (atMax ? ' dim' : '') + '" data-act="calNext" title="Следующий месяц" aria-label="Следующий месяц"' + (atMax ? ' disabled aria-disabled="true"' : '') + '>' + CAL_CHEV_R + '</button>' +
         '</div>';
+    /* [П.6] тренер: фильтр подопечных над сеткой (Все / по одному) — фильтрует точки
+       и панель дня; состояние в памяти вкладки */
+    const calStList = trModeOn() ? (trMe().linksAsTrainer || []) : [];
+    if (calStList.length) {
+        h += '<div class="cal-filter"><div class="chips">' +
+            '<button class="chip' + (TR.calFilter === 0 ? ' on' : '') + '" data-act="trCalFilter" data-a="0">Все</button>';
+        for (const l of calStList) {
+            h += '<button class="chip' + (TR.calFilter === l.student ? ' on' : '') + '" data-act="trCalFilter" data-a="' + l.student + '">' +
+                esc(l.studentName || 'Подопечный') + '</button>';
+        }
+        h += '</div></div>';
+    }
     /* сетка: Пн-старт, смежные дни — пустые заглушки [§4.2] */
     h += '<div class="cal-grid">';
     for (const d of DOW) h += '<div class="cal-dow">' + d + '</div>';
@@ -2411,8 +2464,9 @@ function renderMonth() {
         }
         const going = list.length === 1 && !list[0].finished;
         /* [Э-13 v6] тренер: цветные точки подопечных, тренировавшихся в этот день
-           (цвет по индексу из палитры; до 3 точек + «+N») */
-        const st = trModeOn() ? (TR.cal.days[iso] || []) : [];
+           (цвет по индексу из палитры; до 3 точек + «+N»); [П.6] фильтр по подопечному */
+        const stAll = trModeOn() ? (TR.cal.days[iso] || []) : [];
+        const st = TR.calFilter ? stAll.filter(function (x) { return x.studentId === TR.calFilter; }) : stAll;
         let stDots = '';
         if (st.length) {
             stDots = '<span class="cal-students">';
@@ -2431,7 +2485,8 @@ function renderMonth() {
        .nm — запятая-список упражнений и модификатор .multi (clamp-2) [S6-update6b] */
     if (sel && sel.indexOf(monthPrefix) === 0) {
         const list = byDate[sel] || [];
-        const stSel = trModeOn() ? (TR.cal.days[sel] || []) : [];
+        const stAllSel = trModeOn() ? (TR.cal.days[sel] || []) : [];
+        const stSel = TR.calFilter ? stAllSel.filter(function (x) { return x.studentId === TR.calFilter; }) : stAllSel;
         if (list.length || stSel.length) {
             const dd = parseDateISO(sel);
             h += '<div class="daypanel" aria-live="polite">';
@@ -3963,10 +4018,18 @@ function statsScrollPill() {
 }
 
 function renderStatsTab() {
+    /* [П.5] тренер: переключатель «чей дневник» — сводка по подопечному из student-data */
+    const chips = trWhoseChipsHtml(trStatsId, 'trStatsPick');
+    if (trStatsId) {
+        const st = trStudentById(trStatsId);
+        return chips + '<div class="card"><p class="t1">' + esc(st ? (st.studentName || 'Подопечный') : 'Подопечный') + '</p>' +
+            '<div class="btnrow"><button class="btn sec wide" data-act="trStudentOpen" data-a="' + trStatsId + '">Открыть ведение</button></div></div>' +
+            trStatsForStudentHtml(TR.stats.workouts || []);
+    }
     const fin = G.workouts.filter(w => w.finished);
     if (!fin.length) {
         /* пустое состояние как в истории; пикера нет — выбирать период не из чего (§6) */
-        return '<div class="card hero"><p class="t1">Пока пусто 💪</p>' +
+        return chips + '<div class="card hero"><p class="t1">Пока пусто 💪</p>' +
             '<p class="muted">Начни первую тренировку — кнопка ниже или «+» в нижнем меню.</p>' +
             '<div class="btnrow"><button class="btn prime wide" data-act="startWorkout">🏋️ Начать тренировку</button></div></div>';
     }
@@ -4009,7 +4072,7 @@ function renderStatsTab() {
         }
     }
     const namesP = Object.keys(byExP).sort((a, b) => byExP[b].sessions - byExP[a].sessions);
-    let h = statsPickerHtml();
+    let h = chips + statsPickerHtml();
     /* [GOA-S1] виджет «🎯 Цели» — В САМЫЙ ВЕРХ вкладки, первым контентным блоком
        (решение владельца 01.12, отмена «сразу после Оценки 1ПМ» §7/вариант А от 12.11;
        иконки 🎯 в topbar нет); стоит после пикера периода, виден и при пустом периоде;
@@ -4110,7 +4173,10 @@ const TR = {
     student: null,       /* ответ /api/social/student-data (дневник подопечного) */
     cnt: {},             /* количество тренировок по подопечным (для списка) */
     wf: null,            /* черновик тренировки подопечного {id, rows:[{n,w,s,r}]} */
-    cal: { days: {} }    /* [Э-13] день → подопечные: iso -> [{studentId, name, color, count}] */
+    cal: { days: {} },   /* [Э-13] день → подопечные: iso -> [{studentId, name, color, count}] */
+    calFilter: 0,        /* [П.6] фильтр календаря: 0 = все подопечные, иначе studentId */
+    hist: { id: 0, workouts: [] },  /* [П.5] чей дневник на Истории: 0 = мои */
+    stats: { id: 0, workouts: [] }  /* [П.5] чей дневник на Статистике: 0 = мои */
 };
 function trMe() { return TR.me || {}; }
 function trModeOn() {
@@ -4455,23 +4521,25 @@ function trStudentHtml() {
         if (d.goal) h += '<p class="meta">🎯 Цель: ' + esc(d.goal) + '</p>';
         if (d.health) h += '<p class="meta">🩺 Пожелания: ' + esc(d.health) + '</p>';
     }
-    /* модель добра (§8 v6): статус + кнопки тренера */
+    /* модель добра (§8 v6, П.2 фидбек владельца): статус-строка + ВЫПАДАЮЩИЙ СПИСОК.
+       Состояния: requested → grant-пункты (Просмотр / П.и.редактирование); none →
+       [Скрыты, Просмотр, П.и.редактирование]; view/view_edit → текущий выбран +
+       остальные + «Скрыты». После grant «Отклонить» НЕ показывается (П.4) —
+       «Скрыты» = access-revoke, выбор grant-пункта = access-grant */
     const acc = l ? (l.access || 'none') : 'none';
     h += '<p class="meta">Доступ подопечного к записям: ' + esc(trAccessRu(l || {})) + '</p>';
-    if (l && l.accessRequested) {
-        h += '<div class="btnrow">' +
-            '<button class="btn sec" data-act="trAccessGrant" data-a="view">👁 Просмотр</button>' +
-            '<button class="btn prime" data-act="trAccessGrant" data-a="view_edit">✏️ Просмотр + редактирование</button>' +
-            '<button class="btn sec" data-act="trAccessGrant" data-a="reject">Отклонить</button></div>';
-    } else if (acc === "none") {
-        h += '<div class="btnrow">' +
-            '<button class="btn sec" data-act="trAccessGrant" data-a="view">👁 Дать добро: просмотр</button>' +
-            '<button class="btn prime" data-act="trAccessGrant" data-a="view_edit">✏️ Добро: + редактирование</button></div>';
-    } else {
-        /* view: апгрейд до view_edit + отзыв (§8 v6: переходы и назад) */
-        h += '<div class="btnrow">' +
-            (acc === 'view' ? '<button class="btn prime" data-act="trAccessGrant" data-a="view_edit">✏️ Просмотр + редактирование</button>' : '') +
-            '<button class="btn sec wide" data-act="trAccessRevoke" data-a="' + TR.studentView + '">Отозвать добро</button></div>';
+    if (l) {
+        const opt = function (val, label, cur) {
+            return '<option value="' + val + '"' + (cur === val ? ' selected' : '') + '>' + label + '</option>';
+        };
+        let opts = '';
+        if (acc === 'none') opts += opt('none', 'Скрыты', 'none');
+        opts += opt('view', 'Просмотр', acc);
+        opts += opt('view_edit', 'Просмотр и редактирование', acc);
+        if (acc === 'view' || acc === 'view_edit') opts += opt('none', 'Скрыты', acc);
+        h += '<div class="prow"><div class="pf" style="flex:2 1 140px;"><select id="trAccSel">' + opts + '</select></div>' +
+            '<button class="btn pfsave" data-act="trAccApply">Применить</button></div>';
+        if (l.accessRequested) h += '<p class="meta">⏳ Запрос подопечного ждёт ответа — выберите режим и «Применить».</p>';
     }
     h += '<div class="hr"></div><div class="btnrow"><button class="btn sec wide" data-act="trStudentBreak" data-a="' + TR.studentView + '">Убрать подопечного</button></div></div>';
     if (!d) return h + '<div class="card"><p class="empty">Загрузка…</p></div>';
@@ -4599,6 +4667,10 @@ async function trAccessGrant(mode) {
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
         if (!j.ok) { toast('Не удалось изменить доступ', true); return; }
+        /* [П.4] локальный me синхронен ответу сервера — UI (дропдаун/статусы) сразу
+           отражает новое состояние, «запрос отправлен» не остаётся после grant */
+        const link = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === TR.studentView; });
+        if (link) { link.access = j.access || mode; link.accessRequested = !!j.accessRequested; }
         toast(mode === 'reject' ? 'Запрос отклонён' : 'Добро выдано: ' + (mode === 'view_edit' ? 'просмотр + редактирование' : 'просмотр'));
         trStudentOpen(TR.studentView);
     } catch (e) { toast('Нет связи с сервером', true); }
@@ -4610,6 +4682,9 @@ async function trAccessRevoke(studentId) {
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
         if (!j.ok) { toast('Не удалось отозвать доступ', true); return; }
+        /* [П.4] локальный me — access none, запрос погашен (синхронно серверу) */
+        const link = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === +studentId; });
+        if (link) { link.access = 'none'; link.accessRequested = false; }
         toast('Добро отозвано — записи скрыты');
         if (TR.studentView) trStudentOpen(TR.studentView);
         else { await trLoad(); render(); }
@@ -4692,6 +4767,75 @@ async function trCalLoad() {
     }
     TR.cal.days = days;
     if (calOpen) render(); /* маркеры догрузились — перерисовать открытый календарь */
+}
+/* ============ [П.5] «Чей дневник» на Истории/Статистике ============ */
+function trWhoseChipsHtml(sel, act) {
+    const list = (trMe().linksAsTrainer || []);
+    if (!trModeOn() || !list.length) return '';
+    let h = '<div class="card"><div class="flabel">Чей дневник</div><div class="chips">';
+    h += '<button class="chip' + (sel === 0 ? ' on' : '') + '" data-act="' + act + '" data-a="0">Мои</button>';
+    for (const l of list) {
+        h += '<button class="chip' + (sel === l.student ? ' on' : '') + '" data-act="' + act + '" data-a="' + l.student + '">' +
+            esc(l.studentName || 'Подопечный') + '</button>';
+    }
+    return h + '</div></div>';
+}
+function trStudentById(id) {
+    return (trMe().linksAsTrainer || []).find(function (l) { return l.student === id; }) || null;
+}
+async function trLoadStudentWorkouts(id, key) {
+    try {
+        const r = await fetch('/api/social/student-data', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: id }) });
+        const j = await r.json();
+        if (j.ok) {
+            TR[key].workouts = j.workouts || [];
+            if ((key === 'hist' && trHistId === id) || (key === 'stats' && trStatsId === id)) render();
+        }
+    } catch (e) { /* оффлайн: догрузка при повторном выборе */ }
+}
+/* сводка по дневнику подопечного для Статистики (агрегаты на клиенте из
+   student-data — без новых эндпоинтов; полная витрина Тренды/Упражнения — своя,
+   завязана на G, поэтому подопечному показываем эту сводку) */
+function trStatsForStudentHtml(ws) {
+    const now = new Date();
+    const d30 = new Date(now.getTime() - 30 * 86400000), d7 = new Date(now.getTime() - 7 * 86400000);
+    let sets = 0, reps = 0, volume = 0, m30 = 0, w7 = 0;
+    const byEx = {};
+    for (const w of ws) {
+        const d = parseDateISO(w.date);
+        if (d && d >= d30) m30++;
+        if (d && d >= d7) w7++;
+        for (const e of (w.exercises || [])) {
+            const s = byEx[e.name] = byEx[e.name] || { sessions: 0, maxW: 0 };
+            s.sessions++;
+            for (const b of (e.sets || [])) {
+                sets++;
+                const mw = maxNum(b.w);
+                if (mw > s.maxW) s.maxW = mw;
+                if (mw > 0) volume += mw;
+                const rp = parseInt(String(b.r), 10);
+                if (rp > 0) reps += rp;
+            }
+        }
+    }
+    const top = Object.keys(byEx).map(function (n) { return { name: n, s: byEx[n] }; })
+        .sort(function (a, b) { return b.s.sessions - a.s.sessions; }).slice(0, 5);
+    const line = function (k, v) { return '<p class="meta">' + k + ': <b>' + v + '</b></p>'; };
+    let h = '<div class="card"><p class="t1">📊 Статистика подопечного</p>' +
+        line('Тренировок всего', ws.length) +
+        line('За 7 дней', w7) + line('За 30 дней', m30) +
+        line('Подходов', sets) + line('Повторений', reps) +
+        line('Объём, кг', Math.round(volume));
+    if (top.length) {
+        h += '<div class="hr"></div><p class="mtitle">Топ упражнений</p>';
+        for (const t of top) {
+            h += '<p class="meta">' + esc(t.name) + ' — ' + t.s.sessions + ' ' + trDayWord(t.s.sessions) +
+                (t.s.maxW > 0 ? ' · макс ' + Math.round(t.s.maxW) + ' кг' : '') + '</p>';
+        }
+    }
+    if (!ws.length) h += '<p class="meta">Тренировок пока нет.</p>';
+    return h + '</div>';
 }
 
 

@@ -8172,6 +8172,7 @@ test.describe('[TRN v6] Тренер — минимум', function () {
     });
 
     test('модель добра (§8 v6): скрыто → запрос → view → view_edit → revoke → скрыто', async ({ page, browser, request, context }) => {
+        test.setTimeout(90000); /* сценарий с двумя контекстами и 3 reload — длинный */
         await request.post('/api/reset', { data: {} });
         const tokA = await registerWeb(page, 'coachA');
         await page.locator('.nav button', { hasText: 'Профиль' }).click();
