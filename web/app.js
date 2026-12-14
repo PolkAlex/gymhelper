@@ -1850,6 +1850,11 @@ const ACTIONS = {
             'trLeaveGo', null);
     },
     trLeaveGo: function () { trLeaveMode(); },
+    /* [фидбек владельца] тогл ON → выключение (дублирует строку «Выключить режим») */
+    trToggleOff: function () {
+        confirmModal('Выключить режим тренера? Карточка сохранится, подопечные останутся связанными.',
+            'trLeaveGo', null);
+    },
     trStudentOpen: function (a) { trStudentOpen(+a); },
     trInviteNew: function () { trInviteAction('create'); },
     trInviteRevoke: function () { trInviteAction('revoke'); },
@@ -4206,7 +4211,11 @@ function trProfileCardHtml() {
         /* подопечный: анкета + код тренера (§7.2а v4, Э-3/Э-4) */
         h += '<div class="hr"></div>' + trAnketaHtml();
     } else {
-        h += '<div class="trhead"><span class="lbl"><b>Режим тренера</b><span>Карточка активна — вы ведёте тренировки подопечных</span></span></div>';
+        /* [фидбек владельца] тогл виден и в ON (макет v4 Э-1: тогл + карточка сосуществуют);
+           клик по ON-тоглу — выключение через confirm (дублирует строку «Выключить режим») */
+        h += '<div class="setrow"><span class="lbl"><b>Режим тренера</b>' +
+            '<span>Карточка активна — вы ведёте тренировки подопечных</span></span>' +
+            swToggleHtml(true, 'trToggleOff', null, 'Режим тренера') + '</div>';
         if (TR.cardOpen) {
             h += trCardFormHtml(card);
         } else {

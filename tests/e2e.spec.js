@@ -8061,7 +8061,7 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('#trName').fill(name);
         await page.locator('#trSpec').fill(spec);
         await page.locator('[data-act="trCardSave"]').click();
-        await expect(page.locator('.trhead', { hasText: 'Режим тренера' })).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role="switch"]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
     }
 
     test('карточка v4: тогл → форма → «Сохранить» — активна сразу; spec обязателен (400-тост)', async ({ page, request }) => {
@@ -8084,7 +8084,7 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('#trSpec').fill('Реабилитация и восстановление');
         await page.locator('#trBio').fill('Осанка и травмы');
         await page.locator('[data-act="trCardSave"]').click();
-        await expect(page.locator('.trhead', { hasText: 'Режим тренера' })).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role="switch"]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
         /* состояние на сервере: карточка активна (§5.3 v4 — без верификации);
            код приглашения — покрыт тестами «Подопечные»/«модель добра» */
         await page.locator('.arow', { hasText: 'Подопечные' }).click();
@@ -8141,7 +8141,7 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(conf).toContainText('Выключить режим тренера', { timeout: 5000 });
         await conf.locator('[data-act="confirmYes"]').click();
         /* блоки тренера скрыты, тогл OFF, кнопка «Подопечные» из топбара ушла */
-        await expect(page.locator('.trhead', { hasText: 'Режим тренера' })).toHaveCount(0);
+        await expect(page.locator('.prof .setrow', { hasText: 'Режим тренера' })).toHaveCount(0);
         const sw = page.locator('.prof .setrow', { hasText: 'Я тренер' }).locator('[role="switch"]');
         await expect(sw).toHaveAttribute('aria-checked', 'false', { timeout: 5000 });
         await expect(page.locator('[aria-label="Подопечные"]')).toHaveCount(0);
@@ -8325,7 +8325,7 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await pc.locator('#trName').fill('Тренер Триста');
         await pc.locator('#trSpec').fill('Осанка');
         await pc.locator('[data-act=trCardSave]').click();
-        await expect(pc.locator('.trhead', { hasText: 'Режим тренера' })).toBeVisible({ timeout: 5000 });
+        await expect(pc.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role="switch"]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
         await ctxC.close();
     });
 });
