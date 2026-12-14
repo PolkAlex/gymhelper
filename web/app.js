@@ -1799,7 +1799,6 @@ const ACTIONS = {
     trToggleMinor: function () { toast('Раздел «Тренер» доступен с 18 лет', true); },
     trCardOpen: function () { TR.cardOpen = true; render(); },
     trCardSave: function () { trCardSave(); },
-    trLeave: function () { trLeaveMode(); },
     /* [TRN v6] подопечный: анкета «Добавить тренера» + код (§7.2а) */
     trAnketaOpen: function () { TR.anketaOpen = true; render(); },
     trNameFromTg: function () {
@@ -1836,7 +1835,21 @@ const ACTIONS = {
         ACTIONS.switchTab('coach');
         trStudentsLoadCounts(); /* кол-во тренировок для списка (лениво) */
     },
-    trStudentsBack: function () { TR.studentsOpen = false; TR.studentView = 0; TR.student = null; render(); },
+    /* [TRN v6, фикс владельца] «Назад» со списка → в Профиль; с ведения → к списку */
+    trStudentsBack: function () { TR.studentView = 0; TR.student = null; render(); },
+    trCoachExit: function () {
+        TR.studentsOpen = false;
+        TR.studentView = 0;
+        TR.student = null;
+        ACTIONS.switchTab('profile');
+    },
+    /* выключение режима (§5.4): enabled=false — карточка сохраняется (copyOf(prev)),
+       связи остаются; подтверждение-модалка */
+    trLeave: function () {
+        confirmModal('Выключить режим тренера? Карточка сохранится, подопечные останутся связанными.',
+            'trLeaveGo', null);
+    },
+    trLeaveGo: function () { trLeaveMode(); },
     trStudentOpen: function (a) { trStudentOpen(+a); },
     trInviteNew: function () { trInviteAction('create'); },
     trInviteRevoke: function () { trInviteAction('revoke'); },
@@ -4134,6 +4147,25 @@ async function trCardSave() {
         render();
     } catch (e) { toast('Нет связи с сервером', true); }
 }
+/* выключение режима тренера (§5.4): enabled=false — сервер сохраняет карточку
+   (copyOf(prev)), связи остаются; локально — hidden, тогл OFF, блоки скрыты */
+async function trLeaveMode() {
+    try {
+        const r = await fetch('/api/social/card', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, enabled: false }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (!j.ok) { toast('Не удалось выключить режим', true); return; }
+        if (TR.me) {
+            if (TR.me.card) TR.me.card.status = 'hidden';
+            if (j.warning) toast(j.warning);
+            else toast('Режим тренера выключен');
+        }
+        TR.cardOpen = false;
+        await trLoad();
+        render();
+    } catch (e) { toast('Нет связи с сервером', true); }
+}
 async function trLoad() {
     /* [APP-S1×TRN] соцслой живёт в обоих режимах: Telegram (initData) и web-аккаунт
        (Bearer) — без токена/INIT делать нечего */
@@ -4350,7 +4382,7 @@ async function trAccessRequest() {
 function trStudentsHtml() {
     const list = trMe().linksAsTrainer || [];
     let h = '<div class="card"><div class="exhead"><p class="t1">👥 Подопечные</p>' +
-        '<button class="barebtn" data-act="trStudentsBack" title="К Профилю" aria-label="К Профилю">' + ICONS.back + '</button></div>';
+        '<button class="barebtn" data-act="trCoachExit" title="К Профилю" aria-label="К Профилю">' + ICONS.back + '</button></div>';
     const code = trMe().inviteCode;
     /* «+ Добавить подопечного» — код приглашения (§7.2): одноразовый, «Новый код» гасит */
     h += '<div class="tr-codewrap"><div class="flabel">➕ Добавить подопечного — код приглашения</div>' +

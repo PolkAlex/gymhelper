@@ -352,13 +352,24 @@ function handle(req, res) {
             if (url === '/api/social/me') {
                 return sendJson(res, 200, socMe(socId));
             }
-            /* card: карточка v4 — активна сразу (без верификации) */
+            /* card: карточка v4 — активна сразу; enabled=false/true — только режим
+               (§5.4: выключение через copyOf(prev), карточка не теряется) */
             if (url === '/api/social/card') {
                 const c = j.card;
+                const prev = socCards[socId] || null;
+                if (j.enabled === false) {
+                    if (!prev) { sendJson(res, 400, { ok: false }); return; }
+                    prev.status = 'hidden';
+                    return sendJson(res, 200, { ok: true, card: prev });
+                }
+                if (j.enabled === true) {
+                    if (!prev) { sendJson(res, 400, { ok: false }); return; }
+                    prev.status = 'active';
+                    return sendJson(res, 200, { ok: true, card: prev });
+                }
                 if (!c || !c.displayName || !c.spec) { sendJson(res, 400, { ok: false, error: 'bad_fields' }); return; }
-                const prev = socCards[socId] || {};
                 socCards[socId] = { displayName: String(c.displayName).slice(0, 40), spec: String(c.spec).slice(0, 60),
-                    bio: String(c.bio || '').slice(0, 300), status: j.enabled === false ? 'hidden' : 'active' };
+                    bio: String(c.bio || '').slice(0, 300), status: 'active' };
                 return sendJson(res, 200, { ok: true, card: socCards[socId] });
             }
             /* invite: create/revoke/peek/use (+анкета подопечного) */

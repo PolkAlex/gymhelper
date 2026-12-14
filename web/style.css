@@ -1529,6 +1529,15 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 /* настройки таймера в Профиле (§1.5) */
 .setrow { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .setrow .lbl { flex: 1; font-size: 14px; font-weight: 600; min-width: 0; }
+/* [TRN v6, фикс владельца] подпись под лейблом — с переносом (v2-норма §5.1),
+   не инлайн: «Я тренер» + подпись 18+/«Включите…», trhead-подписи */
+.setrow .lbl > span, .trhead .lbl > span {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-top: 2px;
+}
 .setrow input { width: 90px; flex: none; }
 /* разделитель секций карточки («Фон приложения» под тоглами [UX-S4 §6]) */
 .hr { border-top: 1px solid var(--nested-brd); margin: 13px 0 12px; }

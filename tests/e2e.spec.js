@@ -8068,6 +8068,11 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await request.post('/api/reset', { data: {} });
         await registerWeb(page, 'trainer1');
         await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        /* [фикс владельца] подпись тогла с переносом (v2-норма §5.1), не инлайн —
+           вариант С датой рождения (18+): подпись «Включите…» */
+        const lblOn = page.locator('.prof .setrow .lbl', { hasText: 'Я тренер' });
+        const slipOn = await lblOn.innerText();
+        if (slipOn.indexOf('Я тренерВключите') >= 0) throw new Error('слип: подпись тогла приклеена к лейблу');
         /* форма раскрывается тоглом (§5.1 аккордеон) */
         await page.locator('.prof .setrow', { hasText: 'Я тренер' }).locator('[role="switch"]').click();
         await expect(page.locator('#trSpec')).toBeVisible({ timeout: 5000 });
@@ -8121,6 +8126,44 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         /* пусто → приглашение с кодом */
         await expect(page.locator('.tr-codewrap')).toBeVisible({ timeout: 5000 });
         await expect(page.locator('#app')).toContainText('Пока никого');
+        /* [фикс владельца] «← Назад» со списка → на вкладку Профиль */
+        await page.locator('[aria-label="К Профилю"]').click();
+        await expect(page.locator('.tb-title')).toHaveText('Профиль', { timeout: 5000 });
+    });
+
+    test('выключение режима (§5.4): confirm → тогл OFF, блоки тренера скрыты', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'trainerOff');
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await becomeTrainer(page, 'Тренер Выкл', 'Сила');
+        await page.locator('[data-act="trLeave"]').click();
+        const conf = page.locator('.modal.open');
+        await expect(conf).toContainText('Выключить режим тренера', { timeout: 5000 });
+        await conf.locator('[data-act="confirmYes"]').click();
+        /* блоки тренера скрыты, тогл OFF, кнопка «Подопечные» из топбара ушла */
+        await expect(page.locator('.trhead', { hasText: 'Режим тренера' })).toHaveCount(0);
+        const sw = page.locator('.prof .setrow', { hasText: 'Я тренер' }).locator('[role="switch"]');
+        await expect(sw).toHaveAttribute('aria-checked', 'false', { timeout: 5000 });
+        await expect(page.locator('[aria-label="Подопечные"]')).toHaveCount(0);
+    });
+
+    test('18+ без даты рождения: подпись плашки с переносом (не инлайн с лейблом)', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'nodate1');
+        /* перезагрузка с мок-профилем без age/birth → ageOf=0 → плашка 18+ */
+        await page.route('**/api/init', function (route) {
+            return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: true, userId: 1, rev: 0, botUsername: 'GymHelper_bot',
+                    data: { rev: 0, nextId: 1, workouts: [], templates: [],
+                        profile: { sex: 'м', height: 180, weight: 90 } } }) });
+        }, { times: 1 });
+        await page.reload();
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        const lbl = page.locator('.prof .setrow .lbl', { hasText: 'Я тренер' });
+        await expect(lbl).toBeVisible({ timeout: 5000 });
+        const txt = await lbl.innerText();
+        if (txt.indexOf('Я тренерРаздел') >= 0) throw new Error('слип: подпись 18+ приклеена к лейблу');
+        await expect(page.locator('.prof')).toContainText('Раздел доступен с 18 лет');
     });
 
     test('модель добра (§8 v6): скрыто → запрос → view → view_edit → revoke → скрыто', async ({ page, browser, request, context }) => {
