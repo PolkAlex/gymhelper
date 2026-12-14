@@ -8062,6 +8062,9 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('#trSpec').fill(spec);
         await page.locator('[data-act="trCardSave"]').click();
         await expect(page.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role="switch"]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
+        /* [фидбек владельца] «Добавить тренера» видна и в ON — роли независимы:
+           тренер для одних и одновременно подопечный другого */
+        await expect(page.locator('.arow', { hasText: 'Добавить тренера' })).toBeVisible({ timeout: 5000 });
     }
 
     test('карточка v4: тогл → форма → «Сохранить» — активна сразу; spec обязателен (400-тост)', async ({ page, request }) => {
@@ -8136,7 +8139,9 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await registerWeb(page, 'trainerOff');
         await page.locator('.nav button', { hasText: 'Профиль' }).click();
         await becomeTrainer(page, 'Тренер Выкл', 'Сила');
-        await page.locator('[data-act="trLeave"]').click();
+        /* [фидбек владельца] строка «Выключить режим» удалена — единственный путь: тогл OFF */
+        await expect(page.locator('[data-act="trLeave"]')).toHaveCount(0);
+        await page.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role="switch"]').click();
         const conf = page.locator('.modal.open');
         await expect(conf).toContainText('Выключить режим тренера', { timeout: 5000 });
         await conf.locator('[data-act="confirmYes"]').click();
@@ -8195,6 +8200,8 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(conf).toContainText('получит доступ к просмотру', { timeout: 5000 });
         await conf.locator('[data-act="trCodeConfirm"]').click();
         await expect(pb.locator('.prof')).toContainText('Мой тренер', { timeout: 5000 });
+        /* есть тренер → вместо кнопки «Добавить тренера» блок «Мой тренер» (§7.4: один тренер) */
+        await expect(pb.locator('.arow', { hasText: 'Добавить тренера' })).toHaveCount(0);
         /* §8: по умолчанию СКРЫТО — запрос добра из Профиля (trMyTrainerHtml) */
         await pb.locator('button', { hasText: 'Запросить у тренера' }).click();
         await expect(pb.locator('.prof')).toContainText('запрос отправлен', { timeout: 5000 });
@@ -8213,6 +8220,20 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await wf.locator('input[placeholder="повт"]').first().fill('10');
         await wf.locator('[data-act="trWfSave"]').click();
         await expect(wf).not.toBeVisible({ timeout: 5000 });
+        /* [Э-13 v6] календарь тренера: день с тренировкой подопечного — маркер (цветная
+           точка) + тап → панель «🧑‍🏫 Подопечные» с именем и кол-вом. Дефолтный вид —
+           «Неделя» (UX-I17), маркеры в месячной сетке — переключаем видом */
+        await page.locator('[aria-label="Календарь"]').click();
+        await page.locator('[aria-label="Вид календаря"]').click();
+        await page.locator('.modal.open button[aria-label="Месяц"]').click();
+        await expect(page.locator('.cal-grid')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.cal-d.today .cal-students .stdot')).toBeVisible({ timeout: 5000 });
+        await page.locator('.cal-d.today').click();
+        const dpSt = page.locator('.daypanel .dp-students');
+        await expect(dpSt).toBeVisible({ timeout: 5000 });
+        await expect(dpSt).toContainText('Борис');
+        await expect(dpSt).toContainText('1 тренировка');
+        await page.locator('.topbar [data-act="closeCal"]').click();
         /* B: при view — запись видна, бейдж «от тренера»; карточка read-only (нет .ex-addset).
            reload: init перечитывает дневник (тренировку создал тренер уже после init B) */
         await pb.reload();

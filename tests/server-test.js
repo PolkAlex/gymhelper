@@ -461,7 +461,9 @@ function handle(req, res) {
                     saved = (store.workouts || []).find(function (x) { return x.id === wid; });
                     if (saved) saved.exercises = exs;
                 } else {
-                    saved = { id: store.nextId++, date: new Date().toISOString().slice(0, 10),
+                    /* локальная дата (toISOString даёт UTC-день — расхождение с календарём
+                       тренера вечером/ночью в регионах UTC+N) */
+                    saved = { id: store.nextId++, date: new Date().toLocaleDateString('sv-SE'),
                         started: new Date().toISOString(), ended: '', finished: false,
                         title: '', nutrition: '', exercises: exs, author: 'trainer' };
                     (store.workouts = store.workouts || []).push(saved);

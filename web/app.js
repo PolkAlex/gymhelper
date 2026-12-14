@@ -1276,6 +1276,8 @@ const ACTIONS = {
         navPush('cal'); /* [UX-T42] */
         calInitState();
         render(); /* [UX-I22] вход на нехранимый экран — верх делает scrollPost */
+        /* [Э-13 v6] тренер: дни подопечных — перезагрузка при каждом открытии календаря */
+        if (trModeOn()) trCalLoad();
     },
     closeCal: function () {
         calOpen = false;
@@ -1309,7 +1311,10 @@ const ACTIONS = {
        сброс панели */
     calDay: function (a) {
         const list = workoutsByDate()[a] || [];
-        if (!list.length) return;
+        /* [Э-13 v6] в тренер-режиме день открывается и по подопечным (панель —
+           «кто тренировался»), даже если своих тренировок в этот день нет */
+        const st = trModeOn() ? (TR.cal.days[a] || []) : [];
+        if (!list.length && !st.length) return;
         if (CAL.panel && CAL.date === a) CAL.panel = false;
         else { CAL.date = a; CAL.panel = true; }
         calSaveState();
@@ -1843,14 +1848,9 @@ const ACTIONS = {
         TR.student = null;
         ACTIONS.switchTab('profile');
     },
-    /* выключение режима (§5.4): enabled=false — карточка сохраняется (copyOf(prev)),
-       связи остаются; подтверждение-модалка */
-    trLeave: function () {
-        confirmModal('Выключить режим тренера? Карточка сохранится, подопечные останутся связанными.',
-            'trLeaveGo', null);
-    },
     trLeaveGo: function () { trLeaveMode(); },
-    /* [фидбек владельца] тогл ON → выключение (дублирует строку «Выключить режим») */
+    /* [фидбек владельца] тогл ON → выключение (единственный путь — строка «Выключить
+       режим» удалена как дублирующая тогл) */
     trToggleOff: function () {
         confirmModal('Выключить режим тренера? Карточка сохранится, подопечные останутся связанными.',
             'trLeaveGo', null);
@@ -2410,9 +2410,20 @@ function renderMonth() {
             dots += '</span>';
         }
         const going = list.length === 1 && !list[0].finished;
-        const aria = list.length ? ' aria-label="' + d + ' ' + MONTHS_GEN[CALm] + ', ' + (going ? 'идёт тренировка' : list.length + ' ' + trainWord(list.length)) + '"' : '';
-        h += '<button class="cal-d' + (list.length ? ' has' : '') + (isToday ? ' today' : '') + (isSel ? ' sel' : '') + '" data-act="calDay" data-a="' + iso + '"' + aria + '>' +
-            '<span class="n">' + d + '</span>' + dots + '</button>';
+        /* [Э-13 v6] тренер: цветные точки подопечных, тренировавшихся в этот день
+           (цвет по индексу из палитры; до 3 точек + «+N») */
+        const st = trModeOn() ? (TR.cal.days[iso] || []) : [];
+        let stDots = '';
+        if (st.length) {
+            stDots = '<span class="cal-students">';
+            for (const s of st.slice(0, 3)) stDots += '<i class="stdot" style="background:' + s.color + '"></i>';
+            if (st.length > 3) stDots += '<i class="stmore">+' + (st.length - 3) + '</i>';
+            stDots += '</span>';
+        }
+        const aria = (list.length ? ' aria-label="' + d + ' ' + MONTHS_GEN[CALm] + ', ' + (going ? 'идёт тренировка' : list.length + ' ' + trainWord(list.length)) + '"' : '')
+            + (st.length ? ' aria-label="' + d + ' ' + MONTHS_GEN[CALm] + ', тренировались подопечные"' : '');
+        h += '<button class="cal-d' + (list.length || st.length ? ' has' : '') + (isToday ? ' today' : '') + (isSel ? ' sel' : '') + '" data-act="calDay" data-a="' + iso + '"' + aria + '>' +
+            '<span class="n">' + d + '</span>' + dots + stDots + '</button>';
     }
     h += '</div>';
     /* инлайн-панель дня при выборе дня с 1+ тренировками — ЕДИНЫЙ вид: шапка .dph +
@@ -2420,7 +2431,8 @@ function renderMonth() {
        .nm — запятая-список упражнений и модификатор .multi (clamp-2) [S6-update6b] */
     if (sel && sel.indexOf(monthPrefix) === 0) {
         const list = byDate[sel] || [];
-        if (list.length) {
+        const stSel = trModeOn() ? (TR.cal.days[sel] || []) : [];
+        if (list.length || stSel.length) {
             const dd = parseDateISO(sel);
             h += '<div class="daypanel" aria-live="polite">';
             h += '<div class="dph"><span>' + DOW_FULL[(dd.getDay() + 6) % 7] + ', ' + dd.getDate() + ' ' + MONTHS_GEN[CALm] + '</span><span class="cnt">' + list.length + ' ' + trainWord(list.length) + '</span></div>';
@@ -2433,6 +2445,18 @@ function renderMonth() {
                     '<span class="nm">' + esc(multi ? dayRowExList(w) : dayRowName(w)) + '</span>' +
                     (w.finished ? '' : '<span class="live">⚫ идёт</span>') +
                     '<span class="st">🏋 ' + sets + '</span></button>';
+            }
+            /* [Э-13 v6] «кто тренировался в этот день»: имена подопечных + кол-во
+               тренировок; тренировки подопечного в календаре тренера НЕ свои —
+               кликабельных строк не создаём */
+            if (stSel.length) {
+                h += '<div class="dp-students"><div class="dph2">🧑‍🏫 Подопечные</div>';
+                for (const s of stSel) {
+                    h += '<div class="dpst"><i class="stdot" style="background:' + s.color + '"></i>' +
+                        '<span class="dpnm">' + esc(s.name) + '</span>' +
+                        '<span class="cnt">' + s.count + ' ' + trainWord(s.count) + '</span></div>';
+                }
+                h += '</div>';
             }
             h += '</div>';
         }
@@ -4085,7 +4109,8 @@ const TR = {
     studentView: 0,      /* userId подопечного в ведении */
     student: null,       /* ответ /api/social/student-data (дневник подопечного) */
     cnt: {},             /* количество тренировок по подопечным (для списка) */
-    wf: null             /* черновик тренировки подопечного {id, rows:[{n,w,s,r}]} */
+    wf: null,            /* черновик тренировки подопечного {id, rows:[{n,w,s,r}]} */
+    cal: { days: {} }    /* [Э-13] день → подопечные: iso -> [{studentId, name, color, count}] */
 };
 function trMe() { return TR.me || {}; }
 function trModeOn() {
@@ -4208,8 +4233,6 @@ function trProfileCardHtml() {
         h += '<div class="setrow"><span class="lbl"><b>Я тренер</b>' +
             '<span>Включите, чтобы вести тренировки подопечных. Карточка активна сразу.</span></span>' +
             swToggleHtml(false, 'trToggle', null, 'Я тренер') + '</div>';
-        /* подопечный: анкета + код тренера (§7.2а v4, Э-3/Э-4) */
-        h += '<div class="hr"></div>' + trAnketaHtml();
     } else {
         /* [фидбек владельца] тогл виден и в ON (макет v4 Э-1: тогл + карточка сосуществуют);
            клик по ON-тоглу — выключение через confirm (дублирует строку «Выключить режим») */
@@ -4224,12 +4247,16 @@ function trProfileCardHtml() {
         const stCnt = (trMe().linksAsTrainer || []).length;
         h += '<div class="hr"></div><button class="arow" data-act="trStudents"><span class="aico">👥</span>Подопечные' +
             (stCnt ? '<span class="newpill">' + stCnt + '</span>' : '') +
-            '<span class="chevr">' + ICONS.chevR + '</span></button>';
-        h += '<div class="hr"></div><button class="arow" data-act="trLeave"><span class="aico">🔒</span>Выключить режим' +
             '<span class="chevr">' + ICONS.chevR + '</span></button>' +
             (stCnt ? '<p class="meta">Подопечные (' + stCnt + ') останутся связанными — вернутся при включении режима.</p>' : '');
     }
-    h += '<div class="hr"></div>' + trMyTrainerHtml() + '</div>';
+    /* [фидбек владельца 14.12] роли независимы: пользователь может быть тренером для
+       одних (тогл ON + связи trainer→student) и одновременно подопечным другого
+       (student-связка) — SocialStore это структурно поддерживает. Поэтому анкета
+       «Добавить тренера» рендерится ВСЕГДА при 18+ независимо от тогла; когда тренер
+       уже есть — вместо неё блок «Мой тренер» + разрыв (у подопечного один тренер,
+       §7.4 — второй связкой не создаётся) */
+    h += '<div class="hr"></div>' + (haveTrainerNow() ? '' : trAnketaHtml()) + trMyTrainerHtml() + '</div>';
     return h;
 }
 /* режим карточки: включается и черновиком-формой до первого сохранения (§5.1 аккордеон) */
@@ -4634,6 +4661,37 @@ async function trStudentsLoadCounts() {
             }
         } catch (e) { /* счётчик необязателен */ }
     }
+}
+/* ============ [Э-13 v6] календарь тренера: дни тренировок подопечных ============
+   Палитра цветов по индексу подопечного (дни → цветные точки, панель дня →
+   «кто тренировался»); данные — student-data по своим связкам, кэш в памяти
+   вкладки, перезагрузка при каждом открытии календаря (ACTIONS.openCal). */
+const TR_CAL_COLORS = ['#e5484d', '#3b82f6', '#22c55e', '#f59e0b', '#8b5cf6', '#06b6d4'];
+async function trCalLoad() {
+    if (!trModeOn()) return;
+    const list = (trMe().linksAsTrainer || []);
+    if (!list.length) { TR.cal.days = {}; return; }
+    const days = {}; /* iso -> [{studentId, name, color, count}] */
+    for (let i = 0; i < list.length; i++) {
+        const l = list[i];
+        try {
+            const r = await fetch('/api/social/student-data', { method: 'POST', headers: authHeaders(),
+                body: JSON.stringify({ initData: INIT, studentId: l.student }) });
+            const j = await r.json();
+            if (!j.ok) continue;
+            const name = j.name || l.studentName || 'Подопечный';
+            for (const w of (j.workouts || [])) {
+                const iso = String(w.date || '').slice(0, 10);
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+                const arr = days[iso] || (days[iso] = []);
+                let e = arr.find(function (x) { return x.studentId === l.student; });
+                if (!e) { e = { studentId: l.student, name: name, color: TR_CAL_COLORS[i % TR_CAL_COLORS.length], count: 0 }; arr.push(e); }
+                e.count++;
+            }
+        } catch (e2) { /* оффлайн — дни этого подопечного без маркера */ }
+    }
+    TR.cal.days = days;
+    if (calOpen) render(); /* маркеры догрузились — перерисовать открытый календарь */
 }
 
 

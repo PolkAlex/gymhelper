@@ -1775,6 +1775,26 @@ html.has-bg body::after {
 }
 .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); display: block; }
 .dot.hollow { width: 7px; height: 7px; background: transparent; border: 1.5px solid var(--accent); }
+/* [Э-13 v6] календарь тренера: цветные точки подопечных — верхний ряд ячейки
+   (свои точки — нижний), 4px; до 3 + «+N» */
+.cal-students {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+}
+.stdot { width: 4px; height: 4px; border-radius: 50%; display: block; flex: none; }
+.stmore { font-size: 7.5px; line-height: 1; color: var(--muted); }
+/* панель дня: блок «кто тренировался» */
+.dp-students { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--nested-brd); }
+.dph2 { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+.dpst { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 13.5px; }
+.dpnm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dpst .cnt { color: var(--muted); font-size: 12px; flex: none; }
 .cal-d.today { background: var(--glow); border-color: var(--glow-brd); }
 .cal-d.today .n { color: var(--accent); font-weight: 700; }
 /* порядок: .sel ниже .today — фон выбора перекрывает фон «сегодня» (§5);
