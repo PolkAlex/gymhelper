@@ -8205,12 +8205,19 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         /* §8: по умолчанию СКРЫТО — запрос добра из Профиля (trMyTrainerHtml) */
         await pb.locator('button', { hasText: 'Запросить у тренера' }).click();
         await expect(pb.locator('.prof')).toContainText('запрос отправлен', { timeout: 5000 });
-        /* A: «Подопечные» → в списке «запрос отправлен» → ведение → grant view */
+        /* A: «Подопечные» → в списке «запрос отправлен» → ведение → grant view [П.2: дропдаун] */
         await page.locator('[aria-label="Подопечные"]').click();
         await expect(page.locator('.tr-mini', { hasText: 'запрос отправлен' })).toBeVisible({ timeout: 5000 });
         await page.locator('.tr-res').first().click();
-        await expect(page.locator('button', { hasText: '👁 Просмотр' })).toBeVisible({ timeout: 5000 });
-        await page.locator('button', { hasText: '👁 Просмотр' }).click();
+        /* accessRequested: дропдаун предлагает grant-пункты; reject-кнопки нет (П.4) */
+        await expect(page.locator('#trAccSel')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('button', { hasText: 'Отклонить' })).toHaveCount(0);
+        await page.locator('#trAccSel').selectOption('view');
+        await page.locator('[data-act="trAccApply"]').click();
+        await expect(page.locator('.meta', { hasText: 'Доступ подопечного к записям: просмотр' })).toBeVisible({ timeout: 5000 });
+        /* [П.4] после grant «Отклонить» нет — дропдаун смены режима + «Скрыты» */
+        await expect(page.locator('button', { hasText: 'Отклонить' })).toHaveCount(0);
+        await expect(page.locator('#trAccSel')).toHaveValue('view', { timeout: 5000 });
         /* A: на экране ведения создаёт тренировку подопечного (author="trainer") */
         await page.locator('button', { hasText: 'Тренировка подопечного' }).click();
         const wf = page.locator('.modal.open');
@@ -8233,25 +8240,46 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(dpSt).toBeVisible({ timeout: 5000 });
         await expect(dpSt).toContainText('Борис');
         await expect(dpSt).toContainText('1 тренировка');
+        /* [П.6] фильтр-чипы подопечных над сеткой: Все / Борис — фильтр не прячет маркер */
+        await expect(page.locator('.cal-filter .chip', { hasText: 'Все' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.cal-filter .chip', { hasText: 'Борис' }).click();
+        await expect(page.locator('.cal-d.today .cal-students .stdot')).toBeVisible({ timeout: 5000 });
+        await page.locator('.cal-filter .chip', { hasText: 'Все' }).click();
         await page.locator('.topbar [data-act="closeCal"]').click();
+        /* [П.5] История: переключатель «Чей дневник» — Мои / Борис; превью read-only */
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="history"]').click();
+        await expect(page.locator('.chip', { hasText: 'Мои' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.chip', { hasText: 'Борис' }).click();
+        await expect(page.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.pcard [data-act="openHistory"]')).toHaveCount(0);
+        await expect(page.locator('button', { hasText: 'Открыть ведение' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.chip', { hasText: 'Мои' }).click();
+        await expect(page.locator('.pcard', { hasText: 'от тренера' })).toHaveCount(0);
+        /* [П.5] Статистика: сводка по дневнику подопечного */
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="stats"]').click();
+        await page.locator('.chip', { hasText: 'Борис' }).click();
+        await expect(page.locator('#app', { hasText: 'Статистика подопечного' })).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('#app')).toContainText('Тренировок всего: 1');
         /* B: при view — запись видна, бейдж «от тренера»; карточка read-only (нет .ex-addset).
            reload: init перечитывает дневник (тренировку создал тренер уже после init B) */
         await pb.reload();
         await expect(pb.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
         await pb.locator('.pcard', { hasText: 'от тренера' }).first().click();
         await expect(pb.locator('.ex-addset')).toHaveCount(0);
-        /* апгрейд до view_edit (кнопка на экране ведения) → подопечный может добавлять подходы */
+        /* апгрейд до view_edit через дропдаун → подопечный может добавлять подходы */
         await page.locator('[aria-label="Подопечные"]').click();
         await page.locator('.tr-res').first().click();
-        await page.locator('button', { hasText: 'Просмотр + редактирование' }).click();
+        await page.locator('#trAccSel').selectOption('view_edit');
+        await page.locator('[data-act="trAccApply"]').click();
         await pb.reload();
         await expect(pb.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
         await pb.locator('.pcard', { hasText: 'от тренера' }).first().click();
         await expect(pb.locator('.ex-addset')).toBeVisible({ timeout: 5000 });
-        /* отзыв (с confirm-модалкой) → снова скрыто: в Истории — заглушка с запросом */
+        /* «Скрыты» через дропдаун (revoke с confirm-модалкой) → снова скрыто: в Истории — заглушка */
         await page.locator('[aria-label="Подопечные"]').click();
         await page.locator('.tr-res').first().click();
-        await page.locator('button', { hasText: 'Отозвать добро' }).click();
+        await page.locator('#trAccSel').selectOption('none');
+        await page.locator('[data-act="trAccApply"]').click();
         await page.locator('[data-act="confirmYes"]').click();
         await pb.reload();
         await expect(pb.locator('button', { hasText: 'Запросить у тренера' })).toBeVisible({ timeout: 5000 });
