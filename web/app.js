@@ -4521,6 +4521,10 @@ function trStudentHtml() {
         if (d.goal) h += '<p class="meta">🎯 Цель: ' + esc(d.goal) + '</p>';
         if (d.health) h += '<p class="meta">🩺 Пожелания: ' + esc(d.health) + '</p>';
     }
+    /* [П.2/П.4 фикс] добро-блок — только при ЗАГРУЖЕННЫХ данных (d): select не
+       пересоздаётся догрузкой student-data → выбор пользователя не теряется между
+       selectOption и «Применить» (гонка render1-шапка/render2-данные) */
+    if (!d) return h + '<div class="card"><p class="empty">Загрузка…</p></div>';
     /* модель добра (§8 v6, П.2 фидбек владельца): статус-строка + ВЫПАДАЮЩИЙ СПИСОК.
        Состояния: requested → grant-пункты (Просмотр / П.и.редактирование); none →
        [Скрыты, Просмотр, П.и.редактирование]; view/view_edit → текущий выбран +
@@ -4542,7 +4546,6 @@ function trStudentHtml() {
         if (l.accessRequested) h += '<p class="meta">⏳ Запрос подопечного ждёт ответа — выберите режим и «Применить».</p>';
     }
     h += '<div class="hr"></div><div class="btnrow"><button class="btn sec wide" data-act="trStudentBreak" data-a="' + TR.studentView + '">Убрать подопечного</button></div></div>';
-    if (!d) return h + '<div class="card"><p class="empty">Загрузка…</p></div>';
     /* тренировки подопечного: все (ведение — суть фичи); тренерские — бейдж */
     h += '<div class="card"><p class="t1">🏋️ Тренировки · ' + (d.workouts || []).length + '</p>';
     const ws = (d.workouts || []).slice().reverse();
@@ -7878,6 +7881,11 @@ async function init() {
                     if (mr.ok && mj.ok && mj.login) AUTH.login = mj.login;
                 } catch (e5) { /* мета без имени */ }
             }
+            /* [TRN v7, блокер тестера] соцсостояние из /api/init — boot без ленивой
+               зависимости от визита в раздел Тренер: подопечный сразу знает доступ
+               к записям (§8, логирует подходы в своём дневнике), тренер — режим/
+               связки. Ленивый trLoad остаётся для ОБНОВЛЕНИЯ при открытии разделов */
+            if (j.social && j.social.ok) { TR.me = j.social; TR.loaded = true; }
             /* [TRN v6] tgGroupUrl из init больше не читается: строка «Сообщество»
                удалена из UI (§11 v6 — «без сообщества»; серверный механизм сохранён) */
             render();

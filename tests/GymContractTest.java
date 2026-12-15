@@ -2181,6 +2181,17 @@ public class GymContractTest {
         check(SocialLink.ACCESS_VIEW_EDIT.equals(stApi.social().get().linkBetween(501, 502).access),
             "social api: access=view_edit");
 
+        /* [TRN v7, блокер тестера] /api/init несёт boot-состояние добра: подопечный
+           после reload знает access сразу (ноль доп.запросов, без визита в раздел
+           Тренер — логирует подходы в своём дневнике) */
+        java.net.http.HttpResponse<String> rInitS = postInit(portSo, idS);
+        check(rInitS.body().contains("\"social\":") && rInitS.body().contains("\"access\":\"view_edit\"")
+                && rInitS.body().contains("Игорь"),
+            "social api: init подопечного несёт social (access=view_edit + имя тренера)");
+        java.net.http.HttpResponse<String> rInitT = postInit(portSo, idT);
+        check(rInitT.body().contains("\"card\":") && rInitT.body().contains("\"linksAsTrainer\":"),
+            "social api: init тренера несёт карточку и связки (режим известен при boot)");
+
         /* ведение подопечного: student-data (тренер читает) + save-student
            (author="trainer"); не-тренер той же связки — 404 */
         check(postJson(portSo, "/api/social/student-data",
@@ -2344,6 +2355,15 @@ public class GymContractTest {
         check(postJson(portT2, "/api/social/access-request",
             "{\"initData\":\"" + idM + "\"}").statusCode() == 403,
             "t2 v6: access-request 15-летнего — 403 (18+ на всём соцслое)");
+        /* [TRN v7] social в /api/init — тоже за 18+ гейтом: 15-летний без ключа,
+           взрослый с ключом (boot-состояние добра/режима) */
+        java.net.http.HttpResponse<String> rInitM = postInit(portT2, idM);
+        check(!Json.map(Json.parse(rInitM.body())).containsKey("social"),
+            "t2 v7: init 15-летнего — без social-ключа (18+ гейт)");
+        java.net.http.HttpResponse<String> rInitA = postInit(portT2, idA);
+        Map<String, Object> socInitA = Json.map(Json.map(Json.parse(rInitA.body())).get("social"));
+        check(Boolean.TRUE.equals(socInitA.get("ok")),
+            "t2 v7: init взрослого несёт social-состояние");
     } catch (Exception t2Err) {
         throw new AssertionError("CONTRACT FAIL: t2 " + t2Err);
     }

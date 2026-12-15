@@ -488,7 +488,12 @@ function handle(req, res) {
     }
     if (req.method === 'POST' && url === '/api/init') {
         if (authReject(req, res)) return;
-        sendJson(res, 200, { ok: true, userId: 1, rev: store.rev, botUsername: 'GymHelper_bot', data: store });
+        /* [TRN v7] Bearer-режим: userId — реальный id токена (не 1); social — boot-состояние
+           добра/режима (зеркало Java handleInit: ноль доп.запросов после reload) */
+        const bt = bearerToken(req);
+        const iid = bt ? resolveToken(bt) : 1;
+        sendJson(res, 200, { ok: true, userId: iid, rev: store.rev, botUsername: 'GymHelper_bot',
+            data: store, social: socMe(iid) });
         return;
     }
     /* [UX-I16] мок /api/share: shareId создаётся лениво на завершённой тренировке,

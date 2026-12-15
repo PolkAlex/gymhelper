@@ -527,6 +527,13 @@ public final class WebServer {
         resp.put("botUsername", botUsername);
         if (!tgGroupUrl.isEmpty()) resp.put("tgGroupUrl", tgGroupUrl); /* [TRN-T6] сообщество */
         resp.put("data", data.toJson());
+        /* [TRN v7, блокер тестера] соцсостояние — сразу при boot, ноль доп.запросов:
+           связанный подопечный знает доступ к записям (добро §8 — логирует подходы в
+           своём дневнике без визита в раздел Тренер), тренер — режим/связки/код.
+           18+ гейт как в handleSocial; ключа нет — клиент живёт ленивым trLoad */
+        if (data.profile != null && data.profile.ageOf() >= 18) {
+            resp.put("social", socialMe(storage.social(), userId));
+        }
         sendJson(ex, 200, resp);
     }
 

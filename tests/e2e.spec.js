@@ -8267,7 +8267,9 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(pb.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
         await pb.locator('.pcard', { hasText: 'от тренера' }).first().click();
         await expect(pb.locator('.ex-addset')).toHaveCount(0);
-        /* апгрейд до view_edit через дропдаун → подопечный может добавлять подходы */
+        /* апгрейд до view_edit через дропдаун → подопечный может добавлять подходы.
+           [блокер тестера, фикс v7] reload БЕЗ визита в раздел Тренер: access приходит
+           в /api/init (social) — boot знает добро, addset появляется сразу */
         await page.locator('[aria-label="Подопечные"]').click();
         await page.locator('.tr-res').first().click();
         await page.locator('#trAccSel').selectOption('view_edit');
