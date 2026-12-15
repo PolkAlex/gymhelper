@@ -1656,7 +1656,8 @@ public final class WebServer {
         if (w.startedAt == null || w.startedAt.isEmpty()) w.startedAt = java.time.LocalDateTime.now().toString();
         if (prev != null) {
             if (w.endedAt == null || w.endedAt.isEmpty()) w.endedAt = prev.endedAt;
-            if (w.finished) w.finished = prev.finished;
+            /* [блокер ревью v7] finished — incoming wins: «Завершить» тренером/подопечным
+               доходит до сервера; save-student доступен только связанному тренеру (§9.4 v7) */
             if ((w.nutrition == null || w.nutrition.isEmpty()) && prev.nutrition != null) w.nutrition = prev.nutrition;
             if ((w.note == null || w.note.isEmpty()) && prev.note != null) w.note = prev.note;
             if ((w.shareId == null || w.shareId.isEmpty()) && prev.shareId != null) w.shareId = prev.shareId;

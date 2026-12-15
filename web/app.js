@@ -1337,6 +1337,14 @@ const ACTIONS = {
         TR.calFilter = +a || 0;
         render();
     },
+    /* [TRN v7] выход из led-списка (История подопечного): восстановить G тренера */
+    trLedBack: function () {
+        const sid = trLed ? trLed.id : 0;
+        trLedExit();
+        tab = 'coach';
+        if (sid) { TR.studentView = sid; TR.student = null; trStudentOpen(sid); }
+        else render();
+    },
     closeCal: function () {
         calOpen = false;
         tab = calFromTab; /* возврат на вкладку, с которой открыли календарь [§3.4] */
@@ -1826,6 +1834,12 @@ const ACTIONS = {
         TR.studentsOpen = false;
         TR.studentView = 0;
         TR.studentDetail = null;
+        /* [TRN v7, ревью] stale led-контекст при выходе: восстановить G тренера и
+           сбросить томстоуны/маркер — иначе следующий вход стартует в чужом дневнике */
+        trLedExit();
+        trHistId = 0; trStatsId = 0;
+        TR.hist = { id: 0, workouts: [] };
+        TR.stats = { id: 0, workouts: [] };
         try {
             await fetch('/api/logout', { method: 'POST', body: JSON.stringify({ token: token }) });
         } catch (e) { /* токен локально снят в любом случае; серверная запись истечёт по TTL */ }
@@ -2257,7 +2271,9 @@ function renderHistoryTab() {
     /* [TRN v7] led-контекст: История = дневник ПОДОПЕЧНОГО (кликабельные превью →
        полноценная карточка); чипы «Мои/подопечные» скрыты — ведём конкретного */
     if (trLed) {
-        let h = '<div class="card"><p class="t1">🏋️ ' + esc(trLed.name) + ' · ' + G.workouts.length + '</p>' +
+        let h = '<div class="card"><div class="exhead"><p class="t1">🏋️ ' + esc(trLed.name) + ' · ' + G.workouts.length + '</p>' +
+            /* [блокер ревью] выход из led-списка (после deleteWorkout viewWid=0, backbar'а нет) */
+            '<button class="barebtn" data-act="trLedBack" title="К подопечному" aria-label="К подопечному">' + ICONS.back + '</button></div>' +
             '<div class="btnrow"><button class="btn prime wide" data-act="trWfNew">➕ Тренировка подопечного</button></div>';
         const ws = G.workouts.slice().reverse();
         for (const w of ws) h += previewCard(w);
@@ -6143,8 +6159,13 @@ function finishWorkout(id) {
     });
 }
 function deleteWorkout(id) {
-    if (!G.del) G.del = [];
-    G.del.push(id);
+    /* [блокер ревью v7] led-контекст: томстоун в trLedDel → doSaveLed шлёт deleteIds;
+       свой дневник — G.del (томстоуны /api/save) */
+    if (trLed) trLedDel.push(id);
+    else {
+        if (!G.del) G.del = [];
+        G.del.push(id);
+    }
     G.workouts = G.workouts.filter(w => w.id !== id);
     if (viewWid === id) { viewWid = 0; navPop('workout'); } /* [UX-T42] */
     scrollDropAll(); /* [UX-I22] список сократился — устаревшие позиции долой */

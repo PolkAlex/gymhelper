@@ -2226,6 +2226,20 @@ public class GymContractTest {
             "social api: пакетный save-student создаёт тренировки с exercises и author=trainer");
         check(gBulk.workouts.stream().noneMatch(x -> x.id == 911),
             "social api: deleteIds пакета — тренировка удалена");
+        /* [блокер ревью v7] «Завершить» в led доходит: finished — incoming wins
+           (save-student доступен только связанному тренеру); повторная правка не откатывает */
+        check(postJson(portSo, "/api/social/save-student",
+            "{\"initData\":\"" + idT + "\",\"studentId\":502,\"workout\":{\"id\":910,\"finished\":true,\"title\":\"Завершена тренером\"}}").statusCode() == 200,
+            "social api: завершение тренировки тренером — 200");
+        Workout finLed = stApi.load(502).workouts.stream().filter(x -> x.id == 910).findFirst().orElse(null);
+        check(finLed != null && finLed.finished && "Завершена тренером".equals(finLed.title),
+            "social api: finished=true переживает merge (сервер хранит завершённую)");
+        check(postJson(portSo, "/api/social/save-student",
+            "{\"initData\":\"" + idT + "\",\"studentId\":502,\"workout\":{\"id\":910,\"finished\":true,\"title\":\"Повторное ведение\"}}").statusCode() == 200,
+            "social api: повторная правка завершённой — 200");
+        finLed = stApi.load(502).workouts.stream().filter(x -> x.id == 910).findFirst().orElse(null);
+        check(finLed != null && finLed.finished,
+            "social api: повторная правка не откатывает finished");
         /* подопечный правит свой подход своим /api/save — авторство сохраняется;
            своя тренировка (без author) author-ключа не получает */
         GymData gSelf = new GymData();

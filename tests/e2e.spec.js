@@ -8231,11 +8231,30 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('#mReps').fill('10');
         await page.locator('[data-act="saveEntry"]').click();
         await expect(page.locator('.entry').first()).toContainText('40', { timeout: 5000 });
+        /* [блокер ревью] «Завершить» в led сохраняется на сервере: тост + строка без «идёт» */
+        await page.locator('button', { hasText: 'Завершить' }).click();
+        await expect(page.locator('.toast.show')).toContainText('подопечного завершена', { timeout: 5000 });
+        await expect(page.locator('.wchead')).not.toContainText('идёт', { timeout: 5000 });
         /* «← Назад» — выход из ведения на экран подопечного (автосейв save-student);
-           список: тренировка «от тренера» с упражнениями (фикс пустой карточки) */
+           список: тренировка «от тренера» завершена (без «идёт»), с упражнениями */
         await page.locator('.bb-back').click();
-        await expect(page.locator('.expill', { hasText: 'от тренера' }).first()).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('.expill').first()).toContainText('Жим штанги лёжа');
+        const ledRow = page.locator('.expill', { hasText: 'от тренера' }).first();
+        await expect(ledRow).toBeVisible({ timeout: 5000 });
+        await expect(ledRow).toContainText('Жим штанги лёжа');
+        await expect(ledRow).not.toContainText('идёт');
+        /* [блокер ревью] «Удалить» в led: вторая тренировка создаётся и удаляется —
+           reload не воскрешает */
+        await page.locator('button', { hasText: 'Тренировка подопечного' }).click();
+        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 5000 });
+        /* закрываем пикер — пустая карточка открыта (viewWid); удаляем из backbar */
+        await page.locator('[data-act="closeModal"]').first().click();
+        await expect(page.locator('.pcard', { hasText: 'Без упражнений' })).toHaveCount(0);
+        await page.locator('.bb-del').click();
+        await page.locator('[data-act="confirmYes"]').click();
+        /* led-список: осталась только завершённая; выход «← К подопечному» */
+        await expect(page.locator('.pcard')).toHaveCount(1, { timeout: 5000 });
+        await page.locator('[data-act="trLedBack"]').click();
+        await expect(page.locator('.tb-title')).toHaveText('Подопечные', { timeout: 5000 });
         /* [Э-13 v6] календарь тренера: день с тренировкой подопечного — маркер (цветная
            точка) + тап → панель «🧑‍🏫 Подопечные» с именем и кол-вом. Дефолтный вид —
            «Неделя» (UX-I17), маркеры в месячной сетке — переключаем видом */
@@ -8269,26 +8288,45 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('.chip', { hasText: 'Борис' }).click();
         await expect(page.locator('#app', { hasText: 'Статистика подопечного' })).toBeVisible({ timeout: 5000 });
         await expect(page.locator('#app')).toContainText('Тренировок всего: 1');
-        /* B: при view — запись видна С УПРАЖНЕНИЯМИ (фикс пустой карточки), бейдж «от
-           тренера», «идёт» (активная); тап открывает — read-only (нет .ex-addset).
-           reload: init перечитывает дневник (тренировку создал тренер уже после init B) */
+        /* B: при view — завершённая тренером запись: С упражнениями (фикс пустой
+           карточки), бейдж, БЕЗ «идёт» (блокер ревью: finished дошёл до сервера);
+           тап открывает — read-only (нет .ex-addset). reload: init перечитывает */
         await pb.reload();
         const bpc = pb.locator('.pcard', { hasText: 'от тренера' }).first();
         await expect(bpc).toBeVisible({ timeout: 5000 });
         await expect(bpc).toContainText('Жим штанги лёжа');
+        await expect(bpc).not.toContainText('идёт');
         await bpc.click();
         await expect(pb.locator('.expill', { hasText: 'Жим штанги лёжа' })).toBeVisible({ timeout: 5000 });
         await expect(pb.locator('.ex-addset')).toHaveCount(0);
-        /* апгрейд до view_edit через дропдаун → подопечный может добавлять подходы.
-           [блокер тестера, фикс v7] reload БЕЗ визита в раздел Тренер: access приходит
-           в /api/init (social) — boot знает добро, addset появляется сразу */
+        /* [блокер ревью] удалённая в led вторая тренировка не воскресает после reload */
+        await pb.reload();
+        await expect(pb.locator('.pcard', { hasText: 'Без упражнений' })).toHaveCount(0, { timeout: 5000 });
+        /* апгрейд до view_edit через дропдаун → подопечный видит ПОЛНЫЙ контент
+           завершённой тренировки (записи 40×3×10, внесённые тренером);
+           addset в завершённой не рендерится ни при каком добре (UX-B6) */
         await page.locator('[aria-label="Подопечные"]').click();
         await page.locator('.tr-res').first().click();
         await page.locator('#trAccSel').selectOption('view_edit');
         await page.locator('[data-act="trAccApply"]').click();
         await pb.reload();
-        await expect(pb.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
-        await pb.locator('.pcard', { hasText: 'от тренера' }).first().click();
+        const bpc2 = pb.locator('.pcard', { hasText: 'от тренера' }).first();
+        await expect(bpc2).toBeVisible({ timeout: 5000 });
+        await bpc2.click();
+        await expect(pb.locator('.expill', { hasText: 'Жим штанги лёжа' })).toContainText('40 кг, 3 подхода по 10 повторений', { timeout: 5000 });
+        await expect(pb.locator('.ex-addset')).toHaveCount(0);
+        /* [блокер тестера v7] view_edit на АКТИВНОЙ тренировке: addset после reload —
+           boot-access из /api/init, без визита в раздел Тренер. A добавляет упражнение
+           (без подходов), B логирует первый подход */
+        await page.locator('button', { hasText: 'Тренировка подопечного' }).click();
+        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 5000 });
+        await page.locator('#pickerList .excard').first().click();
+        await page.locator('.modal.open').first().locator('[data-act="closeModal"]').click();
+        await page.locator('.bb-back').click();
+        await pb.reload();
+        const activePc = pb.locator('.pcard', { hasText: 'идёт' }).first();
+        await expect(activePc).toBeVisible({ timeout: 5000 });
+        await activePc.click();
         await expect(pb.locator('.ex-addset')).toBeVisible({ timeout: 5000 });
         /* «Скрыты» через дропдаун (revoke с confirm-модалкой) → снова скрыто: в Истории — заглушка */
         await page.locator('[aria-label="Подопечные"]').click();
