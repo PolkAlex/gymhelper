@@ -2211,6 +2211,21 @@ public class GymContractTest {
         check(postJson(portSo, "/api/social/save-student",
             "{\"initData\":\"" + idX + "\",\"studentId\":502,\"workout\":{\"id\":0}}").statusCode() == 404,
             "social api: save-student чужой связки — 404");
+        /* [TRN v7 полноценный экран] пакетный путь ведения: workouts[] + deleteIds[] —
+           merge каждой по prev-правилам (author не флипается), удаление томстоуном */
+        java.net.http.HttpResponse<String> rBulk = postJson(portSo, "/api/social/save-student",
+            "{\"initData\":\"" + idT + "\",\"studentId\":502,\"workouts\":["
+                + "{\"id\":910,\"title\":\"Ведение день 1\",\"exercises\":[{\"name\":\"Жим штанги лёжа\","
+                + "\"sets\":[{\"w\":\"40\",\"s\":3,\"r\":\"10\"}]}]},"
+                + "{\"id\":911,\"title\":\"Ведение день 2\",\"exercises\":[]}"
+                + "],\"deleteIds\":[911]}");
+        check(rBulk.statusCode() == 200, "social api: пакетный save-student (workouts+deleteIds) — 200");
+        GymData gBulk = stApi.load(502);
+        check(gBulk.workouts.stream().anyMatch(x -> x.id == 910 && "trainer".equals(x.author)
+                && x.exercises.size() == 1 && "Жим штанги лёжа".equals(x.exercises.get(0).name)),
+            "social api: пакетный save-student создаёт тренировки с exercises и author=trainer");
+        check(gBulk.workouts.stream().noneMatch(x -> x.id == 911),
+            "social api: deleteIds пакета — тренировка удалена");
         /* подопечный правит свой подход своим /api/save — авторство сохраняется;
            своя тренировка (без author) author-ключа не получает */
         GymData gSelf = new GymData();
