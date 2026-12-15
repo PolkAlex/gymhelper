@@ -8430,6 +8430,59 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(pc.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role="switch"]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
         await ctxC.close();
     });
+/* [TRN v6 dobor] form-chek polisha: trSpec maxlength 60 (strokoj), toggl ON
+       viden (regress 10702e1), stroka Soobshestvo udalena iz UI (a6fc422) */
+    test('form-che: trSpec maxlength 60, toggl ON viden, Soobshestvo udalena', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'formcheck');
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        const sw = page.locator('.prof .setrow', { hasText: 'Я тренер' }).locator('[role=switch]');
+        await sw.click();
+        /* ON: setrow pereimenovyvaetsya v Rezhim trenera - toggl zivet tam */
+        const swOn = page.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role=switch]');
+        await expect(swOn).toBeVisible({ timeout: 5000 });
+        await expect(swOn).toHaveAttribute('aria-checked', 'true');
+        await page.locator('#trSpec').fill('Реабилитация и восстановление');
+        const ml = await page.locator('#trSpec').getAttribute('maxlength');
+        if (ml !== '60') throw new Error('trSpec maxlength ne 60: ' + ml);
+        await expect(page.locator('.prof')).not.toContainText('Сообщество');
+        await page.locator('#trName').fill('Тренер Формчек');
+        await page.locator('[data-act=trCardSave]').click();
+        await expect(page.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role=switch]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
+        await page.locator('[aria-label="Подопечные"]').click();
+        await expect(page.locator('.tb-title')).toContainText('Подопечные', { timeout: 5000 });
+        await expect(page.locator('#app')).not.toContainText('Сообщество');
+    });
+
+    /* [TRN v6 dobor] anketa v TG-kontekste: knopka Vzyat imya iz Telegram renderitsya
+       (tgWebAppData v hash, tg.initDataUnsafe.user est) i zapolnyaet Tvoe imya */
+    test('anketa TG-kontekst: Vzyat imya iz Telegram renderitsya i zapolnyaet imya', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await page.route('**/api/social/me', function (route) {
+            return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: true, card: null, linksAsTrainer: [], linksAsStudent: [], requests: [], myRequest: null, inviteCode: null }) });
+        });
+        await page.route('**/api/init', function (route) {
+            return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8',
+                body: JSON.stringify({ ok: true, userId: 1, rev: 0, botUsername: 'GymHelper_bot',
+                    data: { rev: 0, nextId: 1, workouts: [], templates: [],
+                        profile: { sex: 'м', age: 30, height: 180, weight: 90 } } }) });
+        }, { times: 1 });
+        const tgUser = encodeURIComponent(JSON.stringify({ id: 77, first_name: 'Артём' }));
+        await page.goto('/#tgWebAppData=' + encodeURIComponent('user=' + tgUser));
+        await expect(page.locator('#app .hero, #app .pcard').first()).toBeVisible({ timeout: 10000 });
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await page.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        const tgBtn = page.locator('[data-act=trNameFromTg]');
+        await expect(tgBtn).toBeVisible({ timeout: 5000 });
+        await tgBtn.click();
+        const nameVal = await page.locator('#trAnkName').inputValue();
+        if (nameVal !== 'Артём') throw new Error('imya iz TG ne podstavilos: ' + nameVal);
+        await page.locator('#trAnkGoal').fill('Спина');
+        await page.locator('#trAnkCode').fill('ZZZZZZ');
+        await page.locator('[data-act=trCodeApply]').click();
+        await expect(page.locator('.toast.show')).toContainText('не найден', { timeout: 5000 });
+    });
 });
 
 
