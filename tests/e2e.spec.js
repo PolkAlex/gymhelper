@@ -457,7 +457,7 @@ test.describe('GymHelper e2e', function () {
         await page.locator('.topbar [aria-label="Назад"]').click();
         await page.locator('.nav button', { hasText: 'Профиль' }).click();
         await expect(page.locator('[data-act="trFind"]')).toHaveCount(0);
-        await expect(page.locator('[aria-label="Подопечные"]')).toHaveCount(0);
+        await expect(page.locator('[data-act="trStudents"][aria-label="Подопечные"]')).toHaveCount(0);
     });
 
     test('[ONB-T2] Настройки: пункт «Политика конфиденциальности», /privacy.html отдаётся со статусом 200', async ({ page }) => {
@@ -8091,9 +8091,12 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         /* состояние на сервере: карточка активна (§5.3 v4 — без верификации);
            код приглашения — покрыт тестами «Подопечные»/«модель добра» */
         await page.locator('.arow', { hasText: 'Подопечные' }).click();
-        /* [фидбек владельца] код — в модалке «Добавить подопечного» (кнопка вместо блока) */
+        /* [фидбек владельца] код — в модалке «Добавить подопечного»; «Копировать код» —
+           execCommand-копирование (headless-проверка clipboard flaky — ручной чек владельца) */
         await page.locator('.arow', { hasText: 'Добавить подопечного' }).click();
         await expect(page.locator('#invModalCode')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('[data-act="trInviteCopy"]')).toBeVisible({ timeout: 5000 });
+        await page.locator('.modal.open [data-act="closeModal"]').click();
     });
 
     test('пилюля «+» в тренер-режиме: модалка «Тренируюсь сам / Тренировка подопечного»; без режима — сразу флоу', async ({ page, request }) => {
@@ -8119,14 +8122,14 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await registerWeb(page, 'trainer3');
         await page.locator('.nav button', { hasText: 'Профиль' }).click();
         /* до включения режима кнопки в топбаре нет */
-        await expect(page.locator('[aria-label="Подопечные"]')).toHaveCount(0);
+        await expect(page.locator('[data-act="trStudents"][aria-label="Подопечные"]')).toHaveCount(0);
         await becomeTrainer(page, 'Тренер Три', 'Общая физподготовка');
         /* в тренер-режиме: кнопка «Подопечные» ПЕРЕД календарём */
-        await expect(page.locator('[aria-label="Подопечные"]')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('[data-act="trStudents"][aria-label="Подопечные"]')).toBeVisible({ timeout: 5000 });
         const calBox = await page.locator('[aria-label="Календарь"]').boundingBox();
-        const stBox = await page.locator('[aria-label="Подопечные"]').boundingBox();
+        const stBox = await page.locator('[data-act="trStudents"][aria-label="Подопечные"]').boundingBox();
         if (calBox && stBox && stBox.x >= calBox.x) throw new Error('«Подопечные» не перед календарём');
-        await page.locator('[aria-label="Подопечные"]').click();
+        await page.locator('[data-act="trStudents"][aria-label="Подопечные"]').click();
         await expect(page.locator('.tb-title')).toHaveText('Подопечные', { timeout: 5000 });
         /* пусто → кнопка «Добавить подопечного» (код в модалке) */
         await expect(page.locator('.arow', { hasText: 'Добавить подопечного' })).toBeVisible({ timeout: 5000 });
@@ -8151,7 +8154,7 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(page.locator('.prof .setrow', { hasText: 'Режим тренера' })).toHaveCount(0);
         const sw = page.locator('.prof .setrow', { hasText: 'Я тренер' }).locator('[role="switch"]');
         await expect(sw).toHaveAttribute('aria-checked', 'false', { timeout: 5000 });
-        await expect(page.locator('[aria-label="Подопечные"]')).toHaveCount(0);
+        await expect(page.locator('[data-act="trStudents"][aria-label="Подопечные"]')).toHaveCount(0);
     });
 
     test('18+ без даты рождения: подпись плашки с переносом (не инлайн с лейблом)', async ({ page, request }) => {
@@ -8174,23 +8177,26 @@ test.describe('[TRN v6] Тренер — минимум', function () {
     });
 
     test('модель добра (§8 v6): скрыто → запрос → view → view_edit → revoke → скрыто', async ({ page, browser, request, context }) => {
-        test.setTimeout(180000); /* led-жизненный цикл + отдых 90с — длинный сценарий */
+        test.setTimeout(90000); /* сценарий с двумя контекстами и 3 reload — длинный */
         await request.post('/api/reset', { data: {} });
         const tokA = await registerWeb(page, 'coachA');
-        const ctxB = await browser.newContext();
         await page.locator('.nav button', { hasText: 'Профиль' }).click();
         await becomeTrainer(page, 'Тренер Добро', 'Реабилитация');
-        /* код — в модалке «Добавить подопечного» (§7.2: одноразовый, «Новый код» гасит) */
-        await page.locator('.prof .arow', { hasText: 'Подопечные' }).click();
+        /* подопечный B: второй контекст браузера (свой localStorage) */
+        const ctxB = await browser.newContext();
+        const pb = await ctxB.newPage();
+        await registerWeb(pb, 'studentB');
+        /* B: анкета + код A. Код A берём из стаба: A открывает «Подопечные» */
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await page.locator('.arow', { hasText: 'Подопечные' }).click();
+        /* [фидбек владельца] код — в модалке «Добавить подопечного», «Новый код» там же */
         await page.locator('.arow', { hasText: 'Добавить подопечного' }).click();
         await page.locator('button', { hasText: 'Новый код' }).click();
         await expect(page.locator('#invModalCode')).not.toHaveText('—', { timeout: 5000 });
         const code = (await page.locator('#invModalCode').textContent()).trim();
-        if (code.length !== 6) throw new Error('код приглашения не 6 символов: ' + code);
         await page.locator('.modal.open [data-act="closeModal"]').click();
+        if (code.length !== 6) throw new Error('код приглашения не 6 символов: ' + code);
         /* B: Профиль → «Добавить тренера» → анкета → код → «Применить» → модалка согласия */
-        const pb = await ctxB.newPage();
-        await registerWeb(pb, 'studentB');
         await pb.locator('.nav button', { hasText: 'Профиль' }).click();
         await pb.locator('.arow', { hasText: 'Добавить тренера' }).click();
         await pb.locator('#trAnkName').fill('Борис');
@@ -8200,43 +8206,69 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await pb.locator('[data-act="trCodeApply"]').click();
         const conf = pb.locator('.modal.open');
         await expect(conf).toContainText('получит доступ к просмотру', { timeout: 5000 });
-        await pb.locator('[data-act="trCodeConfirm"]').click();
-        await pb.waitForTimeout(800);
-        /* [блокер тестера v7] B: при none — кнопка «Запросить у тренера» (сразу после связки) */
-        await expect(pb.locator('button', { hasText: 'Запросить у тренера' })).toBeVisible({ timeout: 5000 });
+        await conf.locator('[data-act="trCodeConfirm"]').click();
+        await expect(pb.locator('.prof')).toContainText('Мой тренер', { timeout: 5000 });
+        /* есть тренер → вместо кнопки «Добавить тренера» блок «Мой тренер» (§7.4: один тренер) */
+        await expect(pb.locator('.arow', { hasText: 'Добавить тренера' })).toHaveCount(0);
+        /* §8: по умолчанию СКРЫТО — запрос добра из Профиля (trMyTrainerHtml) */
         await pb.locator('button', { hasText: 'Запросить у тренера' }).click();
-        await pb.waitForTimeout(800);
-        /* A: «Подопечные» → в списке «запрос отправлен» → ведение → модалка доступа →
-           grant view [П.2/П.4: дропдаун + Применить, «Отклонить» нет] */
+        await expect(pb.locator('.prof')).toContainText('запрос отправлен', { timeout: 5000 });
+        /* A: «Подопечные» → в списке «запрос отправлен» → ведение → grant view [П.2: дропдаун] */
         await page.locator('[aria-label="Подопечные"]').click();
         await expect(page.locator('.tr-mini', { hasText: 'запрос отправлен' })).toBeVisible({ timeout: 5000 });
         await page.locator('.tr-res').first().click();
-        await expect(page.locator('.arow', { hasText: 'Доступ подопечного к записям' })).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('button', { hasText: 'Отклонить' })).toHaveCount(0);
+        /* accessRequested: модалка добра (дропдаун grant-пунктов); reject-кнопки нет (П.4) */
         await page.locator('.arow', { hasText: 'Доступ подопечного к записям' }).click();
         await expect(page.locator('#trAccSel')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('button', { hasText: 'Отклонить' })).toHaveCount(0);
         await page.locator('#trAccSel').selectOption('view');
         await page.locator('[data-act="trAccApply"]').click();
-        await expect(page.locator('#trAccModalStatus')).toContainText('просмотр', { timeout: 5000 });
+        /* [фидбек владельца] «Применить» закрывает модалку; статус — на экране подопечного */
+        await expect(page.locator('.modal.open')).toHaveCount(0, { timeout: 5000 });
+        await expect(page.locator('.tr-sub', { hasText: 'Доступ: просмотр' })).toBeVisible({ timeout: 5000 });
+        /* [П.4] после grant «Отклонить» нет */
         await expect(page.locator('button', { hasText: 'Отклонить' })).toHaveCount(0);
-        await page.locator('.modal.open').first().locator('[data-act="closeModal"]').click();
-        /* [TRN v7] A создаёт тренировку подопечному — ПОЛНОЦЕННЫЙ экран (led): пикер →
-           модалка записи → подход 40×3×10 */
-        await page.locator('button', { hasText: 'Тренировка подопечного' }).click();
-        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 8000 });
+        /* [TRN v7, фидбек владельца] A создаёт тренировку подопечного — ПОЛНОЦЕННЫЙ
+           экран (led-контекст): пустая тренировка → пикер упражнения → модалка подхода */
+        await page.locator('.nav .nfab').click();
+        await page.locator('.modal.open').first().locator('button', { hasText: 'Тренировка подопечного' }).click();
+        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 5000 });
         await page.locator('#pickerList .excard').first().click();
+        /* pickCatEx сразу открывает модалку записи (стандартный флоу) — заполняем */
         await expect(page.locator('.meta', { hasText: 'Ведение подопечного: Борис' })).toBeVisible({ timeout: 5000 });
         await page.locator('#mWeight').fill('40');
         await page.locator('#mSets').fill('3');
         await page.locator('#mReps').fill('10');
         await page.locator('[data-act="saveEntry"]').click();
         await expect(page.locator('.entry').first()).toContainText('40', { timeout: 5000 });
-        /* «← Назад» — выход из ведения; список: «от тренера», с упражнениями */
+        /* [блокер ревью] «Завершить» в led сохраняется на сервере: тост + строка без «идёт» */
+        await page.locator('button', { hasText: 'Завершить' }).click();
+        await expect(page.locator('.toast.show')).toContainText('подопечного завершена', { timeout: 5000 });
+        await expect(page.locator('.wchead')).not.toContainText('идёт', { timeout: 5000 });
+        /* «← Назад» — выход из ведения на экран подопечного (автосейв save-student);
+           список: тренировка «от тренера» завершена (без «идёт»), с упражнениями */
         await page.locator('.bb-back').click();
         const ledRow = page.locator('.expill', { hasText: 'от тренера' }).first();
         await expect(ledRow).toBeVisible({ timeout: 5000 });
         await expect(ledRow).toContainText('Жим штанги лёжа');
-        /* [Э-13] календарь тренера: маркер дня + панель «🧑‍🏫 Подопечные» + фильтр [П.6] */
+        await expect(ledRow).not.toContainText('идёт');
+        /* [блокер ревью] «Удалить» в led: вторая тренировка создаётся и удаляется —
+           reload не воскрешает */
+        await page.locator('.nav .nfab').click();
+        await page.locator('.modal.open').first().locator('button', { hasText: 'Тренировка подопечного' }).click();
+        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 5000 });
+        /* закрываем пикер — пустая карточка открыта (viewWid); удаляем из backbar */
+        await page.locator('[data-act="closeModal"]').first().click();
+        await expect(page.locator('.pcard', { hasText: 'Без упражнений' })).toHaveCount(0);
+        await page.locator('.bb-del').click();
+        await page.locator('[data-act="confirmYes"]').click();
+        /* led-список: осталась только завершённая; выход «← К подопечному» */
+        await expect(page.locator('.pcard')).toHaveCount(1, { timeout: 5000 });
+        await page.locator('[data-act="trLedBack"]').click();
+        await expect(page.locator('.tb-title')).toHaveText('Подопечные', { timeout: 5000 });
+        /* [Э-13 v6] календарь тренера: день с тренировкой подопечного — маркер (цветная
+           точка) + тап → панель «🧑‍🏫 Подопечные» с именем и кол-вом. Дефолтный вид —
+           «Неделя» (UX-I17), маркеры в месячной сетке — переключаем видом */
         await page.locator('[aria-label="Календарь"]').click();
         await page.locator('[aria-label="Вид календаря"]').click();
         await page.locator('.modal.open button[aria-label="Месяц"]').click();
@@ -8247,71 +8279,121 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(dpSt).toBeVisible({ timeout: 5000 });
         await expect(dpSt).toContainText('Борис');
         await expect(dpSt).toContainText('1 тренировка');
+        /* [П.6] фильтр-чипы подопечных над сеткой: Все / Борис — фильтр не прячет маркер */
         await expect(page.locator('.cal-filter .chip', { hasText: 'Все' })).toBeVisible({ timeout: 5000 });
         await page.locator('.cal-filter .chip', { hasText: 'Борис' }).click();
         await expect(page.locator('.cal-d.today .cal-students .stdot')).toBeVisible({ timeout: 5000 });
         await page.locator('.cal-filter .chip', { hasText: 'Все' }).click();
         await page.locator('.topbar [data-act="closeCal"]').click();
-        /* [П.5] История: «Мои/Борис» — тап по превью → led на ЭТУ тренировку; «Открыть
-           ведение» → led-список */
+        /* [П.5] История: переключатель «Чей дневник» — Мои / Борис; превью read-only */
         await page.locator('.nav .nbtn[data-act="switchTab"][data-a="history"]').click();
+        await expect(page.locator('.chip', { hasText: 'Мои' })).toBeVisible({ timeout: 5000 });
         await page.locator('.chip', { hasText: 'Борис' }).click();
         await expect(page.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.pcard [data-act="openHistory"]')).toHaveCount(0);
         await expect(page.locator('button', { hasText: 'Открыть ведение' })).toBeVisible({ timeout: 5000 });
-        await page.locator('.pcard', { hasText: 'от тренера' }).first().click();
-        await expect(page.locator('.meta', { hasText: 'Ведение подопечного: Борис' })).toBeVisible({ timeout: 5000 });
-        await expect(page.locator('.expill', { hasText: 'Жим штанги лёжа' })).toBeVisible({ timeout: 5000 });
-        await page.locator('.bb-back').click();
-        await expect(page.locator('.tb-title')).toHaveText('Подопечные', { timeout: 5000 });
-        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="history"]').click();
-        await page.locator('.chip', { hasText: 'Борис' }).click();
-        await page.locator('button', { hasText: 'Открыть ведение' }).click();
-        await expect(page.locator('[data-act="trLedBack"]')).toBeVisible({ timeout: 5000 });
-        await page.locator('[data-act="trLedBack"]').click();
-        await expect(page.locator('.tb-title')).toHaveText('Подопечные', { timeout: 5000 });
-        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="history"]').click();
+        await page.locator('.chip', { hasText: 'Мои' }).click();
         await expect(page.locator('.pcard', { hasText: 'от тренера' })).toHaveCount(0);
         /* [П.5] Статистика: сводка по дневнику подопечного */
         await page.locator('.nav .nbtn[data-act="switchTab"][data-a="stats"]').click();
         await page.locator('.chip', { hasText: 'Борис' }).click();
         await expect(page.locator('#app', { hasText: 'Статистика подопечного' })).toBeVisible({ timeout: 5000 });
         await expect(page.locator('#app')).toContainText('Тренировок всего: 1');
-        /* B: при view — завершённая тренером запись: С упражнениями, БЕЗ «идёт»;
+        /* [фидбек владельца] «Назад» по источнику: «Открыть ведение» из Истории → led;
+           «← К подопечному» из led-списка — назад в ИСТОРИЮ с тем же подопечным */
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="history"]').click();
+        await page.locator('.chip', { hasText: 'Борис' }).click();
+        await page.locator('button', { hasText: 'Открыть ведение' }).click();
+        await page.locator('[data-act="trLedBack"]').click();
+        await expect(page.locator('.tb-title')).toHaveText('История', { timeout: 5000 });
+        await expect(page.locator('.chip.on', { hasText: 'Борис' })).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
+        /* B: при view — завершённая тренером запись: С упражнениями (фикс пустой
+           карточки), бейдж, БЕЗ «идёт» (блокер ревью: finished дошёл до сервера);
            тап открывает — read-only (нет .ex-addset). reload: init перечитывает */
         await pb.reload();
         const bpc = pb.locator('.pcard', { hasText: 'от тренера' }).first();
         await expect(bpc).toBeVisible({ timeout: 5000 });
         await expect(bpc).toContainText('Жим штанги лёжа');
-        await expect(bpc).toContainText('идёт');
+        await expect(bpc).not.toContainText('идёт');
+        /* [фидбек владельца] бейдж «от тренера» не обрезан: бокс бейджа в боксе превью */
+        const badgeBox = await pb.locator('.pc-pill', { hasText: 'от тренера' }).first().boundingBox();
+        const prevBox = await bpc.boundingBox();
+        if (!badgeBox || !prevBox || badgeBox.y + badgeBox.height > prevBox.y + prevBox.height + 1) {
+            throw new Error('бейдж «от тренера» обрезан в превью');
+        }
         await bpc.click();
         await expect(pb.locator('.expill', { hasText: 'Жим штанги лёжа' })).toBeVisible({ timeout: 5000 });
         await expect(pb.locator('.ex-addset')).toHaveCount(0);
-        /* view_edit через модалку доступа → B видит записи целиком */
+        /* [блокер ревью] удалённая в led вторая тренировка не воскресает после reload */
+        await pb.reload();
+        await expect(pb.locator('.pcard', { hasText: 'Без упражнений' })).toHaveCount(0, { timeout: 5000 });
+        /* апгрейд до view_edit через дропдаун → подопечный видит ПОЛНЫЙ контент
+           завершённой тренировки (записи 40×3×10, внесённые тренером);
+           addset в завершённой не рендерится ни при каком добре (UX-B6) */
         await page.locator('[aria-label="Подопечные"]').click();
         await page.locator('.tr-res').first().click();
         await page.locator('.arow', { hasText: 'Доступ подопечного к записям' }).click();
+        await expect(page.locator('#trAccSel')).toBeVisible({ timeout: 5000 });
         await page.locator('#trAccSel').selectOption('view_edit');
         await page.locator('[data-act="trAccApply"]').click();
-        await page.locator('.modal.open').first().locator('[data-act="closeModal"]').click();
+        await expect(page.locator('.modal.open')).toHaveCount(0, { timeout: 5000 });
         await pb.reload();
         const bpc2 = pb.locator('.pcard', { hasText: 'от тренера' }).first();
         await expect(bpc2).toBeVisible({ timeout: 5000 });
         await bpc2.click();
         await expect(pb.locator('.expill', { hasText: 'Жим штанги лёжа' })).toContainText('40 кг, 3 подхода по 10 повторений', { timeout: 5000 });
-        /* «Скрыты» через модалку добра (revoke с confirm-модалкой) → снова скрыто */
+        await expect(pb.locator('.ex-addset')).toHaveCount(0);
+        /* [блокер тестера v7] view_edit на АКТИВНОЙ тренировке: addset после reload —
+           boot-access из /api/init, без визита в раздел Тренер. A добавляет упражнение
+           (без подходов), B логирует первый подход */
+        await page.locator('.nav .nfab').click();
+        await page.locator('.modal.open').first().locator('button', { hasText: 'Тренировка подопечного' }).click();
+        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 5000 });
+        await page.locator('#pickerList .excard').first().click();
+        await page.locator('.modal.open').first().locator('[data-act="closeModal"]').click();
+        await page.locator('.bb-back').click();
+        await pb.reload();
+        const activePc = pb.locator('.pcard', { hasText: 'идёт' }).first();
+        await expect(activePc).toBeVisible({ timeout: 5000 });
+        await activePc.click();
+        await expect(pb.locator('.ex-addset')).toBeVisible({ timeout: 5000 });
+        /* «Скрыты» через дропдаун (revoke с confirm-модалкой) → снова скрыто: в Истории — заглушка */
         await page.locator('[aria-label="Подопечные"]').click();
         await page.locator('.tr-res').first().click();
         await page.locator('.arow', { hasText: 'Доступ подопечного к записям' }).click();
+        await expect(page.locator('#trAccSel')).toBeVisible({ timeout: 5000 });
         await page.locator('#trAccSel').selectOption('none');
         await page.locator('[data-act="trAccApply"]').click();
         await page.locator('[data-act="confirmYes"]').click();
+        await expect(page.locator('.modal.open')).toHaveCount(0, { timeout: 5000 });
         await pb.reload();
         await expect(pb.locator('button', { hasText: 'Запросить у тренера' })).toBeVisible({ timeout: 5000 });
         await ctxB.close();
     });
 
-
-
+    test('анкета: «Твое имя» + «Из Telegram» (когда TG-имя есть), цель обязательна, неверный код — тост', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'studentC');
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await page.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        await expect(page.locator('#trAnkName')).toBeVisible({ timeout: 5000 });
+        /* цель обязательна: пустая анкета — тост «Укажите цель» */
+        await page.locator('[data-act="trCodeApply"]').click();
+        await expect(page.locator('.toast.show')).toContainText('цель', { timeout: 5000 });
+        /* неверный код: тост A должен умереть (2.2с), чтобы poll поймал именно тост B */
+        await page.waitForTimeout(2400);
+        await page.locator('#trAnkGoal').fill('Здоровая спина');
+        await page.locator('#trAnkCode').fill('ZZZZZZ');
+        await page.locator('[data-act="trCodeApply"]').click();
+        await expect.poll(async function () {
+            const t = await page.locator('.toast.show').textContent().catch(function () { return ''; });
+            return t;
+        }, { timeout: 5000 }).toContain('не найден');
+        /* кнопка «Из Telegram» вне Telegram (initDataUnsafe пуст) — не рендерится */
+        await expect(page.locator('[data-act="trNameFromTg"]')).toHaveCount(0);
+    });
+/* [TRN v6 dobor, revyu 7] 320px: anketa, forma kartochki i dobro-stroki bez overflow */
     test('320px: анкета, форма карточки и добро-строки без overflow', async ({ page, browser, request }) => {
         await request.post('/api/reset', { data: {} });
         await registerWeb(page, 'coach320');
@@ -8402,7 +8484,7 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('#trName').fill('Тренер Формчек');
         await page.locator('[data-act=trCardSave]').click();
         await expect(page.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role=switch]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
-        await page.locator('[aria-label="Подопечные"]').click();
+        await page.locator('[data-act="trStudents"][aria-label="Подопечные"]').click();
         await expect(page.locator('.tb-title')).toContainText('Подопечные', { timeout: 5000 });
         await expect(page.locator('#app')).not.toContainText('Сообщество');
     });

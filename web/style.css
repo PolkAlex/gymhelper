@@ -2922,9 +2922,13 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
 .tr-sub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
 .tr-minis { display: flex; flex-wrap: wrap; gap: 5px; }
 .tr-mini {
-    font-size: 11px; padding: 2px 9px; border-radius: 999px;
+    display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 999px;
     border: 1px solid var(--nested-brd); color: var(--muted); white-space: nowrap;
+    line-height: 1.5; vertical-align: middle;
 }
+/* [фидбек владельца 15.12] бейдж «от тренера» в заголовке карточки (.t1) — рамка
+   не обрезается снизу: inline-block + свой line-height + vertical-align middle */
+.t1 .tr-mini, .wctitles .tr-mini { vertical-align: middle; line-height: 1.4; margin-left: 4px; }
 .tr-mini.acc { color: var(--accent); border-color: var(--accent); }
 .tr-self {
     display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent);

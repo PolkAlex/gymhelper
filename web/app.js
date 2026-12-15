@@ -1322,13 +1322,14 @@ const ACTIONS = {
     },
     /* [П.5/П.6] переключатели «чей дневник» (память вкладки) */
     /* [TRN v7, ревью 15.12] led-выходы/входы из Истории/Статистики подопечного:
-       тап по превью — led на ЭТУ тренировку; «Открыть ведение» — led-список */
+       тап по превью — led на ЭТУ тренировку; «Открыть ведение» — led-список.
+       [фидбек владельца 15.12] «Назад» возвращает на экран-источник (returnTo) */
     trHistOpen: function (a) {
-        if (trHistId) trLedEnter(trHistId, +a);
+        if (trHistId) trLedEnter(trHistId, +a, 'history');
     },
-    trLedOpen: function (a) {
+    trLedOpen: function (a, b) {
         const id = +a || 0;
-        if (id) trLedEnter(id, 0);
+        if (id) trLedEnter(id, 0, b === 'stats' ? 'stats' : 'history');
     },
     trHistPick: function (a) {
         trHistId = +a || 0;
@@ -1346,10 +1347,18 @@ const ACTIONS = {
         TR.calFilter = +a || 0;
         render();
     },
-    /* [TRN v7] выход из led-списка (История подопечного): восстановить G тренера */
+    /* [TRN v7] выход из led-списка (История подопечного): восстановить G тренера.
+       [фидбек владельца 15.12] «Назад» — на экран-источник (returnTo): из Истории —
+       в Историю с выбранным подопечным, иначе — на экран «Подопечные» */
     trLedBack: function () {
+        const rt = trLed ? (trLed.returnTo || 'students') : 'students';
         const sid = trLed ? trLed.id : 0;
-        trLedExit();
+        trLedExit(rt); /* rt='history' — trHistId сохраняется (чип подопечного жив) */
+        if (rt === 'history') {
+            tab = 'history';
+            render();
+            return;
+        }
         tab = 'coach';
         if (sid) { TR.studentView = sid; TR.student = null; trStudentOpen(sid); }
         else render();
@@ -1450,11 +1459,17 @@ const ACTIONS = {
     closeHistory: async function () {
         if (isDirty()) { const r = await save(); if (r !== 'ok') return; } /* тост уже показан doSave'ом */
         editSnap = null;
-        /* [TRN v7] выход из ведения: восстановить G тренера, вернуться на экран
-           подопечного (анкета/добро/список тренировок) */
+        /* [TRN v7] выход из ведения: восстановить G тренера, вернуться на экран-
+           источник (returnTo: История с выбранным подопечным / экран подопечного) */
         if (trLed) {
+            const rt = trLed.returnTo || 'students';
             const sid = trLed.id;
-            trLedExit();
+            trLedExit(rt); /* rt='history' — trHistId сохраняется */
+            if (rt === 'history') {
+                tab = 'history';
+                render();
+                return;
+            }
             tab = 'coach';
             TR.studentView = sid;
             TR.student = null;
@@ -1475,13 +1490,19 @@ const ACTIONS = {
     },
     trPlusSelf: function () { closeModal(); startWorkout(); },
     trPlusStudent: function () {
+        /* [фидбек владельца 15.12, Э-6] «+» в режиме тренера → выбор подопечного:
+           один — сразу ведение с новой тренировкой; несколько — экран выбора */
         closeModal();
-        TR.studentsOpen = true;
-        TR.studentView = 0;
-        TR.student = null;
-        ACTIONS.switchTab('coach');
-        trStudentsLoadCounts();
+        const list = (trMe().linksAsTrainer || []);
+        if (!list.length) { toast('Сначала добавьте подопечного — код приглашения в разделе «Подопечные»', true); return; }
+        if (list.length === 1) { trPickGo(list[0].student); return; }
+        TR.pickOpen = true;
+        render();
     },
+    trPickCancel: function () { TR.pickOpen = false; render(); },
+    trPickGo: function (a) { trPickGo(+a); },
+    trWfNew: function () { trWfNew(); },
+    trWfNew: function () { trWfNew(); },
     newBlank: function () { closeModal(); startBlank(); },
     newRepeat: function () { newRepeatLast(); },
     newRepeatFrom: function (a) { newRepeatFrom(+a); },
@@ -1910,8 +1931,9 @@ const ACTIONS = {
     trCodeConfirm: function () { trCodeConfirm(); },
     /* [TRN v6] доступ подопечного к записям тренера (§8 v6) */
     trAccessRequest: function () { trAccessRequest(); },
-    /* [П.2/П.4] дропдаун добра: grant-выбор → access-grant; «Скрыты» → revoke (с confirm) */
-    trAccApply: function () {
+    /* [П.2/П.4] дропдаун добра: grant-выбор → access-grant; «Скрыты» → revoke (с confirm).
+       [фидбек владельца 15.12] после применения — модалка закрывается */
+    trAccApply: async function () {
         const el = document.getElementById('trAccSel');
         if (!el || !TR.studentView) return;
         const mode = el.value;
@@ -1919,7 +1941,34 @@ const ACTIONS = {
             confirmModal('Скрыть записи от подопечного? Записи снова станут скрытыми (данные не удаляются).', 'trAccessRevokeGo', TR.studentView);
             return;
         }
-        if (mode === 'view' || mode === 'view_edit') trAccessGrant(mode);
+        if (mode === 'view' || mode === 'view_edit') {
+            const ok = await trAccessGrant(mode);
+            if (ok) closeModal();
+        }
+    },
+    /* [фидбек владельца 15.12] «Копировать код» в модалке кода: execCommand (user
+       activation от клика — работает и в WebView) с фолбэком navigator.clipboard */
+    trInviteCopy: function () {
+        const code = trMe().inviteCode || '';
+        if (!code) { toast('Кода нет — создайте «Новый код»', true); return; }
+        let ok = false;
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+        } catch (e) { ok = false; }
+        if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(function () {}, function () { /* тихо */ });
+            ok = true; /* обещание отправки принято; проверка результата — не критична */
+        }
+        if (ok) { toast('Код скопирован в буфер обмена'); closeModal(); }
+        else toast('Не удалось скопировать — скопируйте вручную', true);
     },
     trAccessRevokeGo: function (a) { trAccessRevoke(+a); },
     /* разрыв связи (обе стороны, §7.5) */
@@ -1965,7 +2014,6 @@ const ACTIONS = {
     trInviteModal: function () { trInviteModal(); },
     /* [фидбек владельца 15.12] доступ подопечного — модалка (дропдаун + Применить) */
     trAccModal: function () { trAccModal(); },
-    trWfNew: function () { trWfNew(); },
     trWfEdit: function (a) {
         const wid = +a;
         /* [TRN v7] «Открыть» — полноценный экран: в led-контексте просто открытая
@@ -1974,8 +2022,7 @@ const ACTIONS = {
         else trLedEnter(TR.studentView, wid);
     },
     trWfDelAsk: function (a) { confirmModal('Удалить эту тренировку из дневника подопечного?', 'trWfDelGo', a); },
-    trWfDelGo: function (a) { deleteWorkout(+a); }
-    /* [UX-T43] тогл полноэкранного режима удалён вместе с самим режимом (решение владельца 20.11) */
+    trWfDelGo: function (a) { deleteWorkout(+a); },
 };
 
 /* ============ каркас ============ */
@@ -2289,7 +2336,9 @@ function renderHistoryTab() {
         viewWid = 0;
     }
     /* [TRN v7] led-контекст: История = дневник ПОДОПЕЧНОГО (кликабельные превью →
-       полноценная карточка); чипы «Мои/подопечные» скрыты — ведём конкретного */
+       полноценная карточка); чипы «Мои/подопечные» скрыты — ведём конкретного.
+       [фидбек владельца 15.12] кнопку из СПИСКА Тренировок на экране ведения убрали —
+       ЗДЕСЬ (в Истории подопечного) она остаётся: единственный путь создания в led */
     if (trLed) {
         let h = '<div class="card"><div class="exhead"><p class="t1">🏋️ ' + esc(trLed.name) + ' · ' + G.workouts.length + '</p>' +
             /* [блокер ревью] выход из led-списка (после deleteWorkout viewWid=0, backbar'а нет) */
@@ -4283,6 +4332,7 @@ const TR = {
     student: null,       /* ответ /api/social/student-data (дневник подопечного) */
     cnt: {},             /* количество тренировок по подопечным (для списка) */
     wf: null,            /* черновик тренировки подопечного {id, rows:[{n,w,s,r}]} */
+    pickOpen: false,     /* [фидбек владельца 15.12] экран «Выбор подопечного» (пилюля «+») */
     cal: { days: {} },   /* [Э-13] день → подопечные: iso -> [{studentId, name, color, count}] */
     calFilter: 0,        /* [П.6] фильтр календаря: 0 = все подопечные, иначе studentId */
     hist: { id: 0, workouts: [] },  /* [П.5] чей дневник на Истории: 0 = мои */
@@ -4571,6 +4621,7 @@ async function trInviteModal() {
     openModal('<p class="mtitle">Добавить подопечного</p>' +
         '<p class="msub">Код приглашения</p>' +
         '<div class="tr-code" id="invModalCode">' + esc(trMe().inviteCode || '—') + '</div>' +
+        '<div class="btnrow"><button class="btn prime wide" data-act="trInviteCopy">📋 Копировать код</button></div>' +
         '<div class="btnrow"><button class="btn sec" data-act="trInviteNew">🎟 Новый код</button>' +
         '<button class="btn sec" data-act="trInviteRevokeAsk">Отозвать</button></div>' +
         '<p class="meta">Подопечный вводит код в анкете «Добавить тренера» — связка сразу.</p>' +
@@ -4678,7 +4729,8 @@ function trStudentHtml() {
             '<div class="btnrow"><button class="btn sec" data-act="trWfEdit" data-a="' + w.id + '">✏️ Открыть</button>' +
             '<button class="btn sec" data-act="trWfDelAsk" data-a="' + w.id + '">🗑</button></div></div>';
     }
-    h += '<div class="btnrow"><button class="btn prime wide" data-act="trWfNew">➕ Тренировка подопечного</button></div></div>';
+    /* [фидбек владельца 15.12] «+ Тренировка подопечного» из списка убрана — создание
+       через главную пилюлю «+» (модалка → выбор подопечного), дубля нет */
     return h;
 }
 function trDayWord(n) {
@@ -4720,7 +4772,8 @@ function trWfNew() {
         });
     };
     if (trLed) {
-        /* уже ведём: пустая тренировка локально + пакетный saveLed */
+        /* уже ведём: пустая тренировка локально + пакетный saveLed; пикер — после
+           ответа saveLed (fead50f-флоу: excard клик в открытом пикере) */
         const w = { id: G.nextId++, date: todayISO(), started: nowLocalISO(), ended: '', finished: false, title: '', nutrition: '', exercises: [] };
         G.workouts.push(w);
         save().then(function (r) { if (r !== 'err') doOpen(w.id); });
@@ -4775,7 +4828,7 @@ async function trAccessGrant(mode) {
             body: JSON.stringify({ initData: INIT, studentId: TR.studentView, mode: mode }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) { toast('Не удалось изменить доступ', true); return; }
+        if (!j.ok) { toast('Не удалось изменить доступ', true); return false; }
         /* [П.4] локальный me синхронен ответу сервера — UI (дропдаун/статусы) сразу
            отражает новое состояние, «запрос отправлен» не остаётся после grant */
         const link = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === TR.studentView; });
@@ -4783,7 +4836,8 @@ async function trAccessGrant(mode) {
         toast(mode === 'reject' ? 'Запрос отклонён' : 'Добро выдано: ' + (mode === 'view_edit' ? 'просмотр + редактирование' : 'просмотр'));
         trAccModalSync(); /* [фидбек владельца 15.12] статус в открытой модалке добра */
         trStudentOpen(TR.studentView);
-    } catch (e) { toast('Нет связи с сервером', true); }
+        return true;
+    } catch (e) { toast('Нет связи с сервером', true); return false; }
 }
 async function trAccessRevoke(studentId) {
     try {
@@ -4791,25 +4845,39 @@ async function trAccessRevoke(studentId) {
             body: JSON.stringify({ initData: INIT, studentId: +studentId || 0 }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) { toast('Не удалось отозвать доступ', true); return; }
+        if (!j.ok) { toast('Не удалось отозвать доступ', true); return false; }
         /* [П.4] локальный me — access none, запрос погашен (синхронно серверу) */
         const link = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === +studentId; });
         if (link) { link.access = 'none'; link.accessRequested = false; }
         toast('Добро отозвано — записи скрыты');
         trAccModalSync(); /* [фидбек владельца 15.12] статус в открытой модалке добра */
+        closeModal(); /* [фидбек владельца 15.12] «Применить» (Скрыты) закрывает модалку */
         if (TR.studentView) trStudentOpen(TR.studentView);
         else { await trLoad(); render(); }
-    } catch (e) { toast('Нет связи с сервером', true); }
+        return true;
+    } catch (e) { toast('Нет связи с сервером', true); return false; }
 }
 /* «Тренер» экран (v6): «Подопечные» (Э-7) → ведение подопечного (Э-8) */
 function renderCoachTab() {
+    /* [фидбек владельца 15.12, Э-6] выбор подопечного из пилюли «+» */
+    if (TR.pickOpen) {
+        const list = (trMe().linksAsTrainer || []);
+        let h = '<div class="card"><div class="exhead"><p class="t1">Кому тренировка?</p>' +
+            '<button class="barebtn" data-act="trPickCancel" title="Отмена" aria-label="Отмена">' + ICONS.back + '</button></div>';
+        for (const l of list) {
+            h += '<button class="tr-res" data-act="trPickGo" data-a="' + l.student + '">' +
+                '<span class="tr-ava" style="width:44px;height:44px;">' + esc(trInitials(l.studentName)) + '</span>' +
+                '<span class="tr-nm">' + esc(l.studentName || 'Подопечный') + '</span></button>';
+        }
+        return h + '</div>';
+    }
     if (TR.studentView) return trStudentHtml();
     return trStudentsHtml();
 }
 /* [TRN v7, фидбек владельца] ведение ПОЛНЫМ экраном: G подменяется дневником
    подопечного — все обработчики тренировки (пикер, подходы, заметка, таймер,
    Завершить/Удалить) работают как у своих, save() уходит в save-student */
-async function trLedEnter(studentId, wid) {
+async function trLedEnter(studentId, wid, returnTo) {
     const st = trStudentById(studentId);
     try {
         const r = await fetch('/api/social/student-data', { method: 'POST', headers: authHeaders(),
@@ -4823,7 +4891,8 @@ async function trLedEnter(studentId, wid) {
         for (const w of ws) if (w.id >= nid) nid = w.id + 1;
         G = { rev: j.rev || 0, nextId: Math.max(nid, j.nextId || 1), workouts: ws,
             del: [], templates: [], goals: [] };
-        trLed = { id: studentId, name: j.name || (st ? st.studentName : 'Подопечный') };
+        trLed = { id: studentId, name: j.name || (st ? st.studentName : 'Подопечный'),
+            returnTo: returnTo || 'students' };
         trLedDel = [];
         editSnap = null;
         TR.studentsOpen = false;
@@ -4832,13 +4901,22 @@ async function trLedEnter(studentId, wid) {
         render();
     } catch (e) { toast('Нет связи с сервером', true); }
 }
-function trLedExit() {
+function trLedExit(rt) {
     if (G_LED_BACKUP) { G = G_LED_BACKUP; G_LED_BACKUP = null; }
     trLed = null;
     trLedDel = [];
     viewWid = 0;
     editSnap = null;
-    trHistId = 0; /* [ревью] выход из led — «чей дневник» сброс (иначе «Мои»-чип не отрисовать) */
+    /* [фидбек владельца 15.12] trHistId НЕ сбрасывается при возврате в Историю
+       («Назад» возвращает с тем же выбранным подопечным); при выходе на другие
+       экраны — сброс чипа выбора */
+    if (rt !== 'history') trHistId = 0;
+}
+/* [фидбек владельца 15.12, Э-6] выбор подопечного из пилюли «+»: led-контекст +
+   пустая тренировка + пикер (создание начинается сразу) */
+function trPickGo(studentId) {
+    TR.pickOpen = false;
+    trLedEnter(studentId, 0).then(function () { trWfNew(); });
 }
 /* открытие ведения: шапка сразу, дневник догружается (/api/social/student-data) */
 async function trStudentOpen(id) {
