@@ -1564,6 +1564,10 @@ public final class WebServer {
         resp.put("health", link.studentHealth);
         resp.put("access", link.access);
         resp.put("workoutCount", g.workouts.size());
+        /* [TRN v7 полноценный экран] led-контексту тренера нужны nextId/rev — тот же
+           дневник-объект, что и /api/init (создание тренировки ведением идёт id-через-nextId) */
+        resp.put("nextId", g.nextId);
+        resp.put("rev", g.rev);
         /* сериализация тренировок — через GymData (общий JSON-формат с /api/save) */
         GymData outAll = new GymData();
         outAll.workouts.addAll(g.workouts);
@@ -1592,32 +1596,65 @@ public final class WebServer {
             sendJson(ex, 200, Map.of("ok", true, "rev", g.rev));
             return;
         }
+        /* [TRN v7 полноценный экран] пакетный путь ведения: workouts[] + deleteIds[] —
+           тренер в led-контексте сохраняет весь дневник подопечного разом (merge по
+           тем же правилам prev-ветки ниже). Старые поля workout/deleteId сохранены —
+           обратная совместимость клиентов */
+        java.util.List<Object> bulk = Json.list(body.get("workouts"));
+        java.util.List<Object> delIds = Json.list(body.get("deleteIds"));
+        if (bulk != null || delIds != null) {
+            if (bulk != null) {
+                for (Object o : bulk) {
+                    Map<String, Object> wj = Json.map(o);
+                    if (wj == null) continue;
+                    mergeStudentWorkout(g, wj);
+                }
+            }
+            if (delIds != null) {
+                for (Object o : delIds) {
+                    long did = Json.lng(o);
+                    if (did > 0) g.workouts.removeIf(w -> w.id == did);
+                }
+            }
+            g.rev++;
+            storage.save(studentId, g);
+            sendJson(ex, 200, Map.of("ok", true, "rev", g.rev));
+            return;
+        }
         Map<String, Object> wj = Json.map(body.get("workout"));
         if (wj == null) {
             sendJson(ex, 400, Map.of("ok", false));
             return;
         }
-        /* парсинг/сериализация тренировки — через GymData (один формат ключей с /api/save) */
+        mergeStudentWorkout(g, wj);
+        g.rev++;
+        storage.save(studentId, g);
+        /* ответ: та же тренировка в общем JSON-формате (клиент обновляет карточку) */
+        Workout merged = g.workouts.stream().filter(x -> x.id == Json.lng(Json.map(body.get("workout")).get("id")))
+            .findFirst().orElse(null);
+        GymData out = new GymData();
+        if (merged != null) out.workouts.add(merged);
+        java.util.List<Object> wl = (java.util.List<Object>) Json.map(out.toJson()).get("workouts");
+        sendJson(ex, 200, Map.of("ok", true, "rev", g.rev, "workout", wl == null || wl.isEmpty() ? Map.of() : wl.get(0)));
+    }
+
+    /* [TRN v7] merge одной тренировки в дневник подопечного (общая логика одиночного и
+       пакетного путей): author server-owned (новой — «trainer», существующей — prev.author
+       не флипается); служебные поля, которые клиент ведения не редактирует, — из prev */
+    private void mergeStudentWorkout(GymData g, Map<String, Object> wj) {
         Map<String, Object> wrapIn = new LinkedHashMap<>();
         wrapIn.put("workouts", java.util.List.of(wj));
         GymData incoming = GymData.fromJson(wrapIn);
-        if (incoming.workouts.isEmpty()) {
-            sendJson(ex, 400, Map.of("ok", false));
-            return;
-        }
+        if (incoming.workouts.isEmpty()) return;
         Workout w = incoming.workouts.get(0);
         if (w.title == null) w.title = "";
         if (w.nutrition == null) w.nutrition = "";
-        /* author (ревью v6): авторство server-owned; у НОВОЙ тренировки — «trainer»,
-           при правке СУЩЕСТВУЮЩЕЙ сохраняем прежнее как есть (тренер правит запись
-           подопечного — авторство не появляется, свою — не теряет) */
         Workout prev = g.workouts.stream().filter(x -> x.id == w.id).findFirst().orElse(null);
         if (prev != null) w.author = prev.author;
         else w.author = "trainer";
         if (w.date == null || w.date.isEmpty()) w.date = java.time.LocalDate.now().toString();
         if (w.startedAt == null || w.startedAt.isEmpty()) w.startedAt = java.time.LocalDateTime.now().toString();
         if (prev != null) {
-            /* сохраняем служебные поля, которые клиент тренера не редактирует */
             if (w.endedAt == null || w.endedAt.isEmpty()) w.endedAt = prev.endedAt;
             if (w.finished) w.finished = prev.finished;
             if ((w.nutrition == null || w.nutrition.isEmpty()) && prev.nutrition != null) w.nutrition = prev.nutrition;
@@ -1629,13 +1666,6 @@ public final class WebServer {
             if (w.id >= g.nextId) g.nextId = w.id + 1;
             g.workouts.add(w);
         }
-        g.rev++;
-        storage.save(studentId, g);
-        /* ответ: та же тренировка в общем JSON-формате (клиент обновляет карточку) */
-        GymData out = new GymData();
-        out.workouts.add(w);
-        java.util.List<Object> wl = (java.util.List<Object>) Json.map(out.toJson()).get("workouts");
-        sendJson(ex, 200, Map.of("ok", true, "rev", g.rev, "workout", wl == null || wl.isEmpty() ? Map.of() : wl.get(0)));
     }
 
     /* уведомление пользователю соцслоя (§14.2 v6). Работает для Telegram-участников

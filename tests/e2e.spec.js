@@ -8219,15 +8219,23 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         /* [П.4] после grant «Отклонить» нет — дропдаун смены режима + «Скрыты» */
         await expect(page.locator('button', { hasText: 'Отклонить' })).toHaveCount(0);
         await expect(page.locator('#trAccSel')).toHaveValue('view', { timeout: 5000 });
-        /* A: на экране ведения создаёт тренировку подопечного (author="trainer") */
+        /* [TRN v7, фидбек владельца] A создаёт тренировку подопечного — ПОЛНОЦЕННЫЙ
+           экран (led-контекст): пустая тренировка → пикер упражнения → модалка подхода */
         await page.locator('button', { hasText: 'Тренировка подопечного' }).click();
-        const wf = page.locator('.modal.open');
-        await wf.locator('select').first().selectOption({ index: 1 });
-        await wf.locator('input[placeholder="кг"]').first().fill('40');
-        await wf.locator('input[placeholder="подх"]').first().fill('3');
-        await wf.locator('input[placeholder="повт"]').first().fill('10');
-        await wf.locator('[data-act="trWfSave"]').click();
-        await expect(wf).not.toBeVisible({ timeout: 5000 });
+        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 5000 });
+        await page.locator('#pickerList .excard').first().click();
+        /* pickCatEx сразу открывает модалку записи (стандартный флоу) — заполняем */
+        await expect(page.locator('.meta', { hasText: 'Ведение подопечного: Борис' })).toBeVisible({ timeout: 5000 });
+        await page.locator('#mWeight').fill('40');
+        await page.locator('#mSets').fill('3');
+        await page.locator('#mReps').fill('10');
+        await page.locator('[data-act="saveEntry"]').click();
+        await expect(page.locator('.entry').first()).toContainText('40', { timeout: 5000 });
+        /* «← Назад» — выход из ведения на экран подопечного (автосейв save-student);
+           список: тренировка «от тренера» с упражнениями (фикс пустой карточки) */
+        await page.locator('.bb-back').click();
+        await expect(page.locator('.expill', { hasText: 'от тренера' }).first()).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.expill').first()).toContainText('Жим штанги лёжа');
         /* [Э-13 v6] календарь тренера: день с тренировкой подопечного — маркер (цветная
            точка) + тап → панель «🧑‍🏫 Подопечные» с именем и кол-вом. Дефолтный вид —
            «Неделя» (UX-I17), маркеры в месячной сетке — переключаем видом */
@@ -8261,11 +8269,15 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('.chip', { hasText: 'Борис' }).click();
         await expect(page.locator('#app', { hasText: 'Статистика подопечного' })).toBeVisible({ timeout: 5000 });
         await expect(page.locator('#app')).toContainText('Тренировок всего: 1');
-        /* B: при view — запись видна, бейдж «от тренера»; карточка read-only (нет .ex-addset).
+        /* B: при view — запись видна С УПРАЖНЕНИЯМИ (фикс пустой карточки), бейдж «от
+           тренера», «идёт» (активная); тап открывает — read-only (нет .ex-addset).
            reload: init перечитывает дневник (тренировку создал тренер уже после init B) */
         await pb.reload();
-        await expect(pb.locator('.pcard', { hasText: 'от тренера' })).toBeVisible({ timeout: 5000 });
-        await pb.locator('.pcard', { hasText: 'от тренера' }).first().click();
+        const bpc = pb.locator('.pcard', { hasText: 'от тренера' }).first();
+        await expect(bpc).toBeVisible({ timeout: 5000 });
+        await expect(bpc).toContainText('Жим штанги лёжа');
+        await bpc.click();
+        await expect(pb.locator('.expill', { hasText: 'Жим штанги лёжа' })).toBeVisible({ timeout: 5000 });
         await expect(pb.locator('.ex-addset')).toHaveCount(0);
         /* апгрейд до view_edit через дропдаун → подопечный может добавлять подходы.
            [блокер тестера, фикс v7] reload БЕЗ визита в раздел Тренер: access приходит

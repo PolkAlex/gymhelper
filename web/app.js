@@ -30,6 +30,10 @@ let calOpen = false;
 /* [П.5] «чей дневник» на Истории/Статистике: 0 = свои, иначе studentId (память вкладки) */
 let trHistId = 0;
 let trStatsId = 0;
+/* [TRN v7, фидбек владельца] ведение подопечного ПОЛНЫМ экраном тренировки:
+   G подменяется дневником подопечного (backup тренерского), save() уходит в
+   save-student (workouts[] + deleteIds[]), выход — восстановление G */
+let G_LED_BACKUP = null;
 let CAL = { view: 'week', date: '', panel: false };
 /* [ANA-S2]/[ANA-T8] пикер периода «Статистики» (docs/spec-ana-t7-periods.md §2): память
    сессии, НЕ localStorage и НЕ GymData (§2.3 — «прикидка на взгляд», после переоткрытия
@@ -567,11 +571,45 @@ function calcWorkoutKcal(p, w) {
 
 /* ============ сохранение (очередь) ============ */
 let __saveChain = Promise.resolve();
+/* [TRN v7] ведение подопечного: id/name активного led-контекста + томстоуны удаления */
+let trLed = null;          /* {id, name} | null */
+let trLedDel = [];
 let __saveBusy = false;
 function save() {
-    const run = __saveChain.then(function () { return doSave(); });
+    /* [TRN v7] led-контекст: сохранение идёт в дневник подопечного (save-student) */
+    const run = __saveChain.then(function () { return trLed ? doSaveLed() : doSave(); });
     __saveChain = run.catch(function () { });
     return run;
+}
+/* [TRN v7] пакетное сохранение дневника подопечного (работы ведения):
+   workouts[] целиком (merge по prev-правилам сервера) + deleteIds томстоуны */
+async function doSaveLed() {
+    __saveBusy = true;
+    try {
+        const r = await fetch('/api/social/save-student', {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: trLed.id,
+                workouts: G.workouts, deleteIds: trLedDel })
+        });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (authGuard(r.status)) return 'gone';
+        if (j.ok && typeof j.rev === 'number') {
+            trLedDel = [];
+            G.rev = j.rev;
+            return 'ok';
+        }
+        console.error('save-student failed', r.status);
+        toast('Ошибка сохранения: сервер ответил ' + r.status, true);
+        return 'err';
+    } catch (e) {
+        console.error('save-student failed', e);
+        toast('Ошибка сохранения: нет связи с сервером', true);
+        return 'err';
+    } finally {
+        __saveBusy = false;
+    }
 }
 async function doSave() {
     __saveBusy = true;
@@ -1395,6 +1433,17 @@ const ACTIONS = {
     closeHistory: async function () {
         if (isDirty()) { const r = await save(); if (r !== 'ok') return; } /* тост уже показан doSave'ом */
         editSnap = null;
+        /* [TRN v7] выход из ведения: восстановить G тренера, вернуться на экран
+           подопечного (анкета/добро/список тренировок) */
+        if (trLed) {
+            const sid = trLed.id;
+            trLedExit();
+            tab = 'coach';
+            TR.studentView = sid;
+            TR.student = null;
+            trStudentOpen(sid); /* перечитать дневник подопечного */
+            return;
+        }
         viewWid = 0;
         navPop('workout'); /* [UX-T42] */
         render();
@@ -1885,12 +1934,15 @@ const ACTIONS = {
     trInviteNew: function () { trInviteAction('create'); },
     trInviteRevoke: function () { trInviteAction('revoke'); },
     trWfNew: function () { trWfNew(); },
-    trWfEdit: function (a) { trWfEdit(+a); },
-    trWfAddRow: function () { TR.wf.rows.push({ n: '', w: '', s: '', r: '' }); trWfModal(); },
-    trWfDelRow: function (a) { TR.wf.rows.splice(+a, 1); if (!TR.wf.rows.length) TR.wf.rows.push({ n: '', w: '', s: '', r: '' }); trWfModal(); },
-    trWfSave: function () { trWfSave(); },
+    trWfEdit: function (a) {
+        const wid = +a;
+        /* [TRN v7] «Открыть» — полноценный экран: в led-контексте просто открытая
+           карточка; вне ведения — вход в led-контекст с этой тренировкой */
+        if (trLed) openHistory(wid);
+        else trLedEnter(TR.studentView, wid);
+    },
     trWfDelAsk: function (a) { confirmModal('Удалить эту тренировку из дневника подопечного?', 'trWfDelGo', a); },
-    trWfDelGo: function (a) { trWfDelete(+a); }
+    trWfDelGo: function (a) { deleteWorkout(+a); }
     /* [UX-T43] тогл полноэкранного режима удалён вместе с самим режимом (решение владельца 20.11) */
 };
 
@@ -1930,8 +1982,9 @@ function render() {
         [UX-T23] у завершённой из истории — свой backbar: 🗑 Удалить c confirm /
         ↻ Повторить (newRepeatFrom, НЕ prime) / ← Назад (автосейв-выход) */
     const bw = (!settingsOpen && tab === 'history' && viewWid) ? findW(viewWid) : null;
-    /* [TRN v6] подопечный не удаляет тренировку «от тренера» (ведение — у тренера) */
-    const bwDel = !(bw && bw.author === 'trainer');
+    /* [TRN v7] led-контекст: тренер ведёт всё (решение 13.12) — «Удалить» доступна
+       и для тренировки «от тренера» */
+    const bwDel = !bw || !!trLed || !(bw.author === 'trainer');
     if (bw && !bw.finished) {
         h += '<div class="backbar"><div class="ab-row">' +
             (bwDel ? '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' : '') +
@@ -2075,11 +2128,14 @@ function topbarHtml() {
     /* [UX-S6] кнопка календаря — на ВСЕХ вкладках без открытой карточки (ред. 5 —
        «как и настройки»; Настройки/календарь отсечены выше); календарь СЛЕВА,
        шестерёнка справа — пара [ 📅 ][ ⚙ ] всегда в одном месте [§3.2] */
-    const calBtn = !viewWid ?
+    /* [TRN v7] led-контекст: топбар-кнопки календаря/«Подопечные» скрыты — дневник
+       подопечного не должен пересекаться с календарём/списком тренера */
+    const inLed = !!trLed;
+    const calBtn = (!viewWid && !inLed) ?
         '<button class="tb-user" data-act="openCal" title="Календарь" aria-label="Календарь">' + ICONS.calendar + '</button>' : '';
     /* [TRN v6 §9.4] кнопка «Подопечные» вверху (перед календарём) — только в режиме
        тренера: список подопечных, тап — ведение */
-    const stBtn = (trModeOn() && !viewWid) ?
+    const stBtn = (trModeOn() && !viewWid && !inLed) ?
         '<button class="tb-user" data-act="trStudents" title="Подопечные" aria-label="Подопечные">👥</button>' : '';
     /* [ONB-T4] пара [ 📅 ][ ⚙ ] обёрнута в .tbpair (носитель подсветки, ред. 5);
        на шаге 3 topbar поднят (tut-lift), чтобы затемнение накрыло нижнюю панель */
@@ -2192,6 +2248,21 @@ function previewCard(w, ro) {
 
 /* ---------- история и карточка ---------- */
 function renderHistoryTab() {
+    /* [TRN v7] открытая карточка (led или свои) — приоритет над всеми списками */
+    if (viewWid) {
+        const w0 = findW(viewWid);
+        if (w0) return (trLed ? '' : trWhoseChipsHtml(trHistId, 'trHistPick')) + workoutCard(w0);
+        viewWid = 0;
+    }
+    /* [TRN v7] led-контекст: История = дневник ПОДОПЕЧНОГО (кликабельные превью →
+       полноценная карточка); чипы «Мои/подопечные» скрыты — ведём конкретного */
+    if (trLed) {
+        let h = '<div class="card"><p class="t1">🏋️ ' + esc(trLed.name) + ' · ' + G.workouts.length + '</p>' +
+            '<div class="btnrow"><button class="btn prime wide" data-act="trWfNew">➕ Тренировка подопечного</button></div>';
+        const ws = G.workouts.slice().reverse();
+        for (const w of ws) h += previewCard(w);
+        return h + '</div>';
+    }
     /* [П.5] тренер: переключатель «чей дневник»; подопечный — его тренировки
        read-only (списком), редактирование — через «Открыть ведение» (save-student) */
     const chips = trWhoseChipsHtml(trHistId, 'trHistPick');
@@ -3005,6 +3076,8 @@ function workoutCard(w) {
     /* [ONB-T4] шаг 2: карточка поднята (tut-lift), чтобы затемнение спотлайта
        накрыло шапку и нижнюю панель (ред. 5) */
     let h = '<div class="card' + (tutOpen && tutStep === 1 ? ' tut-lift' : '') + '" id="w' + w.id + '">';
+    /* [TRN v7] led-контекст: маркер ведения в шапке карточки */
+    if (trLed) h += '<p class="meta">🧑‍🏫 Ведение подопечного: ' + esc(trLed.name) + '</p>';
     /* [UX-T8]: у завершённых «Повторить» переехала в шапку круглой иконкой;
        [UX-T18]: «💾 В шаблоны» из шапки убрана (сохранение шаблона — только в боте);
        [UX-T20]: иконка времени суток из заголовка убрана;
@@ -3091,7 +3164,8 @@ function workoutCard(w) {
        после «➕ Добавить упражнение»/«📤 Поделиться», до details; те же точки у обеих.
        Автосейв — тихий (note-блок ниже, §3 спеки); value через esc — textarea безопасна */
     h += '<textarea class="notefield" rows="1" maxlength="1000" placeholder="Добавить заметку" data-wid="' + w.id + '">' + esc(w.note || '') + '</textarea>';
-    if (G.profile && G.profile.weight > 0 && exs.length) {
+    if (!trLed && G.profile && G.profile.weight > 0 && exs.length) {
+        /* [TRN v7] в led-контексте ккал скрыты: считаются по профилю ТРЕНЕРА, а не подопечного */
         h += '<details><summary>🔥 Ккал по упражнениям <span class="wip">(в разработке)</span></summary>' + kcalBreakdown(w) + '</details>';
     }
     /* [UX-T59 #429] «📈 Прогресс (в разработке)» удалён из карточки ЦЕЛИКОМ:
@@ -4556,8 +4630,9 @@ function trStudentHtml() {
         const first = (w.exercises && w.exercises[0]) ? w.exercises[0].name : '—';
         h += '<div class="expill"><div class="exhead">' +
             '<span class="exname">' + esc(trDateRu(w.date)) + ' · ' + esc(first) +
-            (w.author === 'trainer' ? ' <span class="tr-mini acc">от тренера</span>' : '') + '</span></div>' +
-            '<div class="btnrow"><button class="btn sec" data-act="trWfEdit" data-a="' + w.id + '">✏️ Редактировать</button>' +
+            (w.author === 'trainer' ? ' <span class="tr-mini acc">от тренера</span>' : '') +
+            (w.finished ? '' : ' <span class="tr-mini">идёт</span>') + '</span></div>' +
+            '<div class="btnrow"><button class="btn sec" data-act="trWfEdit" data-a="' + w.id + '">✏️ Открыть</button>' +
             '<button class="btn sec" data-act="trWfDelAsk" data-a="' + w.id + '">🗑</button></div></div>';
     }
     h += '<div class="btnrow"><button class="btn prime wide" data-act="trWfNew">➕ Тренировка подопечного</button></div></div>';
@@ -4569,10 +4644,6 @@ function trDayWord(n) {
     if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'тренировки';
     return 'тренировок';
 }
-function trStudentName() {
-    const d = TR.student;
-    return d ? d.name : 'Подопечный';
-}
 /* пилюля «+» в режиме тренера (§9.4, Э-5): «Тренируюсь сам» / «Тренировка подопечного»;
    без тогла модалки нет — сразу флоу своего дневника (гейт в ACTIONS.startWorkout) */
 function trPlusModal() {
@@ -4581,87 +4652,43 @@ function trPlusModal() {
         '<button class="btn sec wide" data-act="trPlusStudent">🧑‍🏫 Тренировка подопечного</button>' +
         '<button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
 }
-/* компакт-создатель тренировки подопечного (§9.1): упражнение + вес/подх/повт; id — дополнение */
+/* [TRN v7, фидбек владельца] «Тренировка подопечного» = ПОЛНОЦЕННЫЙ экран тренировки
+   (не упрощённая модалка): пустая тренировка в дневнике подопечного → led-контекст
+   → тот же флоу, что у своих (пикер, подходы, заметка, таймер, Завершить) */
 function trWfNew() {
-    TR.wf = { id: 0, rows: [{ n: '', w: '', s: '', r: '' }] };
-    trWfModal();
-}
-function trWfEdit(id) {
-    const w = ((TR.student && TR.student.workouts) || []).find(function (x) { return x.id === id; });
-    if (!w) return;
-    TR.wf = { id: id, rows: (w.exercises || []).map(function (e) {
-        const s0 = (e.sets && e.sets[0]) || {};
-        return { n: e.name, w: s0.w || '', s: s0.s != null ? String(s0.s) : '', r: s0.r || '' };
-    }) };
-    if (!TR.wf.rows.length) TR.wf.rows.push({ n: '', w: '', s: '', r: '' });
-    trWfModal();
-}
-function trWfModal() {
-    const names = CATALOG.map(function (c) { return c.n; });
-    const uniq = names.filter(function (n, i) { return names.indexOf(n) === i; });
-    let rows = '';
-    TR.wf.rows.forEach(function (r, i) {
-        let opts = '<option value="">— упражнение —</option>';
-        for (const n of uniq) {
-            opts += '<option value="' + escAttr(n) + '"' + (n === r.n ? ' selected' : '') + '>' + esc(n) + '</option>';
-        }
-        rows += '<div class="prow" style="flex-wrap:wrap;gap:6px;margin-top:6px;">' +
-            '<div class="pf" style="flex:3 1 150px;"><select id="trWfN' + i + '">' + opts + '</select></div>' +
-            '<div class="pf" style="flex:1 1 56px;"><input id="trWfW' + i + '" placeholder="кг" inputmode="decimal" value="' + escAttr(r.w) + '"></div>' +
-            '<div class="pf" style="flex:1 1 52px;"><input id="trWfS' + i + '" placeholder="подх" inputmode="numeric" value="' + escAttr(r.s) + '"></div>' +
-            '<div class="pf" style="flex:1 1 60px;"><input id="trWfR' + i + '" placeholder="повт" value="' + escAttr(r.r) + '"></div>' +
-            '<button class="barebtn trash-bare" data-act="trWfDelRow" data-a="' + i + '" title="Убрать упражнение">' + ICONS.trash + '</button></div>';
-    });
-    openModal('<p class="mtitle">Тренировка подопечного</p>' +
-        '<p class="msub">' + esc(trStudentName()) + (TR.wf.id ? ' · дополнение' : '') + '</p>' +
-        rows +
-        '<button class="btn sec wide" data-act="trWfAddRow">➕ Упражнение</button>' +
-        '<div class="btnrow"><button class="btn prime wide" data-act="trWfSave">💾 Сохранить тренировку</button>' +
-        '<button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
-}
-async function trWfSave() {
-    if (!TR.studentView || !TR.wf) return;
-    const rows = [];
-    for (let i = 0; i < TR.wf.rows.length; i++) {
-        const v = function (sfx) { const el = document.getElementById('trWf' + sfx + i); return el ? el.value.trim() : ''; };
-        const name = v('N'), w = v('W'), s = parseInt(v('S'), 10), r = v('R');
-        if (!name && !w && !s && !r) continue; /* пустая строка — пропускаем */
-        if (!name) { toast('Строка ' + (i + 1) + ': выберите упражнение', true); return; }
-        if (!(s >= 1 && s <= 30)) { toast('Строка ' + (i + 1) + ': подходы — число от 1 до 30', true); return; }
-        if (w && (w.length > 25 || !/^[\d.,\-\s]+$/.test(w) || !/\d/.test(w))) {
-            toast('Строка ' + (i + 1) + ': вес — число или диапазон', true);
+    const sid = trLed ? trLed.id : TR.studentView;
+    if (!sid) return;
+    const doOpen = function (wid) {
+        if (trLed && trLed.id === sid) {
+            viewWid = wid;
+            editSnap = JSON.stringify(G);
+            tab = 'history';
+            render();
+            /* led-G без «Любимых» — дефолт пикера «Все» (fav-фильтр у тренера пуст) */
+            PICKER = { wid: wid, section: 'all', cat: null, q: '' };
+            renderPickerModal();
             return;
         }
-        if (r.length > 15) { toast('Строка ' + (i + 1) + ': повторения слишком длинные', true); return; }
-        rows.push({ name: name, sets: [{ w: w && +w !== 0 ? w.replace(/[.,;]+$/, '') : '', s: s, r: r, t: nowLocalISO() }] });
+        trLedEnter(sid, wid).then(function () {
+            PICKER = { wid: wid, section: 'all', cat: null, q: '' };
+            renderPickerModal();
+        });
+    };
+    if (trLed) {
+        /* уже ведём: пустая тренировка локально + пакетный saveLed */
+        const w = { id: G.nextId++, date: todayISO(), started: nowLocalISO(), ended: '', finished: false, title: '', nutrition: '', exercises: [] };
+        G.workouts.push(w);
+        save().then(function (r) { if (r !== 'err') doOpen(w.id); });
+        return;
     }
-    if (!rows.length) { toast('Добавьте хотя бы одно упражнение', true); return; }
-    const sid = TR.studentView;
-    try {
-        const r = await fetch('/api/social/save-student', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, studentId: sid, workout: { id: TR.wf.id, exercises: rows } }) });
-        let j = {};
-        try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) {
-            if (j.reason === 'nolink') toast('Связь с подопечным разорвана', true);
-            else toast('Не удалось сохранить тренировку', true);
-            return;
-        }
-        closeModal();
-        toast('Тренировка сохранена — подопечному видна по добру');
-        trStudentOpen(sid); /* перечитать дневник подопечного */
-    } catch (e) { toast('Нет связи с сервером', true); }
-}
-async function trWfDelete(id) {
-    try {
-        const r = await fetch('/api/social/save-student', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT, studentId: TR.studentView, deleteId: id }) });
-        let j = {};
-        try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) { toast('Не удалось удалить тренировку', true); return; }
-        toast('Тренировка удалена');
-        trStudentOpen(TR.studentView);
-    } catch (e) { toast('Нет связи с сервером', true); }
+    fetch('/api/social/save-student', { method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ initData: INIT, studentId: sid, workout: { id: 0, exercises: [] } }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+            if (!j.ok || !j.workout || !j.workout.id) { toast('Не удалось создать тренировку', true); return; }
+            doOpen(j.workout.id);
+        })
+        .catch(function () { toast('Нет связи с сервером', true); });
 }
 async function trAccessGrant(mode) {
     try {
@@ -4697,6 +4724,39 @@ async function trAccessRevoke(studentId) {
 function renderCoachTab() {
     if (TR.studentView) return trStudentHtml();
     return trStudentsHtml();
+}
+/* [TRN v7, фидбек владельца] ведение ПОЛНЫМ экраном: G подменяется дневником
+   подопечного — все обработчики тренировки (пикер, подходы, заметка, таймер,
+   Завершить/Удалить) работают как у своих, save() уходит в save-student */
+async function trLedEnter(studentId, wid) {
+    const st = trStudentById(studentId);
+    try {
+        const r = await fetch('/api/social/student-data', { method: 'POST', headers: authHeaders(),
+            body: JSON.stringify({ initData: INIT, studentId: studentId }) });
+        let j = {};
+        try { j = await r.json(); } catch (e2) { /* noop */ }
+        if (!j.ok) { toast('Не удалось открыть дневник подопечного', true); return; }
+        G_LED_BACKUP = G;
+        const ws = j.workouts || [];
+        let nid = 1;
+        for (const w of ws) if (w.id >= nid) nid = w.id + 1;
+        G = { rev: j.rev || 0, nextId: Math.max(nid, j.nextId || 1), workouts: ws,
+            del: [], templates: [], goals: [] };
+        trLed = { id: studentId, name: j.name || (st ? st.studentName : 'Подопечный') };
+        trLedDel = [];
+        editSnap = null;
+        TR.studentsOpen = false;
+        viewWid = wid || 0;
+        tab = 'history';
+        render();
+    } catch (e) { toast('Нет связи с сервером', true); }
+}
+function trLedExit() {
+    if (G_LED_BACKUP) { G = G_LED_BACKUP; G_LED_BACKUP = null; }
+    trLed = null;
+    trLedDel = [];
+    viewWid = 0;
+    editSnap = null;
 }
 /* открытие ведения: шапка сразу, дневник догружается (/api/social/student-data) */
 async function trStudentOpen(id) {
@@ -4774,7 +4834,7 @@ async function trCalLoad() {
 /* ============ [П.5] «Чей дневник» на Истории/Статистике ============ */
 function trWhoseChipsHtml(sel, act) {
     const list = (trMe().linksAsTrainer || []);
-    if (!trModeOn() || !list.length) return '';
+    if (!trModeOn() || !list.length || trLed) return ''; /* [TRN v7] в led-контексте чипов нет */
     let h = '<div class="card"><div class="flabel">Чей дневник</div><div class="chips">';
     h += '<button class="chip' + (sel === 0 ? ' on' : '') + '" data-act="' + act + '" data-a="0">Мои</button>';
     for (const l of list) {
@@ -6053,13 +6113,14 @@ function finishWorkout(id) {
     /* [UX-S19 §10] до сохранения завершённых было 0 — это первая тренировка (книга
         firstDone из /api/init гасит edge «первую удалил, завершил новую»: второго
         «первого раза» нет); тик пришлёт чат-сообщение ≤1 ч, тут — только тост */
-    const firstEver = (G.workouts || []).filter(x => x.finished).length === 0 && G.firstDone !== true;
+    const firstEver = !trLed && (G.workouts || []).filter(x => x.finished).length === 0 && G.firstDone !== true;
     w.finished = true;
     if (!w.ended) w.ended = nowLocalISO();
     /* [GOA-S1] частотные цели проверяются в точке завершения тренировки (§14 R1):
-       окно [start..end] наполнилось — цель в архив достижений с doneValue */
+       окно [start..end] наполнилось — цель в архив достижений с doneValue.
+       [TRN v7] led-контекст: цели/первая-тренировка — ТРЕНЕРА, не трогаем */
     let goalHit = null;
-    for (const g of goalActiveList()) {
+    if (!trLed) for (const g of goalActiveList()) {
         if (g.type !== 2) continue;
         const val = goalCur(g);
         if (val >= g.target) {
@@ -6076,6 +6137,7 @@ function finishWorkout(id) {
     save().then(function (r) {
         if (r === 'ok') toast(goalHit ? '🏆 Цель достигнута! ' + goalNameFull(goalHit)
             : firstEver ? '🏅 Первая тренировка в дневнике!'
+            : trLed ? '✅ Тренировка подопечного завершена'
             : '✅ Тренировка завершена');
         render();
     });

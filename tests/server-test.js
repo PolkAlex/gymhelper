@@ -447,9 +447,42 @@ function handle(req, res) {
                 if (url === '/api/social/student-data' || url === '/api/social/student') {
                     return sendJson(res, 200, { ok: true, studentId: studentId, name: l.studentName || 'Подопечный',
                         goal: l.studentGoal, health: l.studentHealth, access: l.access,
+                        nextId: store.nextId, rev: store.rev,
                         workoutCount: (store.workouts || []).length, workouts: store.workouts || [] });
                 }
-                /* save-student: тренировка с author="trainer" — в общий store */
+                /* [TRN v7 полноценный экран] bulk-путь ведения: workouts[] + deleteIds[]
+                   (зеркало Java mergeStudentWorkout; одиночная ветка ниже — совместимость) */
+                const bulkArr = Array.isArray(j.workouts) ? j.workouts : null;
+                const delArr = Array.isArray(j.deleteIds) ? j.deleteIds : null;
+                if (bulkArr || delArr) {
+                    (bulkArr || []).forEach(function (w) {
+                        const wid = parseInt(w.id, 10) || 0;
+                        const exs = (w.exercises || []).map(function (e) {
+                            return { name: e.name, st: new Date().toISOString(), en: '',
+                                sets: (e.sets || []).map(function (s) { return { w: String(s.w || ''), s: parseInt(s.s, 10) || 1, r: String(s.r || '') }; }) };
+                        });
+                        let saved = wid > 0 ? (store.workouts || []).find(function (x) { return x.id === wid; }) : null;
+                        if (saved) {
+                            if (exs.length) saved.exercises = exs;
+                            if (w.title != null) saved.title = w.title;
+                            if (w.note != null) saved.note = w.note;
+                            saved.finished = !!w.finished || !!saved.finished;
+                            if (w.ended) saved.ended = w.ended;
+                        } else {
+                            saved = { id: store.nextId++, date: w.date || new Date().toLocaleDateString('sv-SE'),
+                                started: w.started || new Date().toISOString(), ended: '', finished: false,
+                                title: w.title || '', nutrition: '', exercises: exs, author: 'trainer' };
+                            (store.workouts = store.workouts || []).push(saved);
+                        }
+                    });
+                    (delArr || []).forEach(function (d) {
+                        const did = parseInt(d, 10) || 0;
+                        store.workouts = (store.workouts || []).filter(function (x) { return x.id !== did; });
+                    });
+                    store.rev++;
+                    return sendJson(res, 200, { ok: true, rev: store.rev });
+                }
+                /* save-student: одиночная тренировка с author="trainer" — в общий store */
                 const w = j.workout || {};
                 const wid = parseInt(w.id, 10) || 0;
                 const exs = (w.exercises || []).map(function (e) {
