@@ -1321,6 +1321,15 @@ const ACTIONS = {
         if (trModeOn()) trCalLoad();
     },
     /* [П.5/П.6] переключатели «чей дневник» (память вкладки) */
+    /* [TRN v7, ревью 15.12] led-выходы/входы из Истории/Статистики подопечного:
+       тап по превью — led на ЭТУ тренировку; «Открыть ведение» — led-список */
+    trHistOpen: function (a) {
+        if (trHistId) trLedEnter(trHistId, +a);
+    },
+    trLedOpen: function (a) {
+        const id = +a || 0;
+        if (id) trLedEnter(id, 0);
+    },
     trHistPick: function (a) {
         trHistId = +a || 0;
         TR.hist.workouts = [];
@@ -1946,7 +1955,16 @@ const ACTIONS = {
     },
     trStudentOpen: function (a) { trStudentOpen(+a); },
     trInviteNew: function () { trInviteAction('create'); },
-    trInviteRevoke: function () { trInviteAction('revoke'); },
+    /* [фидбек владельца 15.12] «Отозвать» из модалки кода — с подтверждением */
+    trInviteRevokeAsk: function () {
+        confirmModal('Отозвать код приглашения? Подопечный не сможет применить прежний код.',
+            'trInviteRevokeGo', null);
+    },
+    trInviteRevokeGo: function () { trInviteAction('revoke'); },
+    /* [фидбек владельца 15.12] код приглашения — модалка с «Подопечных» */
+    trInviteModal: function () { trInviteModal(); },
+    /* [фидбек владельца 15.12] доступ подопечного — модалка (дропдаун + Применить) */
+    trAccModal: function () { trAccModal(); },
     trWfNew: function () { trWfNew(); },
     trWfEdit: function (a) {
         const wid = +a;
@@ -2235,8 +2253,10 @@ function previewCard(w, ro) {
     const sets = (w.exercises || []).reduce((a, e) => a + setsCount(e), 0);
     const p = G.profile;
     const res = p && p.weight > 0 ? calcWorkoutKcal(p, w) : null;
-    /* [П.5] ro — read-only превью чужого дневника (История подопечного): без клика */
-    let h = '<div class="pcard' + (w.finished ? '' : ' glow') + '"' + (ro ? '' : ' data-act="openHistory" data-a="' + w.id + '"') + '>';
+    /* [П.5] ro — превью чужого дневника (История подопечного): тап → led-контекст
+       на ЭТУ тренировку (решение владельца 15.12: детали открываются через ведение) */
+    let h = '<div class="pcard' + (w.finished ? '' : ' glow') + '"' +
+        (ro ? ' data-act="trHistOpen" data-a="' + w.id + '"' : ' data-act="openHistory" data-a="' + w.id + '"') + '>';
     /* [TRN v6 §9.3] тренировки «от тренера» — бейдж авторства рядом с датой */
     const trBadge = w.author === 'trainer' ? '<span class="pc-pill acc">🧑‍🏫 от тренера</span>' : '';
     /* [UX-T20] иконка времени суток из строки даты убрана — дата осталась текстом */
@@ -2287,7 +2307,7 @@ function renderHistoryTab() {
         let h = chips +
             '<div class="card"><p class="t1">🏋️ Тренировки · ' + esc(st ? (st.studentName || 'Подопечный') : 'Подопечный') +
             ' · ' + (TR.hist.workouts || []).length + '</p>' +
-            '<div class="btnrow"><button class="btn sec wide" data-act="trStudentOpen" data-a="' + trHistId + '">Открыть ведение</button></div>';
+            '<div class="btnrow"><button class="btn sec wide" data-act="trLedOpen" data-a="' + trHistId + '">Открыть ведение</button></div>';
         const ws = (TR.hist.workouts || []).slice().reverse();
         if (!ws.length) return h + '<p class="meta">Тренировок пока нет.</p></div>';
         for (const w of ws) h += previewCard(w, true);
@@ -4113,7 +4133,7 @@ function renderStatsTab() {
     if (trStatsId) {
         const st = trStudentById(trStatsId);
         return chips + '<div class="card"><p class="t1">' + esc(st ? (st.studentName || 'Подопечный') : 'Подопечный') + '</p>' +
-            '<div class="btnrow"><button class="btn sec wide" data-act="trStudentOpen" data-a="' + trStatsId + '">Открыть ведение</button></div></div>' +
+            '<div class="btnrow"><button class="btn sec wide" data-act="trLedOpen" data-a="' + trStatsId + '">Открыть ведение</button></div></div>' +
             trStatsForStudentHtml(TR.stats.workouts || []);
     }
     const fin = G.workouts.filter(w => w.finished);
@@ -4543,6 +4563,19 @@ async function trBreak(peerId) {
         render();
     } catch (e) { toast('Нет связи с сервером', true); }
 }
+/* [фидбек владельца 15.12] код приглашения — в модалке «Добавить подопечного»
+   (развёрнутый блок на «Подопечных» убран). Кода нет — создаём при открытии;
+   «Новый код»/«Отозвать» обновляют код в открытой модалке (invModalCode) */
+async function trInviteModal() {
+    if (!trMe().inviteCode) await trInviteAction('create');
+    openModal('<p class="mtitle">Добавить подопечного</p>' +
+        '<p class="msub">Код приглашения</p>' +
+        '<div class="tr-code" id="invModalCode">' + esc(trMe().inviteCode || '—') + '</div>' +
+        '<div class="btnrow"><button class="btn sec" data-act="trInviteNew">🎟 Новый код</button>' +
+        '<button class="btn sec" data-act="trInviteRevokeAsk">Отозвать</button></div>' +
+        '<p class="meta">Подопечный вводит код в анкете «Добавить тренера» — связка сразу.</p>' +
+        '<div class="btnrow"><button class="btn sec wide" data-act="closeModal">Закрыть</button></div>');
+}
 /* код приглашения тренера: новый/отозвать (§7.2) */
 async function trInviteAction(action) {
     try {
@@ -4552,6 +4585,9 @@ async function trInviteAction(action) {
         try { j = await r.json(); } catch (e2) { /* noop */ }
         if (!j.ok) { toast('Не удалось: сервер ответил ' + r.status, true); return; }
         if (TR.me) TR.me.inviteCode = action === 'create' ? j.code : null;
+        /* [фидбек владельца 15.12] код в открытой модалке «Добавить подопечного» — обновить */
+        const mcode = document.getElementById('invModalCode');
+        if (mcode) mcode.textContent = trMe().inviteCode || '—';
         toast(action === 'create' ? 'Новый код готов — прежний погашен' : 'Код отозван');
         render();
     } catch (e) { toast('Нет связи с сервером', true); }
@@ -4576,12 +4612,10 @@ function trStudentsHtml() {
     let h = '<div class="card"><div class="exhead"><p class="t1">👥 Подопечные</p>' +
         '<button class="barebtn" data-act="trCoachExit" title="К Профилю" aria-label="К Профилю">' + ICONS.back + '</button></div>';
     const code = trMe().inviteCode;
-    /* «+ Добавить подопечного» — код приглашения (§7.2): одноразовый, «Новый код» гасит */
-    h += '<div class="tr-codewrap"><div class="flabel">➕ Добавить подопечного — код приглашения</div>' +
-        '<div class="tr-code">' + esc(code || '—') + '</div>' +
-        '<div class="btnrow"><button class="btn sec" data-act="trInviteNew">🎟 Новый код</button>' +
-        '<button class="btn sec" data-act="trInviteRevoke">Отозвать</button></div>' +
-        '<p class="meta">Подопечный вводит код в анкете «Добавить тренера» — связка сразу.</p><div class="hr"></div></div>';
+    /* [фидбек владельца 15.12] развёрнутый блок кода убран: кнопка «➕ Добавить
+       подопечного» → модалка с кодом (trInviteModal); список — под кнопкой */
+    h += '<button class="arow" data-act="trInviteModal"><span class="aico">➕</span>Добавить подопечного' +
+        '<span class="chevr">' + ICONS.chevR + '</span></button>';
     if (!list.length) {
         return h + '<div class="empty">Пока никого.<br>Дайте подопечному код приглашения — связка создастся сразу.</div></div>';
     }
@@ -4621,20 +4655,13 @@ function trStudentHtml() {
        остальные + «Скрыты». После grant «Отклонить» НЕ показывается (П.4) —
        «Скрыты» = access-revoke, выбор grant-пункта = access-grant */
     const acc = l ? (l.access || 'none') : 'none';
-    h += '<p class="meta">Доступ подопечного к записям: ' + esc(trAccessRu(l || {})) + '</p>';
-    if (l) {
-        const opt = function (val, label, cur) {
-            return '<option value="' + val + '"' + (cur === val ? ' selected' : '') + '>' + label + '</option>';
-        };
-        let opts = '';
-        if (acc === 'none') opts += opt('none', 'Скрыты', 'none');
-        opts += opt('view', 'Просмотр', acc);
-        opts += opt('view_edit', 'Просмотр и редактирование', acc);
-        if (acc === 'view' || acc === 'view_edit') opts += opt('none', 'Скрыты', acc);
-        h += '<div class="prow"><div class="pf" style="flex:2 1 140px;"><select id="trAccSel">' + opts + '</select></div>' +
-            '<button class="btn pfsave" data-act="trAccApply">Применить</button></div>';
-        if (l.accessRequested) h += '<p class="meta">⏳ Запрос подопечного ждёт ответа — выберите режим и «Применить».</p>';
-    }
+    /* [фидбек владельца 15.12] инлайновый блок добра (лейбл+select+Применить) убран:
+       кнопка с текущим статусом → модалка управления (trAccModal) */
+    const accLabel = l ? trAccessRu(l || {}) : 'нет связки';
+    h += '<button class="arow" data-act="trAccModal"><span class="aico">🔒</span>' +
+        '<span style="flex:1;min-width:0;">Доступ подопечного к записям' +
+        '<span class="tr-sub">Доступ: ' + esc(accLabel) + (l && l.accessRequested ? ' · запрос ждёт ответа' : '') + '</span></span>' +
+        '<span class="chevr">' + ICONS.chevR + '</span></button>';
     h += '<div class="hr"></div><div class="btnrow"><button class="btn sec wide" data-act="trStudentBreak" data-a="' + TR.studentView + '">Убрать подопечного</button></div></div>';
     /* тренировки подопечного: все (ведение — суть фичи); тренерские — бейдж */
     h += '<div class="card"><p class="t1">🏋️ Тренировки · ' + (d.workouts || []).length + '</p>';
@@ -4673,6 +4700,8 @@ function trPlusModal() {
    → тот же флоу, что у своих (пикер, подходы, заметка, таймер, Завершить) */
 function trWfNew() {
     const sid = trLed ? trLed.id : TR.studentView;
+    /* [врем. диагностика] */
+    try { window.__wfdbg = { sid: sid, led: !!trLed, sv: TR.studentView }; } catch (e) { /* noop */ }
     if (!sid) return;
     const doOpen = function (wid) {
         if (trLed && trLed.id === sid) {
@@ -4704,7 +4733,41 @@ function trWfNew() {
             if (!j.ok || !j.workout || !j.workout.id) { toast('Не удалось создать тренировку', true); return; }
             doOpen(j.workout.id);
         })
-        .catch(function () { toast('Нет связи с сервером', true); });
+        .catch(function (e) {
+            try { window.__wferr = String((e && e.message) || e); } catch (e2) { /* noop */ }
+            toast('Нет связи с сервером', true);
+        });
+}
+/* [фидбек владельца 15.12] модалка «Доступ подопечного к записям»: дропдаун
+   (Скрыты/Просмотр/Просмотр и редактирование) + «Применить» + состояние
+   (запрос ждёт ответа). trAccApply — существующий обработчик выбора */
+function trAccModal() {
+    const l = trMyLink();
+    const acc = l ? (l.access || 'none') : 'none';
+    const opt = function (val, label, cur) {
+        return '<option value="' + val + '"' + (cur === val ? ' selected' : '') + '>' + label + '</option>';
+    };
+    let opts = '';
+    if (acc === 'none') opts += opt('none', 'Скрыты', 'none');
+    opts += opt('view', 'Просмотр', acc);
+    opts += opt('view_edit', 'Просмотр и редактирование', acc);
+    if (acc === 'view' || acc === 'view_edit') opts += opt('none', 'Скрыты', acc);
+    openModal('<p class="mtitle">Доступ подопечного к записям</p>' +
+        '<p class="msub">' + esc(trLed ? trLed.name : (trMyLink() ? trMyLink().studentName : 'Подопечный')) + '</p>' +
+        '<div class="prow"><div class="pf" style="flex:2 1 140px;"><select id="trAccSel">' + opts + '</select></div>' +
+        '<button class="btn pfsave" data-act="trAccApply">Применить</button></div>' +
+        '<p class="meta" id="trAccModalStatus">Сейчас: ' + esc(trAccessRu(l || {})) + '</p>' +
+        (l && l.accessRequested ? '<p class="meta">⏳ Подопечный запросил доступ — выберите режим и «Применить».</p>' : '') +
+        '<div class="btnrow"><button class="btn sec wide" data-act="closeModal">Закрыть</button></div>');
+}
+/* синхронизация статуса в открытой модалке добра (после grant/revoke):
+   в ведении статус подопечного — это СВЯЗКА ТРЕНЕРА (linksAsTrainer) */
+function trAccModalSync() {
+    const el = document.getElementById('trAccModalStatus');
+    if (!el) return;
+    const l = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === TR.studentView; })
+        || trMyLink();
+    el.textContent = 'Сейчас: ' + trAccessRu(l || {});
 }
 async function trAccessGrant(mode) {
     try {
@@ -4718,6 +4781,7 @@ async function trAccessGrant(mode) {
         const link = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === TR.studentView; });
         if (link) { link.access = j.access || mode; link.accessRequested = !!j.accessRequested; }
         toast(mode === 'reject' ? 'Запрос отклонён' : 'Добро выдано: ' + (mode === 'view_edit' ? 'просмотр + редактирование' : 'просмотр'));
+        trAccModalSync(); /* [фидбек владельца 15.12] статус в открытой модалке добра */
         trStudentOpen(TR.studentView);
     } catch (e) { toast('Нет связи с сервером', true); }
 }
@@ -4732,6 +4796,7 @@ async function trAccessRevoke(studentId) {
         const link = (trMe().linksAsTrainer || []).find(function (x) { return +x.student === +studentId; });
         if (link) { link.access = 'none'; link.accessRequested = false; }
         toast('Добро отозвано — записи скрыты');
+        trAccModalSync(); /* [фидбек владельца 15.12] статус в открытой модалке добра */
         if (TR.studentView) trStudentOpen(TR.studentView);
         else { await trLoad(); render(); }
     } catch (e) { toast('Нет связи с сервером', true); }
@@ -4773,6 +4838,7 @@ function trLedExit() {
     trLedDel = [];
     viewWid = 0;
     editSnap = null;
+    trHistId = 0; /* [ревью] выход из led — «чей дневник» сброс (иначе «Мои»-чип не отрисовать) */
 }
 /* открытие ведения: шапка сразу, дневник догружается (/api/social/student-data) */
 async function trStudentOpen(id) {
