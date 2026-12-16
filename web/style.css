@@ -2295,9 +2295,14 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
     .rb-ico { width: 26px; height: 26px; border-radius: 8px; font-size: 14px; }
     .rb-time { font-size: 20px; min-width: 62px; }
     .rb-sqbtn { width: 32px; height: 32px; font-size: 12px; }
-    /* [фидбек 16.12] шапка подэкрана с пилюлей «Тренировка» (← + заголовок + пилюля
-       + пара) — в одну строку на 320px: пилюля компактнее, только 🏋 (§10.8 сетки
-       недели не затронут — шапка на ширину сетки не влияет) */
+}
+
+/* [фидбек 16.12] пилюля «Тренировка» icon-only на телефонах (≤430px: iPhone 390/430,
+   Pixel 412 — единообразно; desktop с текстом): шапка подэкрана (← + заголовок +
+   пилюля + пара) в одну строку без ellipsis заголовка. [DEPLOY_BLOCKED-2 16.12]
+   порог поднят с 379 — на 390 пилюля с текстом (~127px) сжимала «Календарь» до
+   ~70px. Отдельный блок — общий ≤379px-медиазапрос выше не тронут */
+@media (max-width: 430px) {
     .topbar .tb-albl { display: none; }
     .tb-active { padding: 0 10px; }
 }
