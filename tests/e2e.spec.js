@@ -8635,6 +8635,107 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await expect(pc.locator('.prof .setrow', { hasText: 'Режим тренера' }).locator('[role="switch"]')).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
         await ctxC.close();
     });
+    /* [UX-B7 × pendingMode, регресс-зона фидбек-раунда 16.12] конфликт активной тренировки:
+       пути создания (повтор/шаблон/пустой) обёрнуты в activeConflictAsk — вторая незавершённая
+       не создаётся; найдена дыра покрытия (диалог не был покрыт e2e), живьём зона зелёная */
+    test('[UX-B7] конфликт активной: «Продолжить текущую» без второй, «Удалить и начать новую» — замена с планом', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'uxb7conf');
+        /* сеем завершённую (вчера) — в старт-модалке появляется выбор, на карточке «Повторить» */
+        const st0 = await (await request.get('/api/state')).json();
+        const yd = isoDate(new Date(Date.now() - 24 * 60 * 60 * 1000));
+        const sv = await (await request.post('/api/save', { data: { initData: '', rev: st0.rev, data: {
+            nextId: 90, del: [], workouts: [doneWorkout(89, yd, 'Тяга блока', '60', 10)] } } })).json();
+        if (!sv.ok) throw new Error('seed не сохранился: ' + JSON.stringify(sv));
+        await page.reload();
+        await openApp(page);
+        /* старт активной: «+» → старт-модалка (есть выбор) → «С пустого списка» → закрыть пикер → назад */
+        await page.locator('.nav .nfab').click();
+        await page.locator('.modal.open').first().waitFor({ state: 'visible', timeout: 5000 }).catch(function () { });
+        const blankBtn = page.locator('.modal.open button', { hasText: 'С пустого списка' });
+        if (await blankBtn.count()) await blankBtn.first().click();
+        await expect(page.locator('.modal.open #pickerSections')).toBeVisible({ timeout: 8000 });
+        await page.locator('.modal.open [data-act="closeModal"]').first().click();
+        await page.locator('.bb-back').click();
+        await expect(page.locator('.pcard').first()).toBeVisible({ timeout: 5000 });
+        /* завершённая карточка → «Повторить» → UX-B7-диалог */
+        await page.locator('.pcard', { hasText: 'Тяга блока' }).first().click();
+        await expect(page.locator('[data-act="newRepeatFrom"]')).toBeVisible({ timeout: 5000 });
+        await page.locator('[data-act="newRepeatFrom"]').click();
+        const dlg = page.locator('.modal.open', { hasText: 'У тебя есть незавершённая тренировка' });
+        await expect(dlg).toBeVisible({ timeout: 5000 });
+        await expect(dlg.locator('[data-act="conflictKeep"]')).toContainText('Продолжить текущую');
+        await expect(dlg.locator('[data-act="conflictDiscard"]')).toContainText('Удалить и начать новую');
+        /* А) «Продолжить текущую» — вторая не создаётся, открыт экран активной */
+        await dlg.locator('[data-act="conflictKeep"]').click();
+        await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.bb-back')).toBeVisible({ timeout: 5000 });
+        let st = await (await request.get('/api/state')).json();
+        const unfinA = (st.workouts || []).filter(function (w) { return !w.finished; });
+        if (unfinA.length !== 1) throw new Error('«Продолжить текущую» создал вторую: ' + JSON.stringify((st.workouts || []).map(function (w) { return w.id; })));
+        if ((st.del || []).length) throw new Error('«Продолжить текущую» пометил del: ' + JSON.stringify(st.del));
+        const oldId = unfinA[0].id;
+        /* Б) «Удалить и начать новую» — старая в del, новая с планом, завершённая цела */
+        await page.locator('.bb-back').click();
+        await expect(page.locator('.pcard').first()).toBeVisible({ timeout: 5000 });
+        await page.locator('.pcard', { hasText: 'Тяга блока' }).first().click();
+        await expect(page.locator('[data-act="newRepeatFrom"]')).toBeVisible({ timeout: 5000 });
+        await page.locator('[data-act="newRepeatFrom"]').click();
+        await expect(page.locator('.modal.open', { hasText: 'У тебя есть незавершённая тренировка' })).toBeVisible({ timeout: 5000 });
+        await page.locator('[data-act="conflictDiscard"]').click();
+        await expect(page.locator('.toast.show')).toContainText('Повтор прошлой тренировки', { timeout: 5000 });
+        st = await (await request.get('/api/state')).json();
+        const unfinB = (st.workouts || []).filter(function (w) { return !w.finished; });
+        if (unfinB.length !== 1 || unfinB[0].id === oldId) throw new Error('после «Удалить и начать новую» неверный актив: ' + JSON.stringify((st.workouts || []).map(function (w) { return w.id; })));
+        if (!(st.del || []).includes(oldId)) throw new Error('старая активная не в del: ' + JSON.stringify(st.del));
+        const exB = unfinB[0].exercises && unfinB[0].exercises[0];
+        if (!exB || exB.name !== 'Тяга блока' || exB.pw !== '60') throw new Error('план повтора не доехал: ' + JSON.stringify(exB));
+        if (!(st.workouts || []).some(function (w) { return w.finished && w.id === 89; })) throw new Error('завершённая пропала');
+    });
+    /* [UX-B7 × pendingMode] подопечный со связкой при активной тренировке: актив-чек в startWorkout
+       стоит ДО haveTrainerNow — «+» первым тапом открывает активную с пикером, вид не спрашивается */
+    test('[UX-B7] подопечный со связкой при активной: «+» первым тапом открывает активную, без вопроса вида', async ({ page, browser, request }) => {
+        test.setTimeout(120000);
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'uxb7coach');
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await becomeTrainer(page, 'Тренер Б7', 'Осанка');
+        await page.locator('.prof .arow', { hasText: 'Подопечные' }).click();
+        await page.locator('.arow', { hasText: 'Добавить подопечного' }).click();
+        await page.locator('button', { hasText: 'Новый код' }).click();
+        await expect(page.locator('#invModalCode')).not.toHaveText('—', { timeout: 5000 });
+        const code = (await page.locator('#invModalCode').textContent()).trim();
+        await page.locator('.modal.open [data-act="closeModal"]').click();
+        const ctxB = await browser.newContext();
+        const pb = await ctxB.newPage();
+        await registerWeb(pb, 'uxb7stud');
+        await pb.locator('.nav button', { hasText: 'Профиль' }).click();
+        await pb.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        await pb.locator('#trAnkGoal').fill('Форма');
+        await pb.locator('#trAnkCode').fill(code);
+        await pb.locator('[data-act="trCodeApply"]').click();
+        await pb.locator('.modal.open [data-act="trCodeConfirm"]').click();
+        await pb.waitForTimeout(800);
+        /* активная: «+» → вид «С тренером» → у новичка мгновенный старт (сразу пикер) */
+        await pb.locator('.nav .nfab').click();
+        await expect(pb.locator('.modal.open', { hasText: 'Вид тренировки' })).toBeVisible({ timeout: 5000 });
+        await pb.locator('[data-act="modePickTrainer"]').click();
+        await expect(pb.locator('.modal.open #pickerSections')).toBeVisible({ timeout: 8000 });
+        await pb.locator('.modal.open [data-act="closeModal"]').first().click();
+        const stAct = await (await request.get('/api/state')).json();
+        const act = (stAct.workouts || []).filter(function (w) { return !w.finished; })[0];
+        if (!act) throw new Error('активная не создалась: ' + JSON.stringify(stAct.workouts));
+        /* «+» при активной: вид не спрашивается, открывается активная с пикером, вторая не создаётся */
+        await pb.locator('.nav .nfab').click();
+        await expect(pb.locator('.modal.open', { hasText: 'Вид тренировки' })).toHaveCount(0);
+        await expect(pb.locator('.modal.open #pickerSections')).toBeVisible({ timeout: 8000 });
+        const st2 = await (await request.get('/api/state')).json();
+        const unfin = (st2.workouts || []).filter(function (w) { return !w.finished; });
+        if (unfin.length !== 1 || unfin[0].id !== act.id) throw new Error('«+» при активной сломал активную: ' + JSON.stringify((st2.workouts || []).map(function (w) { return w.id; })));
+        if (unfin[0].mode !== 'with_trainer') throw new Error('mode активной изменился: ' + JSON.stringify(unfin[0].mode));
+        await ctxB.close();
+    });
+
 /* [TRN v6 dobor] form-chek polisha: trSpec maxlength 60 (strokoj), toggl ON
        viden (regress 10702e1), stroka Soobshestvo udalena iz UI (a6fc422) */
     test('form-che: trSpec maxlength 60, toggl ON viden, Soobshestvo udalena', async ({ page, request }) => {
