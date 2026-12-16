@@ -8537,6 +8537,29 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         if (!freshT || freshT.mode !== 'with_trainer') {
             throw new Error('шаблон применился без вида «с тренером»: ' + JSON.stringify(freshT));
         }
+        /* [фидбек 16.12] путь «🔁 Повторить прошлой» в старт-модалке тоже применяет вид:
+           пересеиваем хранилище (только завершённая) → «+» → «С тренером» → «Повторить прошлой» */
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [],
+            workouts: [doneWorkout(1, todayT, 'Тяга блока', '60', 3)]
+        } } });
+        await pb.reload();
+        await pb.locator('.nav .nfab').click();
+        await expect(pb.locator('.modal.open', { hasText: 'Вид тренировки' })).toBeVisible({ timeout: 5000 });
+        await pb.locator('[data-act="modePickTrainer"]').click();
+        const repBtn = pb.locator('.modal.open [data-act="newRepeat"]');
+        await expect(repBtn).toBeVisible({ timeout: 5000 });
+        await repBtn.click();
+        await expect(pb.locator('.toast.show')).toContainText('Повтор прошлой тренировки', { timeout: 5000 });
+        await expect(pb.locator('.bb-back')).toBeVisible({ timeout: 5000 });
+        await pb.locator('.bb-back').click();
+        /* бейдж «с тренером» на месте, mode доехал до сервера */
+        await expect(pb.locator('.pcard', { hasText: 'с тренером' }).first()).toBeVisible({ timeout: 5000 });
+        const stR = await (await request.get('/api/state')).json();
+        const freshR = (stR.workouts || []).filter(function (w) { return !w.finished; })[0];
+        if (!freshR || freshR.mode !== 'with_trainer') {
+            throw new Error('«Повторить прошлой» применился без вида «с тренером»: ' + JSON.stringify(freshR));
+        }
         await ctxB.close();
     });
 

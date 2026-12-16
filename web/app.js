@@ -6259,14 +6259,13 @@ function tplStart(id) {
     createFromList(t);
 }
 function newRepeatLast() {
-    pendingMode = ''; /* «Повторить» — самостоятельное намерение, устаревший вид сбрасываем */
     const last = lastFinished();
     if (!last) return;
     closeModal();
     createFromList({ exercises: tplFromWorkout(last) }, true);
 }
 function newRepeatFrom(id) {
-    pendingMode = ''; /* «Повторить» — самостоятельное намерение, устаревший вид сбрасываем */
+    pendingMode = ''; /* «Повторить» на карточке Истории — вне «+»-флоу, устаревший вид сбрасываем */
     const w = findW(id);
     if (!w || !w.finished) return;
     createFromList({ exercises: tplFromWorkout(w) }, true);
