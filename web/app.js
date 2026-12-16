@@ -1509,6 +1509,10 @@ const ACTIONS = {
         tab = 'history';
         render();
     },
+    /* [фидбек 16.12] пилюля «Тренировка» на Календаре/Настройках: закрыть подэкран
+       (closeCal/closeSettings — возврат на вкладку-источник, UX-T27) и открыть карточку */
+    calActiveW: function (a) { ACTIONS.closeCal(); ACTIONS.openActiveW(a); },
+    setActiveW: function (a) { ACTIONS.closeSettings(); ACTIONS.openActiveW(a); },
     trPickGo: function (a) { trPickGo(+a); },
     trWfNew: function () { trWfNew(); },
     trWfNew: function () { trWfNew(); },
@@ -2190,10 +2194,17 @@ function topbarHtml() {
             '<span class="tb-title">Помощь</span></div>';
     }
     /* [UX-T27] экран Настроек: «←» слева (возврат на вкладку-источник), справа пусто [UX-S4 §3];
-       приоритет выше подэкранов Целей/мастера — «←» Настроек возвращает на подэкран */
+       приоритет выше подэкранов Целей/мастера — «←» Настроек возвращает на подэкран.
+       [фидбек 16.12] [П.7] пилюля «Тренировка» — тап закрывает Настройки и открывает
+       карточку активной (UX-T27: подэкран закрывается; автосейв — потерь правок нет) */
     if (settingsOpen) {
+        const setW = activeWorkout();
+        const setAct = setW ?
+            '<span class="tb-midflex"></span>' +
+            '<button class="tb-active" data-act="setActiveW" data-a="' + setW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' +
+            '<span class="tb-midflex"></span>' : '';
         return '<div class="topbar"><button class="tb-user" data-act="closeSettings" title="Назад" aria-label="Назад">' + ICONS.back + '</button>' +
-            '<span class="tb-title">Настройки</span></div>';
+            '<span class="tb-title tb-title-grow">Настройки</span>' + setAct + '</div>';
     }
     /* [GOA-S1] мастер создания цели: «←» — предыдущий шаг, на шаге 1 — выход (§9) */
     if (gwOpen) {
@@ -2206,16 +2217,23 @@ function topbarHtml() {
         return '<div class="topbar"><button class="tb-user" data-act="closeGoals" title="Назад" aria-label="Назад">' + ICONS.back + '</button>' +
             '<span class="tb-title">Цели</span></div>';
     }
-    /* [UX-S6] экран календаря: «←» слева (возврат на вкладку-источник), шестерёнка
-       справа [ред. 5 — владелец: «не вижу Настройки. Добавляй»] [§3.4]; кнопки 📅
-       при открытом календаре нет — он уже открыт.
+    /* [UX-S6] экран календаря: «←» слева (возврат на вкладку-источник); [фидбек 16.12]
+       заголовок «Календарь» слева после «←» (как на вкладках), пара [тюнеры][⚙] справа
+       в .tbpair [§3.2]; [П.7] пилюля «Тренировка» — тап закрывает календарь и открывает
+       карточку активной; кнопки 📅 при открытом календаре нет — он уже открыт.
        [UX-I17 §2.5/§9.1] кнопка-«тюнеры» перед шестерёнкой — пикер вида; заголовок
        и ⚙ не меняются — e2e-локаторы целы */
     if (calOpen && !(tab === 'history' && viewWid)) {
+        const calW = activeWorkout();
+        const calAct = (calW && !viewWid) ?
+            '<span class="tb-midflex"></span>' +
+            '<button class="tb-active" data-act="calActiveW" data-a="' + calW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' +
+            '<span class="tb-midflex"></span>' : '';
         return '<div class="topbar"><button class="tb-user" data-act="closeCal" title="Назад" aria-label="Назад">' + ICONS.back + '</button>' +
-            '<span class="tb-title">Календарь</span>' +
+            '<span class="tb-title tb-title-grow">Календарь</span>' + calAct +
+            '<span class="tbpair">' +
             '<button class="tb-user" data-act="openCalPicker" title="Вид календаря" aria-label="Вид календаря">' + ICO_TUNE + '</button>' +
-            '<button class="tb-user" data-act="openSettings" title="Настройки" aria-label="Настройки">' + ICONS.gear + '</button></div>';
+            '<button class="tb-user" data-act="openSettings" title="Настройки" aria-label="Настройки">' + ICONS.gear + '</button></span></div>';
     }
     /* [UX-T23] стрелка «←» (tb-back/goBack) убрана: топбар — «<вкладка>» + настройки;
        единообразие «Назад» (решение владельца): подэкраны-карточки без своей шапки
@@ -2243,7 +2261,7 @@ function topbarHtml() {
     const actW = activeWorkout();
     const actBtn = (actW && !viewWid && !inLed && !backBtn) ?
         '<span class="tb-midflex"></span>' +
-        '<button class="tb-active" data-act="openActiveW" data-a="' + actW.id + '" title="Тренировка">🏋 Тренировка</button>' +
+        '<button class="tb-active" data-act="openActiveW" data-a="' + actW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' +
         '<span class="tb-midflex"></span>' : '';
     return '<div class="topbar' + (tutOpen && tutStep === 2 ? ' tut-lift' : '') + '">' +
         backBtn +

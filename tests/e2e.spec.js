@@ -8611,6 +8611,70 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await ctxB.close();
     });
 
+    /* [фидбек 16.12] П.7 на подэкранах: пилюля «Тренировка» на Календаре/Настройках
+       (тап — закрыть подэкран и открыть карточку); шапка календаря: заголовок слева,
+       пара [тюнеры][⚙] справа; 320px — в одну строку без overflow (образец §14.16) */
+    test('фидбек 16.12: пилюля «Тренировка» на Календаре/Настройках; шапка календаря — заголовок слева, [тюнеры][⚙] справа', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'pillCal');
+        /* месячный вид (дефолт новичка — «Неделя», без .cal-grid) — как openCalendar §14 */
+        await page.evaluate(function () { localStorage.setItem('gymCalView', 'month'); });
+        /* без активной тренировки: в шапке календаря пилюли нет */
+        await page.locator('[aria-label="Календарь"]').click();
+        await expect(page.locator('.cal-grid')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.topbar .tb-active')).toHaveCount(0);
+        /* заголовок слева: «Календарь» прилегает к «←» (span с flex-grow широкий,
+           поэтому меряем ЛЕВЫЙ край — при старом центре-спейсинге отступ был ~150px) */
+        const tbBox = await page.locator('.topbar').boundingBox();
+        const backBox = await page.locator('[data-act="closeCal"]').boundingBox();
+        const titleBox = await page.locator('.topbar .tb-title').boundingBox();
+        const titleGap = titleBox.x - (backBox.x + backBox.width);
+        if (titleGap > 14) {
+            throw new Error('заголовок «Календарь» не слева после «←»: отступ ' + titleGap + ' (центр topbar ' + (tbBox.x + tbBox.width / 2) + ')');
+        }
+        /* пара [тюнеры][⚙]: вплотную и у правого края (как .tbpair §3.2) */
+        const tune = await page.locator('[aria-label="Вид календаря"]').boundingBox();
+        const gear = await page.locator('[aria-label="Настройки"]').boundingBox();
+        const pairGap = gear.x - (tune.x + tune.width);
+        if (pairGap > 12) throw new Error('тюнеры и ⚙ не вплотную: gap ' + pairGap);
+        if (tbBox.x + tbBox.width - (gear.x + gear.width) > 16) throw new Error('пара не у правого края');
+        await page.locator('[data-act="closeCal"]').click();
+        /* активная тренировка: старт + упражнение из каталога (запись не сохраняем) */
+        await page.locator('.nav .nfab').click();
+        await page.locator('.modal.open #pickerSections .chip', { hasText: 'Все' }).first().click();
+        await page.locator('#pickerList .excard').first().click();
+        await page.locator('.modal.open').first().locator('[data-act="closeModal"]').first().click();
+        await page.locator('.bb-back').click();
+        /* Календарь: пилюля видна; тап — календарь закрыт, карточка активной открыта */
+        await page.locator('[aria-label="Календарь"]').click();
+        await expect(page.locator('.cal-grid')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.topbar .tb-active', { hasText: 'Тренировка' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.topbar .tb-active').click();
+        await expect(page.locator('.cal-grid')).toHaveCount(0); /* календарь закрыт */
+        await expect(page.locator('.topbar .tb-title')).toHaveText('История'); /* карточка = История */
+        await expect(page.locator('.tb-active')).toHaveCount(0); /* карточка открыта — пилюли нет */
+        await expect(page.locator('.wchead')).toBeVisible({ timeout: 5000 });
+        await page.locator('.bb-back').click();
+        /* Настройки: пилюля видна; тап — Настройки закрыты, карточка открыта */
+        await page.locator('[aria-label="Настройки"]').click();
+        await expect(page.locator('.topbar .tb-title')).toHaveText('Настройки');
+        await expect(page.locator('.topbar .tb-active', { hasText: 'Тренировка' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.topbar .tb-active').click();
+        await expect(page.locator('.topbar .tb-title')).toHaveText('История');
+        await expect(page.locator('.wchead')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.tb-active')).toHaveCount(0);
+        await page.locator('.bb-back').click();
+        /* 320px: шапка календаря с пилюлей в одну строку без горизонтального скролла */
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.locator('[aria-label="Календарь"]').click();
+        await expect(page.locator('.cal-grid')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.topbar .tb-active')).toBeVisible({ timeout: 5000 });
+        const sw = await page.evaluate(function () { return document.documentElement.scrollWidth; });
+        if (sw > 320) throw new Error('горизонтальный скролл на 320px: scrollWidth ' + sw);
+        const tb = await page.locator('.topbar').boundingBox();
+        if (tb.height >= 70) throw new Error('шапка календаря не в одну строку на 320px: высота ' + tb.height);
+    });
+
 /* [TRN v6 dobor, revyu 7] 320px: anketa, forma kartochki i dobro-stroki bez overflow */
     test('320px: анкета, форма карточки и добро-строки без overflow', async ({ page, browser, request }) => {
         await request.post('/api/reset', { data: {} });

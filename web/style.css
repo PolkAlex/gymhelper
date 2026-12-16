@@ -218,6 +218,9 @@ button { font-family: inherit; }
 /* [П.7 15.12] активная тренировка в topbar: кнопка «Тренировка» по середине пилюли
    (tb-midflex — симметричные распорки слева/справа от кнопки) */
 .topbar .tb-midflex { flex: 1 1 0; }
+/* [фидбек 16.12] подэкраны (Календарь/Настройки): заголовок слева после «←»,
+   как на вкладках — свободное место забирает заголовок, а не space-between */
+.topbar .tb-title.tb-title-grow { flex: 1 1 0; }
 .tb-active {
     flex: none;
     height: 32px;
@@ -2292,6 +2295,11 @@ body.resting .todayfab.raised { bottom: calc(212px + env(safe-area-inset-bottom)
     .rb-ico { width: 26px; height: 26px; border-radius: 8px; font-size: 14px; }
     .rb-time { font-size: 20px; min-width: 62px; }
     .rb-sqbtn { width: 32px; height: 32px; font-size: 12px; }
+    /* [фидбек 16.12] шапка подэкрана с пилюлей «Тренировка» (← + заголовок + пилюля
+       + пара) — в одну строку на 320px: пилюля компактнее, только 🏋 (§10.8 сетки
+       недели не затронут — шапка на ширину сетки не влияет) */
+    .topbar .tb-albl { display: none; }
+    .tb-active { padding: 0 10px; }
 }
 
 /* все интерактивные элементы — курсор-палец */
