@@ -1262,7 +1262,7 @@ public final class WebServer {
             case "/api/social/card" -> socialCard(social, userId, body, ex);
             case "/api/social/invite" -> socialInvite(social, userId, body, ex);
             case "/api/social/link" -> socialLinkAction(social, userId, body, ex);
-            case "/api/social/access-request" -> socialAccessRequest(social, userId, ex);
+            case "/api/social/access-request" -> socialAccessRequest(social, userId, body, ex);
             case "/api/social/access-grant" -> socialAccessGrant(social, userId, body, ex);
             case "/api/social/access-revoke" -> socialAccessRevoke(social, userId, body, ex);
             case "/api/social/student-data" -> socialStudentData(social, userId, body, ex);
@@ -1321,6 +1321,13 @@ public final class WebServer {
         SocialData d = social.get();
         TrainerCard prev = d.trainers.get(userId);
         if (prev == null && in == null) {
+            /* [П.9 15.12] disable без карточки — идемпотентно: режим уже выключен,
+               это не ошибка (рассинхрон кэша клиента не даёт красный тост) */
+            if (disable) {
+                sendJson(ex, 200, Map.of("ok", true));
+                return;
+            }
+            System.out.println("[social] card 400: no card, user " + userId);
             sendJson(ex, 400, Map.of("ok", false));
             return;
         }
@@ -1422,9 +1429,10 @@ public final class WebServer {
                 card == null || card.displayName.isEmpty() ? "Тренер" : card.displayName));
             return;
         }
-        /* use: подопечный применяет код + анкета (§7.2а). Повторная связка с тем же
-           тренером невозможна (§7.4: один активный тренер; уже связан — 409) */
-        if (d.links.stream().anyMatch(l -> l.student == userId)) {
+        /* use: подопечный применяет код + анкета (§7.2а).
+           [П.6 15.12] несколько тренеров разрешены (§7.4 «один активный тренер» снят);
+           повторная связка с ТЕМ ЖЕ тренером — дубль не создаём (409) */
+        if (d.links.stream().anyMatch(l -> l.student == userId && l.trainer == inv.trainer)) {
             sendJson(ex, 409, Map.of("ok", false, "error", "already_linked"));
             return;
         }
@@ -1471,11 +1479,16 @@ public final class WebServer {
         sendJson(ex, 200, Map.of("ok", true));
     }
 
-    /* POST /api/social/access-request {initData} — подопечный просит добро (§8 v6):
-       accessRequested=true тренеру; уведомление тренеру (§14.2 v6) */
-    private void socialAccessRequest(SocialStore social, long userId, HttpExchange ex) throws IOException {
+    /* POST /api/social/access-request {initData, trainerId?} — подопечный просит добро
+       (§8 v6): accessRequested=true тренеру; уведомление тренеру (§14.2 v6).
+       [П.6 15.12] несколько тренеров: trainerId указывает тренера; без него —
+       первая связка (старые клиенты) */
+    private void socialAccessRequest(SocialStore social, long userId, Map<String, Object> body, HttpExchange ex) throws IOException {
         SocialData d = social.get();
-        SocialLink link = d.links.stream().filter(l -> l.student == userId).findFirst().orElse(null);
+        long trainerId = Json.lng(body.get("trainerId"));
+        SocialLink link = trainerId > 0
+            ? d.links.stream().filter(l -> l.student == userId && l.trainer == trainerId).findFirst().orElse(null)
+            : d.links.stream().filter(l -> l.student == userId).findFirst().orElse(null);
         if (link == null) {
             sendJson(ex, 404, Map.of("ok", false, "reason", "nolink"));
             return;

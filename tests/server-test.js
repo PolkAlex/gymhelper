@@ -358,7 +358,8 @@ function handle(req, res) {
                 const c = j.card;
                 const prev = socCards[socId] || null;
                 if (j.enabled === false) {
-                    if (!prev) { sendJson(res, 400, { ok: false }); return; }
+                    /* [П.9 15.12] без карточки — идемпотентно: режим уже выключен */
+                    if (!prev) { return sendJson(res, 200, { ok: true }); }
                     prev.status = 'hidden';
                     return sendJson(res, 200, { ok: true, card: prev });
                 }
@@ -396,7 +397,10 @@ function handle(req, res) {
                 }
                 if (action === 'use') {
                     if (socId === trainerId) { sendJson(res, 400, { ok: false, error: 'self_code' }); return; }
-                    if (soc.myStudentLink(socId)) { sendJson(res, 409, { ok: false, error: 'already_linked' }); return; }
+                    /* [П.6 15.12] несколько тренеров разрешены; дубль с тем же тренером — 409 */
+                    if (socLinks.some(function (l) { return l.student === socId && l.trainer === trainerId; })) {
+                        sendJson(res, 409, { ok: false, error: 'already_linked' }); return;
+                    }
                     socLinks.push({ trainer: trainerId, student: socId, since: new Date().toISOString().slice(0, 10),
                         studentName: String(j.name || '').slice(0, 40), studentGoal: String(j.goal || '').slice(0, 80),
                         studentHealth: String(j.health || '').slice(0, 300), access: 'none', accessRequested: false });
@@ -414,9 +418,13 @@ function handle(req, res) {
                 });
                 return sendJson(res, 200, { ok: true });
             }
-            /* модель добра (§8 v6) */
+            /* модель добра (§8 v6); [П.6 15.12] trainerId — конкретный тренер,
+               без него — первая связка (старые клиенты) */
             if (url === '/api/social/access-request') {
-                const l = soc.myStudentLink(socId);
+                const wantT = parseInt(j.trainerId, 10) || 0;
+                const l = socLinks.find(function (x) {
+                    return x.student === socId && (!wantT || x.trainer === wantT);
+                });
                 if (!l) { sendJson(res, 404, { ok: false, reason: 'nolink' }); return; }
                 l.accessRequested = true;
                 return sendJson(res, 200, { ok: true, accessRequested: true });

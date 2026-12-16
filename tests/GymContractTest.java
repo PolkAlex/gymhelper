@@ -2377,6 +2377,43 @@ public class GymContractTest {
             "t2 v6: enabled=true — 200 (повторное включение)");
         check(TrainerCard.STATUS_ACTIVE.equals(stT2.social().get().trainers.get(701L).status),
             "t2 v6: включение режима возвращает ACTIVE");
+        /* [П.9 15.12] disable без карточки — идемпотентный 200 (рассинхрон кэша клиента
+           не даёт красный тост «Не удалось выключить режим»); 733 — взрослый без карточки */
+        stT2.save(733L, adultProfile(30));
+        String idOff = tgInitData("contract-test-token", 733);
+        check(postJson(portT2, "/api/social/card", "{\"initData\":\"" + idOff + "\",\"enabled\":false}").statusCode() == 200,
+            "t2 v6 П.9: enabled=false без карточки — 200 (идемпотентно)");
+        /* [П.6 15.12] несколько тренеров у подопечного: второй тренер — связка создаётся,
+           дубль с тем же тренером — 409 already_linked. 734 — взрослый без связок */
+        stT2.save(734L, adultProfile(27));
+        String idC2 = tgInitData("contract-test-token", 734);
+        String codeA = Json.str(Json.map(Json.parse(postJson(portT2, "/api/social/invite",
+            "{\"initData\":\"" + idA + "\",\"action\":\"create\"}").body())), "code");
+        check(postJson(portT2, "/api/social/invite", "{\"initData\":\"" + idC2 + "\",\"action\":\"use\",\"code\":\"" + codeA
+            + "\",\"name\":\"Борис\",\"goal\":\"Форма\",\"health\":\"\"}").statusCode() == 200,
+            "t2 v6 П.6: связка подопечный 734 → тренер 701 — 200");
+        String idD2 = tgInitData("contract-test-token", 760);
+        stT2.save(760L, adultProfile(35));
+        check(postJson(portT2, "/api/social/card",
+            "{\"initData\":\"" + idD2 + "\",\"card\":{\"displayName\":\"Второй\",\"spec\":\"Бег\"}}").statusCode() == 200,
+            "t2 v6 П.6: второй тренер 760 — карточка 200");
+        String codeD = Json.str(Json.map(Json.parse(postJson(portT2, "/api/social/invite",
+            "{\"initData\":\"" + idD2 + "\",\"action\":\"create\"}").body())), "code");
+        check(postJson(portT2, "/api/social/invite", "{\"initData\":\"" + idC2 + "\",\"action\":\"use\",\"code\":\"" + codeD
+            + "\",\"name\":\"Борис\",\"goal\":\"Бег\",\"health\":\"\"}").statusCode() == 200,
+            "t2 v6 П.6: второй тренер 760 — связка 200 (несколько тренеров)");
+        check(stT2.social().get().links.stream().filter(l -> l.student == 734L).count() == 2,
+            "t2 v6 П.6: у подопечного 734 — две связи");
+        /* дубль: новый код ТОГО ЖЕ тренера (use гасит прежний) — use повторно → 409 */
+        String codeD2 = Json.str(Json.map(Json.parse(postJson(portT2, "/api/social/invite",
+            "{\"initData\":\"" + idD2 + "\",\"action\":\"create\"}").body())), "code");
+        check(postJson(portT2, "/api/social/invite", "{\"initData\":\"" + idC2 + "\",\"action\":\"use\",\"code\":\"" + codeD2
+            + "\",\"name\":\"Борис\",\"goal\":\"Бег\",\"health\":\"\"}").statusCode() == 409,
+            "t2 v6 П.6: повторная связка с тем же тренером — 409 already_linked (дубль)");
+        /* [П.6 15.12] access-request с trainerId — запрос конкретному тренеру */
+        check(postJson(portT2, "/api/social/access-request",
+            "{\"initData\":\"" + idC2 + "\",\"trainerId\":760}").statusCode() == 200,
+            "t2 v6 П.6: access-request c trainerId=760 — 200");
         /* 18+ гейтист весь соцслой: access-request несовершеннолетнего — 403 */
         stT2.social().get().links.get(0).student = 702;
         stT2.social().get().links.get(0).trainer = 701;
