@@ -2376,7 +2376,8 @@ function renderHistoryTab() {
     if (trLed) {
         let h = '<div class="card"><div class="exhead"><p class="t1">🏋️ ' + esc(trLed.name) + ' · ' + G.workouts.length + '</p>' +
             /* [блокер ревью] выход из led-списка (после deleteWorkout viewWid=0, backbar'а нет) */
-            '<button class="barebtn" data-act="trLedBack" title="К подопечному" aria-label="К подопечному">' + ICONS.back + '</button></div>' +
+            /* [баг владельца 16.12] «←» в рамке-фоне, как topbar-стрелка (tb-user) */
+            '<button class="tb-user" data-act="trLedBack" title="К подопечному" aria-label="К подопечному">' + ICONS.back + '</button></div>' +
             '<div class="btnrow"><button class="btn prime wide" data-act="trWfNew">➕ Тренировка подопечного</button></div>';
         const ws = G.workouts.slice().reverse();
         for (const w of ws) h += previewCard(w);
@@ -4714,7 +4715,7 @@ async function trAccessRequest(trainerId) {
 function trStudentsHtml() {
     const list = trMe().linksAsTrainer || [];
     let h = '<div class="card"><div class="exhead"><p class="t1">👥 Подопечные</p>' +
-        '<button class="barebtn" data-act="trCoachExit" title="К Профилю" aria-label="К Профилю">' + ICONS.back + '</button></div>';
+        '<button class="tb-user" data-act="trCoachExit" title="К Профилю" aria-label="К Профилю">' + ICONS.back + '</button></div>';
     const code = trMe().inviteCode;
     /* [фидбек владельца 15.12] развёрнутый блок кода убран: кнопка «➕ Добавить
        подопечного» → модалка с кодом (trInviteModal); список — под кнопкой */
@@ -4742,7 +4743,7 @@ function trStudentHtml() {
     let h = '<div class="card"><div class="exhead">' +
         '<span class="tr-ava" style="width:56px;height:56px;">' + esc(trInitials(d ? d.name : (l && l.studentName))) + '</span>' +
         '<span class="t1" style="flex:1;min-width:0;">' + esc(d ? d.name : (l && l.studentName || 'Подопечный')) + '</span>' +
-        '<button class="barebtn" data-act="trStudentsBack" title="К списку" aria-label="К списку">' + ICONS.back + '</button></div>';
+        '<button class="tb-user" data-act="trStudentsBack" title="К списку" aria-label="К списку">' + ICONS.back + '</button></div>';
     if (l && l.since) h += '<p class="meta">в подопечных с ' + esc(trDateRu(l.since)) + '</p>';
     /* анкета подопечного (§7.2а): видна только связанному тренеру */
     if (d) {
@@ -4916,7 +4917,7 @@ function renderCoachTab() {
     if (TR.pickOpen) {
         const list = (trMe().linksAsTrainer || []);
         let h = '<div class="card"><div class="exhead"><p class="t1">Кому тренировка?</p>' +
-            '<button class="barebtn" data-act="trPickCancel" title="Отмена" aria-label="Отмена">' + ICONS.back + '</button></div>';
+            '<button class="tb-user" data-act="trPickCancel" title="Отмена" aria-label="Отмена">' + ICONS.back + '</button></div>';
         for (const l of list) {
             h += '<button class="tr-res" data-act="trPickGo" data-a="' + l.student + '">' +
                 '<span class="tr-ava" style="width:44px;height:44px;">' + esc(trInitials(l.studentName)) + '</span>' +
@@ -6882,10 +6883,11 @@ function openEntryModalIdx(w, exIdx, setIdx) {
        жёлтая prime-кнопка (💾 Сохранить / ➕ Добавить), нижние дубли убраны */
     const mHead = isNew
         ? '<div class="mtitle-row"><p class="mtitle">Новая запись</p>' +
-          '<button class="barebtn" data-act="closeModal" title="Назад" aria-label="Назад">' + ICONS.back + '</button></div>'
+          /* [баг владельца 16.12] иконки шапки — в рамке-фоне как topbar-стрелка (tb-user) */
+          '<button class="tb-user" data-act="closeModal" title="Назад" aria-label="Назад">' + ICONS.back + '</button></div>'
         : '<div class="mtitle-row"><p class="mtitle">Изменить запись</p>' +
-          '<button class="barebtn trash-bare" data-act="deleteEntry" title="Удалить запись" aria-label="Удалить запись">' + ICONS.trash + '</button>' +
-          '<button class="barebtn" data-act="closeModal" title="Закрыть" aria-label="Закрыть">' + ICONS.cross + '</button></div>';
+          '<button class="tb-user trash-bare" data-act="deleteEntry" title="Удалить запись" aria-label="Удалить запись">' + ICONS.trash + '</button>' +
+          '<button class="tb-user" data-act="closeModal" title="Закрыть" aria-label="Закрыть">' + ICONS.cross + '</button></div>';
     let h = mHead +
         '<p class="msub">' + esc(e.name) + '</p>' +
         '<div class="fglass">' +

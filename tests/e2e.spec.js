@@ -1890,7 +1890,8 @@ test.describe('GymHelper e2e', function () {
         const back = row.locator('[data-act="closeModal"]');
         await expect(back).toHaveCount(1);
         await expect(back).toHaveAttribute('aria-label', 'Назад');
-        await expect(row.locator('.barebtn')).toHaveCount(1);
+        /* [баг владельца 16.12] «←» в рамке-фоне — класс tb-user, не голая barebtn */
+        await expect(row.locator('.tb-user')).toHaveCount(1);
         /* низ: единственная кнопка — жёлтая prime «➕ Добавить»; «Закрыть»/«Удалить» внизу нет */
         const bottom = page.locator('.modal.open .btnrow .btn');
         await expect(bottom).toHaveCount(1);
@@ -1925,7 +1926,8 @@ test.describe('GymHelper e2e', function () {
         await expect(row.locator('[data-act="deleteEntry"]')).toHaveCount(1);
         await expect(row.locator('[data-act="deleteEntry"]')).toHaveClass(/trash-bare/);
         await expect(row.locator('[data-act="closeModal"]')).toHaveCount(1);
-        await expect(row.locator('.barebtn')).toHaveCount(2);
+        /* [баг владельца 16.12] иконки шапки в рамке-фоне — класс tb-user */
+        await expect(row.locator('.tb-user')).toHaveCount(2);
         /* низ: единственная жёлтая prime «💾 Сохранить»; красной «🗑 Удалить запись» и «Закрыть» внизу нет */
         const bottom = page.locator('.modal.open .btnrow .btn');
         await expect(bottom).toHaveCount(1);
@@ -8560,6 +8562,52 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         if (!freshR || freshR.mode !== 'with_trainer') {
             throw new Error('«Повторить прошлой» применился без вида «с тренером»: ' + JSON.stringify(freshR));
         }
+        await ctxB.close();
+    });
+
+    /* [баг владельца 16.12] «←» на тренерских подэкранах — в рамке-фоне как topbar-стрелка */
+    test('баг владельца: «← К подопечному» на экране дневника подопечного — с фоном (tb-user), не голая', async ({ page, browser, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'coachFrame');
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await becomeTrainer(page, 'Тренер Рамка', 'Осанка');
+        await page.locator('.arow', { hasText: 'Подопечные' }).click();
+        await page.locator('.arow', { hasText: 'Добавить подопечного' }).click();
+        await page.locator('button', { hasText: 'Новый код' }).click();
+        await expect(page.locator('#invModalCode')).not.toHaveText('—', { timeout: 5000 });
+        const code = (await page.locator('#invModalCode').textContent()).trim();
+        await page.locator('.modal.open [data-act="closeModal"]').click();
+        /* подопечный B: анкета + код (добро не нужно — led открывается по факту связки) */
+        const ctxB = await browser.newContext();
+        const pb = await ctxB.newPage();
+        await registerWeb(pb, 'studentFrame');
+        await pb.locator('.nav button', { hasText: 'Профиль' }).click();
+        await pb.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        await pb.locator('#trAnkName').fill('Борис');
+        await pb.locator('#trAnkGoal').fill('Форма');
+        await pb.locator('#trAnkCode').fill(code);
+        await pb.locator('[data-act="trCodeApply"]').click();
+        await pb.locator('.modal.open [data-act="trCodeConfirm"]').click();
+        /* A: синхрон соцданных через «Подопечные» (switchTab coach → trLoad) */
+        await page.locator('[data-act="trStudents"][aria-label="Подопечные"]').click();
+        await expect(page.locator('.tr-res', { hasText: 'Борис' })).toBeVisible({ timeout: 8000 });
+        /* A: «+» → «Тренировка подопечного» (один подопечный — сразу led, История) */
+        await page.locator('.nav .nfab').click();
+        await page.locator('.modal.open').first().locator('button', { hasText: 'Тренировка подопечного' }).click();
+        await expect(page.locator('#pickerList .excard').first()).toBeVisible({ timeout: 8000 });
+        await page.locator('.modal.open').first().locator('[data-act="closeModal"]').first().click();
+        /* led-История: экран «🏋️ Борис · 1» — кнопка «← К подопечному» */
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="history"]').click();
+        const ledBack = page.locator('[data-act="trLedBack"]');
+        await expect(ledBack).toBeVisible({ timeout: 5000 });
+        const cs = await ledBack.evaluate(function (el) {
+            const c = getComputedStyle(el);
+            return { cls: el.className, bg: c.backgroundColor, brd: c.borderRadius };
+        });
+        if (cs.cls.indexOf('barebtn') !== -1) throw new Error('trLedBack остался голым barebtn: ' + cs.cls);
+        if (cs.cls.indexOf('tb-user') === -1) throw new Error('trLedBack не tb-user: ' + cs.cls);
+        if (cs.bg === 'rgba(0, 0, 0, 0)' || cs.bg === 'transparent') throw new Error('trLedBack без фона: ' + cs.bg);
+        if (cs.brd !== '9px') throw new Error('радиус trLedBack не как у эталона tb-user: ' + cs.brd);
         await ctxB.close();
     });
 
