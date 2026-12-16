@@ -1500,10 +1500,21 @@ const ACTIONS = {
         render();
     },
     trPickCancel: function () { TR.pickOpen = false; render(); },
+    /* [П.7 15.12] «Тренировка» в topbar: открыть карточку активной тренировки */
+    openActiveW: function (a) {
+        const w = +a ? findW(+a) : activeWorkout();
+        if (!w) return;
+        viewWid = w.id;
+        tab = 'history';
+        render();
+    },
     trPickGo: function (a) { trPickGo(+a); },
     trWfNew: function () { trWfNew(); },
     trWfNew: function () { trWfNew(); },
     newBlank: function () { closeModal(); startBlank(); },
+    /* [П.5 15.12] вид тренировки: сам / с тренером */
+    modePickTrainer: function () { modeGo('with_trainer'); },
+    modePickSelf: function () { modeGo(''); },
     newRepeat: function () { newRepeatLast(); },
     newRepeatFrom: function (a) { newRepeatFrom(+a); },
     conflictKeep: function () { conflictKeep(); },
@@ -1918,7 +1929,11 @@ const ACTIONS = {
     trCardOpen: function () { TR.cardOpen = true; render(); },
     trCardSave: function () { trCardSave(); },
     /* [TRN v6] подопечный: анкета «Добавить тренера» + код (§7.2а) */
-    trAnketaOpen: function () { TR.anketaOpen = true; render(); },
+    trAnketaOpen: function () {
+        /* [П.4 15.12] сворачиваемый блок: повторный клик по заголовку сворачивает */
+        TR.anketaOpen = !TR.anketaOpen;
+        render();
+    },
     trNameFromTg: function () {
         const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
         const nm = u ? ((u.first_name || '') + ' ' + (u.last_name || '')).trim() : '';
@@ -1930,7 +1945,7 @@ const ACTIONS = {
     trCodeApply: function () { trCodeApply(); },
     trCodeConfirm: function () { trCodeConfirm(); },
     /* [TRN v6] доступ подопечного к записям тренера (§8 v6) */
-    trAccessRequest: function () { trAccessRequest(); },
+    trAccessRequest: function (a) { trAccessRequest(a ? +a : 0); },
     /* [П.2/П.4] дропдаун добра: grant-выбор → access-grant; «Скрыты» → revoke (с confirm).
        [фидбек владельца 15.12] после применения — модалка закрывается */
     trAccApply: async function () {
@@ -2062,8 +2077,10 @@ function render() {
         ↻ Повторить (newRepeatFrom, НЕ prime) / ← Назад (автосейв-выход) */
     const bw = (!settingsOpen && tab === 'history' && viewWid) ? findW(viewWid) : null;
     /* [TRN v7] led-контекст: тренер ведёт всё (решение 13.12) — «Удалить» доступна
-       и для тренировки «от тренера» */
-    const bwDel = !bw || !!trLed || !(bw.author === 'trainer');
+       и для тренировки «от тренера».
+       [П.5 15.12] подопечный при добре view_edit — право удаления тренировки
+       «от тренера» (право редактирования = право удаления) */
+    const bwDel = !bw || !!trLed || !(bw.author === 'trainer') || trMyAccess() === 'view_edit';
     if (bw && !bw.finished) {
         h += '<div class="backbar"><div class="ab-row">' +
             (bwDel ? '<button class="btn sec icbtn bb-del" data-act="confirmModal" data-a="Удалить тренировку?" data-b="deleteWorkout" data-c="' + bw.id + '" title="Удалить" aria-label="Удалить тренировку">' + ICONS.trash + '<span>Удалить</span></button>' : '') +
@@ -2219,12 +2236,25 @@ function topbarHtml() {
     /* [ONB-T4] пара [ 📅 ][ ⚙ ] обёрнута в .tbpair (носитель подсветки, ред. 5);
        на шаге 3 topbar поднят (tut-lift), чтобы затемнение накрыло нижнюю панель */
     const tutPairSpot = (tutOpen && tutStep === 2) ? '<span class="spot wrap pair" aria-hidden="true"></span>' : '';
+    /* [П.7 15.12] активная тренировка — кнопка «Тренировка» по середине пилюли topbar
+       на всех вкладках; тап — карточка активной тренировки (редактирование) */
+    const actW = activeWorkout();
+    const actBtn = (actW && !viewWid && !inLed && !backBtn) ?
+        '<span class="tb-midflex"></span>' +
+        '<button class="tb-active" data-act="openActiveW" data-a="' + actW.id + '" title="Тренировка">🏋 Тренировка</button>' +
+        '<span class="tb-midflex"></span>' : '';
     return '<div class="topbar' + (tutOpen && tutStep === 2 ? ' tut-lift' : '') + '">' +
         backBtn +
         '<span class="tb-title">' + (tab === 'coach' ? 'Подопечные' : (names[tab] || 'История')) + '</span>' +
+        actBtn +
         '<span class="tbpair">' + stBtn + calBtn +
         '<button class="tb-user" data-act="openSettings" title="Настройки" aria-label="Настройки">' + ICONS.gear + '</button>' +
         tutPairSpot + '</span></div>';
+}
+
+/* [П.7 15.12] активная тренировка (любая: своя или «от тренера» при view_edit) */
+function activeWorkout() {
+    return G.workouts.find(function (w) { return !w.finished; }) || null;
 }
 
 /* ---------- карточка рекорда периода ---------- */
@@ -2304,8 +2334,10 @@ function previewCard(w, ro) {
        на ЭТУ тренировку (решение владельца 15.12: детали открываются через ведение) */
     let h = '<div class="pcard' + (w.finished ? '' : ' glow') + '"' +
         (ro ? ' data-act="trHistOpen" data-a="' + w.id + '"' : ' data-act="openHistory" data-a="' + w.id + '"') + '>';
-    /* [TRN v6 §9.3] тренировки «от тренера» — бейдж авторства рядом с датой */
-    const trBadge = w.author === 'trainer' ? '<span class="pc-pill acc">🧑‍🏫 от тренера</span>' : '';
+    /* [TRN v6 §9.3] тренировки «от тренера» — бейдж авторства рядом с датой.
+       [П.5 15.12] «с тренером» — пометка вида тренировки (выбор подопечного) */
+    const trBadge = w.author === 'trainer' ? '<span class="pc-pill acc">🧑‍🏫 от тренера</span>' :
+        (w.mode === 'with_trainer' ? '<span class="pc-pill acc">🤝 с тренером</span>' : '');
     /* [UX-T20] иконка времени суток из строки даты убрана — дата осталась текстом */
     h += '<div class="pc-daterow">' +
         '<span class="pc-date">' + esc(hasTitle ? String(w.title).split('\n')[0].trim() : dateStr) + '</span>' +
@@ -3173,7 +3205,8 @@ function workoutCard(w) {
        нижняя «← Назад» */
     h += '<div class="wchead' + (w.finished ? ' fin' : ' act') + '"><div class="wctitles"' +
         (canEdit ? ' data-act="titleModal" data-a="' + w.id + '" title="Переименовать тренировку"' : '') + '><p class="t1">' +
-        esc(lines[0]) + (trAuth ? ' <span class="tr-mini acc">от тренера</span>' : '') + '</p></div>' +
+        esc(lines[0]) + (trAuth ? ' <span class="tr-mini acc">от тренера</span>' : '') +
+        (w.mode === 'with_trainer' ? ' <span class="tr-mini acc">с тренером</span>' : '') + '</p></div>' +
         '<div class="wcicons">' +
         (canEdit ? '<button class="barebtn" data-act="timeModal" data-a="' + w.id + '" title="Время">' + ICONS.timer + '</button>' : '') +
         '</div></div>';
@@ -3241,8 +3274,10 @@ function workoutCard(w) {
         h += '<div class="btnrow"><button class="btn wide share-new" id="shareBtn' + w.id + '" data-act="shareSheet" data-a="' + w.id + '">📤 Поделиться<span class="tag">выбор</span></button></div>';
     }
     /* [UX-T22] «Добавить упражнение» — кнопка на всю ширину под упражнениями
-       (➕ из шапки убрана); только у активной */
-    if (!w.finished) {
+       (➕ из шапки убрана); только у активной.
+       [П.8 15.12] гейт как у «Добавить подход» (canLog): при view — read-only
+       (раньше кнопка была видна при view — дыра несогласованных гейтов) */
+    if (!w.finished && canLog) {
         h += '<div class="btnrow"><button class="btn sec wide" data-act="openPicker" data-a="' + w.id + '">➕ Добавить упражнение</button></div>';
     }
     /* [UX-S17] заметка тренировки: одно поле в карточке (активной и завершённой) —
@@ -4344,10 +4379,19 @@ function trModeOn() {
     return !!(c && c.status !== 'hidden');
 }
 function trMyLink() { return (trMe().linksAsStudent || [])[0] || null; }
-/* доступ подопечного к записям тренера (§8 v6): 'none'|'view'|'view_edit'; null — связки нет */
+/* доступ подопечного к записям тренера (§8 v6): 'none'|'view'|'view_edit'; null — связки нет.
+   [П.6 15.12] несколько тренеров: добро — максимум по всем связкам
+   (тренировки «от тренера» в дневнике не привязаны к конкретному тренеру) */
 function trMyAccess() {
-    const l = trMyLink();
-    return l ? (l.access || 'none') : null;
+    const ls = (trMe().linksAsStudent || []);
+    if (!ls.length) return null;
+    let acc = 'none';
+    for (const l of ls) {
+        const a = l.access || 'none';
+        if (a === 'view_edit') return 'view_edit';
+        if (a === 'view') acc = 'view';
+    }
+    return acc;
 }
 function trMyId() {
     /* [APP-S1×TRN] токен-режим: свой id — из AUTH.id (userId из /api/init|register|login);
@@ -4411,7 +4455,8 @@ async function trLeaveMode() {
             body: JSON.stringify({ initData: INIT, enabled: false }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
-        if (!j.ok) { toast('Не удалось выключить режим', true); return; }
+        /* [П.9 15.12] статус в тосте — диагностика «Не удалось выключить режим» */
+        if (!j.ok) { toast('Не удалось выключить режим' + (r.status ? ' (' + r.status + ')' : ''), true); return; }
         if (TR.me) {
             if (TR.me.card) TR.me.card.status = 'hidden';
             if (j.warning) toast(j.warning);
@@ -4502,15 +4547,17 @@ function trCardFormHtml(card) {
         '<textarea id="trBio" maxlength="300" rows="3" placeholder="Коротко: чем занимаетесь, подход">' + esc(card.bio || '') + '</textarea>' +
         '<div class="btnrow"><button class="btn prime wide" data-act="trCardSave">Сохранить</button></div>';
 }
-/* анкета подопечного (§7.2а v4, Э-4): имя (+TG), цель, пожелания, код тренера */
+/* анкета подопечного (§7.2а v4, Э-4): имя (+TG), цель, пожелания, код тренера.
+   [П.4 15.12] сворачиваемый блок: заголовок-кнопка есть и в раскрытом виде */
 function trAnketaHtml() {
+    const head = '<button class="arow" data-act="trAnketaOpen"><span class="aico">➕</span>Добавить тренера' +
+        '<span class="chevr">' + (TR.anketaOpen ? ICONS.chevD : ICONS.chevR) + '</span></button>';
     if (!TR.anketaOpen) {
-        return '<button class="arow" data-act="trAnketaOpen"><span class="aico">➕</span>Добавить тренера' +
-            '<span class="chevr">' + ICONS.chevR + '</span></button>';
+        return head;
     }
     const hasTgName = !!(tg && tg.initDataUnsafe && tg.initDataUnsafe.user &&
         ((tg.initDataUnsafe.user.first_name || '') + (tg.initDataUnsafe.user.last_name || '')).trim());
-    return '<div class="hr"></div><div class="flabel" style="margin-top:0;">Добавить тренера</div>' +
+    return '<div class="hr"></div>' + head +
         '<div class="flabel">Твое имя</div>' +
         '<div class="prow"><div class="pf" style="flex:2 1 120px;"><input id="trAnkName" maxlength="40" value="' + escAttr(TR.anketaName) + '"></div>' +
         (hasTgName ? '<button class="btn pfsave" data-act="trNameFromTg">Из Telegram</button>' : '') + '</div>' +
@@ -4523,23 +4570,27 @@ function trAnketaHtml() {
         '<button class="btn pfsave" data-act="trCodeApply">Применить</button></div>' +
         '<p class="meta">Код даёт тренер. Связка создаётся сразу; записи тренера будут скрыты, пока он не даст добро.</p>';
 }
-/* блок «Мой тренер» (§8 v6): имя/специализация, статус добра, запрос/разрыв */
+/* блок «Мои тренеры» (§8 v6): имя/специализация, статус добра, запрос/разрыв.
+   [П.6 15.12] несколько тренеров — блок на каждую связку */
 function trMyTrainerHtml() {
-    const l = trMyLink();
-    if (!l) return '';
-    let h = '<div class="hr"></div><div class="trhead"><span class="lbl"><b>Мой тренер</b>' +
-        '<span>' + esc(l.peerName || 'Тренер') + (l.trainerSpec ? ' · ' + esc(l.trainerSpec) : '') +
-        (l.since ? ' · с ' + trDateRu(l.since) : '') + '</span></span></div>';
-    if (l.studentGoal) h += '<p class="meta">Цель: ' + esc(l.studentGoal) + '</p>';
-    const acc = l.access || 'none';
-    h += '<p class="meta">Записи тренера: ' + esc(trAccessRu(l)) + '</p>';
-    if (acc === 'none' && !l.accessRequested) {
-        h += '<div class="btnrow"><button class="btn sec wide" data-act="trAccessRequest">Запросить у тренера</button></div>';
+    const ls = (trMe().linksAsStudent || []);
+    if (!ls.length) return '';
+    const many = ls.length > 1;
+    let h = '<div class="hr"></div><div class="trhead"><span class="lbl"><b>' +
+        (many ? 'Мои тренеры' : 'Мой тренер') + '</b></span></div>';
+    for (const l of ls) {
+        h += '<div class="card" style="margin-top:8px;"><p class="t1">🧑‍🏫 ' + esc(l.peerName || 'Тренер') +
+            (l.trainerSpec ? ' <span class="tr-mini">' + esc(l.trainerSpec) + '</span>' : '') + '</p>' +
+            (l.since ? '<p class="meta">с ' + trDateRu(l.since) + '</p>' : '') +
+            (l.studentGoal ? '<p class="meta">Цель: ' + esc(l.studentGoal) + '</p>' : '') +
+            '<p class="meta">Записи тренера: ' + esc(trAccessRu(l)) + '</p>' +
+            ((l.access || 'none') === 'none' && !l.accessRequested ?
+                '<div class="btnrow"><button class="btn sec wide" data-act="trAccessRequest" data-a="' + l.trainer + '">Запросить у тренера</button></div>' : '') +
+            ((l.access || 'none') === 'view' ?
+                '<div class="btnrow"><button class="btn sec wide" data-act="trAccessRequest" data-a="' + l.trainer + '">Запросить + редактирование</button></div>' : '') +
+            '<div class="btnrow"><button class="btn sec wide" data-act="trBreakAsk" data-a="' + l.trainer + '">Разорвать связь</button></div>' +
+            '</div>';
     }
-    if (acc === 'view') {
-        h += '<div class="btnrow"><button class="btn sec wide" data-act="trAccessRequest">Запросить + редактирование</button></div>';
-    }
-    h += '<div class="btnrow"><button class="btn sec wide" data-act="trBreakAsk" data-a="' + l.trainer + '">Разорвать связь</button></div>';
     return h;
 }
 function haveTrainerNow() {
@@ -4644,10 +4695,10 @@ async function trInviteAction(action) {
     } catch (e) { toast('Нет связи с сервером', true); }
 }
 /* доступ подопечного к записям тренера (§8 v6): запрос/отзыв */
-async function trAccessRequest() {
+async function trAccessRequest(trainerId) {
     try {
         const r = await fetch('/api/social/access-request', { method: 'POST', headers: authHeaders(),
-            body: JSON.stringify({ initData: INIT }) });
+            body: JSON.stringify({ initData: INIT, trainerId: trainerId || 0 }) });
         let j = {};
         try { j = await r.json(); } catch (e2) { /* noop */ }
         if (!j.ok) { toast('Не удалось отправить запрос', true); return; }
@@ -6012,23 +6063,41 @@ function startWorkout() {
 function startBlank() {
     /* [UX-B7] при активной тренировке вторая не создаётся — диалог как в боте */
     activeConflictAsk(function () {
-        scrollDropAll(); /* [UX-I22] в истории появилась активная карточка */
-        const w = { id: G.nextId++, date: todayISO(), started: nowLocalISO(), ended: '', finished: false, title: '', nutrition: '', exercises: [] };
-        if (G.nextId < 1) G.nextId = 1;
-        /* [UX-T40] разминка первым упражнением — РОВНО ОДИН РАЗ при создании (§4.1):
-            способом startExercise, но без установки CUR; удалил пользователь её сам —
-            не возвращаем (проверок «а есть ли разминка» при рендере/сейве нет, §4.2) */
-        if (G.warmupFirst === true) {
-            w.exercises.push({ name: warmupResolved().name, sets: [], st: nowLocalISO(), en: '' });
-        }
-        G.workouts.push(w);
-        save().then(function (r) {
-            /* [UX-T28] при 409 (conflict) тост «Данные были удалены...» уже от doSave */
-            if (r === 'err') toast('Нет связи: тренировка сохранится при следующей записи', true);
-            /* сразу экран редактирования тренировки (карточка + пикер), а не главный экран */
-            openHistory(w.id);
-            openPicker(w.id);
-        });
+        /* [П.5 15.12] вид тренировки: подопечный со связкой выбирает «Сам / С тренером» */
+        if (haveTrainerNow()) { modeAsk(); return; }
+        createBlank('');
+    });
+}
+/* [П.5 15.12] выбор вида тренировки (подопечный со связкой): с тренером —
+   помечается (w.mode='with_trainer'), тренер видит пометку в дневнике */
+function modeAsk() {
+    openModal('<p class="mtitle">Вид тренировки</p>' +
+        '<div class="btnrow"><button class="btn prime wide" data-act="modePickTrainer">🤝 С тренером</button></div>' +
+        '<div class="btnrow"><button class="btn sec wide" data-act="modePickSelf">🏋 Сам</button></div>' +
+        '<div class="btnrow"><button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
+}
+function modeGo(mode) {
+    closeModal();
+    createBlank(mode);
+}
+function createBlank(mode) {
+    scrollDropAll(); /* [UX-I22] в истории появилась активная карточка */
+    const w = { id: G.nextId++, date: todayISO(), started: nowLocalISO(), ended: '', finished: false, title: '', nutrition: '', exercises: [] };
+    if (mode === 'with_trainer') w.mode = 'with_trainer';
+    if (G.nextId < 1) G.nextId = 1;
+    /* [UX-T40] разминка первым упражнением — РОВНО ОДИН РАЗ при создании (§4.1):
+        способом startExercise, но без установки CUR; удалил пользователь её сам —
+        не возвращаем (проверок «а есть ли разминка» при рендере/сейве нет, §4.2) */
+    if (G.warmupFirst === true) {
+        w.exercises.push({ name: warmupResolved().name, sets: [], st: nowLocalISO(), en: '' });
+    }
+    G.workouts.push(w);
+    save().then(function (r) {
+        /* [UX-T28] при 409 (conflict) тост «Данные были удалены...» уже от doSave */
+        if (r === 'err') toast('Нет связи: тренировка сохранится при следующей записи', true);
+        /* сразу экран редактирования тренировки (карточка + пикер), а не главный экран */
+        openHistory(w.id);
+        openPicker(w.id);
     });
 }
 
@@ -6807,14 +6876,21 @@ function openEntryModalIdx(w, exIdx, setIdx) {
         /* [UX-E5] пилюля плана — пока у упражнения нет записей */
         entryPillHtml(e, isNew) +
         '<div class="keyrow">' +
-        /* [UX-T26] мелкий инкремент веса 0,25 кг (был 0,5) — точность под шаг 1,25 кг */
-        ['0.25', '1', '2', '5', '10', '15', '20', '50'].map(function (n) {
+        /* [UX-T26] мелкий инкремент веса 0,25 кг (был 0,5) — точность под шаг 1,25 кг.
+           [П.1 15.12] убраны +2/+10/+15 (владелец: редко нужны) */
+        ['0.25', '1', '5', '20', '50'].map(function (n) {
             const label = n === '0.25' ? '+0,25' : '+' + n;
             return '<button class="k plus" data-act="wAdd" data-a="' + n + '">' + label + '</button>';
         }).join('') +
         '</div>' +
         '<div class="keyrow">' +
-        ['10', '20', '30', '50', '60', '80', '100', '200'].map(function (n) {
+        /* [П.1-бис 15.12] фиксированные 40/70/90 добавлены (два ряда по 6/5 — читаемость) */
+        ['10', '20', '30', '40', '50', '60'].map(function (n) {
+            return '<button class="k" data-act="wSet" data-a="' + n + '">' + n + '</button>';
+        }).join('') +
+        '</div>' +
+        '<div class="keyrow">' +
+        ['70', '80', '90', '100', '200'].map(function (n) {
             return '<button class="k" data-act="wSet" data-a="' + n + '">' + n + '</button>';
         }).join('') +
         '</div>' +
@@ -6839,12 +6915,13 @@ function openEntryModalIdx(w, exIdx, setIdx) {
         }).join('') +
         '</div>' +
         /* второй ряд: пресеты частых значений в начале (тап вставляет значение целиком,
-           как старые чипсы), инкременты дальше — всего два ряда, без третьей строки */
+           как старые чипсы), инкременты дальше — всего два ряда, без третьей строки.
+           [П.2 15.12] фикс +15; быстрые без +2 (владелец: редко нужен) */
         '<div class="keyrow">' +
-        ['10', '12'].map(function (n) {
+        ['10', '12', '15'].map(function (n) {
             return '<button class="k" data-act="repsSet" data-a="' + n + '">' + n + '</button>';
         }).join('') +
-        ['1', '2', '5', '10'].map(function (n) {
+        ['1', '5', '10'].map(function (n) {
             return '<button class="k plus" data-act="repsAdd" data-a="' + n + '">+' + n + '</button>';
         }).join('') +
         '</div>' +

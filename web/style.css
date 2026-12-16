@@ -214,7 +214,23 @@ button { font-family: inherit; }
 }
 .tb-user svg { width: 18px; height: 18px; }
 /* [UX-T23] стрелка «←» (tb-back) из шапки секции убрана — топбар: заголовок + профиль */
-.topbar .tb-title { flex: 1 1 auto; min-width: 0; }
+.topbar .tb-title { flex: 0 1 auto; min-width: 0; }
+/* [П.7 15.12] активная тренировка в topbar: кнопка «Тренировка» по середине пилюли
+   (tb-midflex — симметричные распорки слева/справа от кнопки) */
+.topbar .tb-midflex { flex: 1 1 0; }
+.tb-active {
+    flex: none;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    background: rgba(255, 194, 32, .14);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
 
 /* ============ [DSN-I1] нижняя навигация: плавающая стеклянная пилюля 52px
    (4 таба + янтарная FAB вровень). Спека docs/dsn-i1-glass-pill.md §4 ============ */
@@ -965,8 +981,16 @@ summary .wip, .setrow .wip { font-size: 11.5px; font-weight: 400; color: var(--m
 /* [UX-T18] «Удалить» в backbar активной тренировки: sec с красным текстом и корзиной */
 .backbar .bb-del { color: var(--danger); gap: 6px; }
 .backbar .bb-del svg { width: 16px; height: 16px; }
-/* [UX-T22] «← Назад» в backbar: иконка + текст */
-.backbar .bb-back { gap: 6px; }
+/* [UX-T22] «← Назад» в backbar: иконка + текст.
+   [П.3 15.12] в рамке и с фоном — как «←» в topbar (tb-user): непрозрачный фон
+   var(--btn), радиус как у topbar-кнопок */
+.backbar .bb-back {
+    gap: 6px;
+    background: var(--btn);
+    border-radius: 12px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
 .backbar .bb-back svg { width: 16px; height: 16px; }
 /* backbar висит fixed над скроллящимся контентом карточки (#87): на промежуточных
    позициях скролла под ним проходит красная «Удалить тренировку», и сквозь
