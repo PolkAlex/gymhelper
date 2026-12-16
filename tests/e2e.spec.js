@@ -1868,14 +1868,14 @@ test.describe('GymHelper e2e', function () {
         /* подписи по гибриду */
         await expect(page.locator('.modal.open .flabel', { hasText: 'Вес, кг (0 — без веса)' })).toHaveCount(1);
         await expect(page.locator('.modal.open .flabel', { hasText: 'Повторения (например 12, 8-10)' })).toHaveCount(1);
-        /* инкременты веса +0,25…+50 и ряд 10…200 */
-        await expect(page.locator('.modal.open [data-act="wAdd"]')).toHaveCount(8);
-        await expect(page.locator('.modal.open [data-act="wSet"]')).toHaveCount(8);
+        /* инкременты веса +0,25/+1/+5/+20/+50 и фиксированные два ряда 10-200 (П.1 15.12) */
+        await expect(page.locator('.modal.open [data-act="wAdd"]')).toHaveCount(5);
+        await expect(page.locator('.modal.open [data-act="wSet"]')).toHaveCount(11);
         await expect(page.locator('.modal.open .modal-box', { hasText: '+0,25' })).toBeVisible();
-        /* подходы 1-8; повторения — два ряда: 1-8 и 10/12 (пресеты) + +1/+2/+5/+10, третьего ряда нет */
+        /* подходы 1-8; повторения — два ряда: 1-8 и 10/12/15 (пресеты) + +1/+5/+10 (П.2: без +2) */
         await expect(page.locator('.modal.open [data-act="setsSet"]')).toHaveCount(8);
-        await expect(page.locator('.modal.open [data-act="repsSet"]')).toHaveCount(10);
-        await expect(page.locator('.modal.open [data-act="repsAdd"]')).toHaveCount(4);
+        await expect(page.locator('.modal.open [data-act="repsSet"]')).toHaveCount(11);
+        await expect(page.locator('.modal.open [data-act="repsAdd"]')).toHaveCount(3);
         await page.locator('[data-act="closeModal"]').click();
         await expect(page.locator('.modal.open')).not.toBeVisible();
     });
@@ -1946,14 +1946,14 @@ test.describe('GymHelper e2e', function () {
         await startAndPick(page, EX);
         await expect(page.locator('#mWeight')).toHaveValue('0');
         await page.locator('[data-act="wAdd"][data-a="20"]').click();
-        await page.locator('[data-act="wAdd"][data-a="15"]').click();
-        await expect(page.locator('#mWeight')).toHaveValue('35');
+        await page.locator('[data-act="wAdd"][data-a="5"]').click();
+        await expect(page.locator('#mWeight')).toHaveValue('25');
         await page.locator('[data-act="setsSet"][data-a="2"]').click();
         await page.locator('#mReps').fill('12');
         await page.locator('[data-act="saveEntry"]').click();
         await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
         await openActiveDetail(page);
-        await expect(page.locator('.expill .entry').first()).toContainText('35 кг, 2 подхода по 12 повторений', { timeout: 5000 });
+        await expect(page.locator('.expill .entry').first()).toContainText('25 кг, 2 подхода по 12 повторений', { timeout: 5000 });
     });
 
     test('вес 0 — в записи без веса (не пишем «0 кг»)', async ({ page }) => {
@@ -1971,22 +1971,22 @@ test.describe('GymHelper e2e', function () {
         if (entryTxt.includes('кг') || entryTxt.includes('0')) throw new Error('нулевая масса попала в запись: ' + entryTxt);
     });
 
-    test('подходы и повторения кнопками: 8 + 2 = 10', async ({ page }) => {
+    test('подходы и повторения кнопками: 8 + 5 = 13', async ({ page }) => {
         await openApp(page);
         await startAndPick(page, EX);
         await page.locator('[data-act="setsSet"][data-a="5"]').click();
         await expect(page.locator('#mSets')).toHaveValue('5');
         await page.locator('[data-act="repsSet"][data-a="8"]').click();
         await expect(page.locator('#mReps')).toHaveValue('8');
-        await page.locator('[data-act="repsAdd"][data-a="2"]').click();
-        await expect(page.locator('#mReps')).toHaveValue('10');
+        await page.locator('[data-act="repsAdd"][data-a="5"]').click();
+        await expect(page.locator('#mReps')).toHaveValue('13');
         await page.locator('[data-act="saveEntry"]').click();
         await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
         await openActiveDetail(page);
-        await expect(page.locator('.expill .entry').first()).toContainText('5 подходов по 10 повторений', { timeout: 5000 });
+        await expect(page.locator('.expill .entry').first()).toContainText('5 подходов по 13 повторений', { timeout: 5000 });
     });
 
-    test('редактирование записи: +10 к существующим 100 = 110', async ({ page }) => {
+    test('редактирование записи: +20 к существующим 100 = 120', async ({ page }) => {
         await openApp(page);
         await startAndPick(page, EX);
         await page.locator('#mWeight').fill('100');
@@ -1997,12 +1997,12 @@ test.describe('GymHelper e2e', function () {
         await openActiveDetail(page);
         await page.locator('.expill .entry').first().click();
         await expect(page.locator('#mWeight')).toHaveValue('100', { timeout: 5000 });
-        await page.locator('[data-act="wAdd"][data-a="10"]').click();
-        await expect(page.locator('#mWeight')).toHaveValue('110');
+        await page.locator('[data-act="wAdd"][data-a="20"]').click();
+        await expect(page.locator('#mWeight')).toHaveValue('120');
         await page.locator('[data-act="saveEntry"]').click();
         await expect(page.locator('.modal.open')).not.toBeVisible({ timeout: 5000 });
         await openActiveDetail(page);
-        await expect(page.locator('.expill .entry').first()).toContainText('110 кг', { timeout: 5000 });
+        await expect(page.locator('.expill .entry').first()).toContainText('120 кг', { timeout: 5000 });
     });
 
     test('вес: +0,25 и +50, запятая в записи', async ({ page }) => {
@@ -8393,6 +8393,115 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         /* кнопка «Из Telegram» вне Telegram (initDataUnsafe пуст) — не рендерится */
         await expect(page.locator('[data-act="trNameFromTg"]')).toHaveCount(0);
     });
+
+    test('фидбек 15.12: пикеры веса/повторений, анкета-accordion, пилюля «Тренировка»', async ({ page, request }) => {
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'fb15');
+        /* [П.7] активная тренировка: пилюля «Тренировка» в topbar на всех вкладках */
+        await page.locator('.nav .nfab').click();
+        /* у новичка возможна старт-модалка (демо-шаблоны) — «С пустого списка»;
+           пикер дефолтно «★ Любимые» (пусто) → чип «Все» → каталог */
+        await page.locator('.modal.open').first().waitFor({ state: 'visible', timeout: 4000 }).catch(function () { });
+        const fbStartBtn = page.locator('.modal.open button', { hasText: 'С пустого списка' });
+        if (await fbStartBtn.count()) await fbStartBtn.first().click();
+        await expect(page.locator('.modal.open #pickerSections .chip', { hasText: 'Все' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.modal.open #pickerSections .chip', { hasText: 'Все' }).first().click();
+        await page.locator('#pickerList .excard').first().click();
+        /* pickCatEx сразу открывает модалку записи — «Новая запись» */
+        await expect(page.locator('.mtitle', { hasText: 'Новая запись' })).toBeVisible({ timeout: 8000 });
+        /* [П.1/П.1-бис] вес (первый fglass): +2/+10/+15 убраны; фикс 40/70/90 добавлены */
+        const wLabels = await page.locator('.modal.open .fglass').first().locator('.keyrow .k').allTextContents();
+        const wAll = wLabels.join('|');
+        if (wLabels.includes('+2') || wLabels.includes('+10') || wLabels.includes('+15')) {
+            throw new Error('чипы +2/+10/+15 остались в весе: ' + wAll);
+        }
+        ['40', '70', '90'].forEach(function (n) {
+            if (!wLabels.includes(n)) throw new Error('нет фиксированного веса ' + n + ': ' + wAll);
+        });
+        /* [П.2] повторения (второй ряд блока Повторения): фикс 15 есть; быстрого +2 нет */
+        const repsLabels = await page.locator('.modal.open .fglass', { hasText: 'Повторения' })
+            .locator('.keyrow').nth(1).locator('.k').allTextContents();
+        if (!repsLabels.includes('15')) throw new Error('нет фиксированных повторений 15: ' + repsLabels.join('|'));
+        if (repsLabels.includes('+2')) throw new Error('чип +2 остался в повторениях');
+        await page.locator('.modal.open').first().locator('[data-act="closeModal"]').click();
+        /* [П.7] пилюля «Тренировка» на Статистике и Профиле; тап — карточка активной */
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="stats"]').click();
+        await expect(page.locator('.tb-active', { hasText: 'Тренировка' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
+        await expect(page.locator('.tb-active', { hasText: 'Тренировка' })).toBeVisible({ timeout: 5000 });
+        await page.locator('.tb-active').click();
+        await expect(page.locator('.wchead')).toBeVisible({ timeout: 5000 });
+        await expect(page.locator('.tb-active')).toHaveCount(0); /* карточка открыта — кнопки нет */
+        /* [П.4] анкета «Добавить тренера»: сворачивается повторным кликом */
+        await page.locator('.nav .nbtn[data-act="switchTab"][data-a="profile"]').click();
+        await page.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        await expect(page.locator('#trAnkGoal')).toBeVisible({ timeout: 5000 });
+        await page.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        await expect(page.locator('#trAnkGoal')).toHaveCount(0, { timeout: 5000 });
+    });
+
+    test('П.5: вид тренировки «с тренером» (выбор + бейдж); П.8: подход при view_edit; удаление при view_edit', async ({ page, browser, request }) => {
+        test.setTimeout(120000);
+        await request.post('/api/reset', { data: {} });
+        await registerWeb(page, 'fbCoach');
+        await page.locator('.nav button', { hasText: 'Профиль' }).click();
+        await becomeTrainer(page, 'Тренер Пять', 'Осанка');
+        await page.locator('.prof .arow', { hasText: 'Подопечные' }).click();
+        await page.locator('.arow', { hasText: 'Добавить подопечного' }).click();
+        await page.locator('button', { hasText: 'Новый код' }).click();
+        await expect(page.locator('#invModalCode')).not.toHaveText('—', { timeout: 5000 });
+        const code = (await page.locator('#invModalCode').textContent()).trim();
+        await page.locator('.modal.open [data-act="closeModal"]').click();
+        const ctxB = await browser.newContext();
+        const pb = await ctxB.newPage();
+        await registerWeb(pb, 'fbStud');
+        await pb.locator('.nav button', { hasText: 'Профиль' }).click();
+        await pb.locator('.arow', { hasText: 'Добавить тренера' }).click();
+        await pb.locator('#trAnkGoal').fill('Форма');
+        await pb.locator('#trAnkCode').fill(code);
+        await pb.locator('[data-act="trCodeApply"]').click();
+        await pb.locator('.modal.open [data-act="trCodeConfirm"]').click();
+        await pb.waitForTimeout(800);
+        /* [П.5] подопечный со связкой: «+» → (если есть старт-модалка — «С пустого
+           списка») → выбор вида → «С тренером» → бейдж */
+        await pb.locator('.nav .nfab').click();
+        await pb.locator('.modal.open').first().waitFor({ state: 'visible', timeout: 4000 }).catch(function () { });
+        const startBtn = pb.locator('.modal.open button', { hasText: 'С пустого списка' });
+        if (await startBtn.count()) await startBtn.first().click();
+        await expect(pb.locator('.modal.open', { hasText: 'Вид тренировки' })).toBeVisible({ timeout: 5000 });
+        await pb.locator('[data-act="modePickTrainer"]').click();
+        /* пикер дефолтно «★ Любимые» (пусто) → чип «Все» → каталог */
+        await expect(pb.locator('.modal.open #pickerSections .chip', { hasText: 'Все' })).toBeVisible({ timeout: 8000 });
+        await pb.locator('.modal.open #pickerSections .chip', { hasText: 'Все' }).first().click();
+        await pb.locator('#pickerList .excard').first().click();
+        await pb.locator('.modal.open').first().locator('[data-act="closeModal"]').click();
+        await pb.waitForTimeout(600);
+        await pb.locator('.bb-back').click();
+        await expect(pb.locator('.pcard', { hasText: 'с тренером' }).first()).toBeVisible({ timeout: 5000 });
+        /* A: grant view_edit; B добавляет ПОДХОД (П.8) и УДАЛЯЕТ тренировку (П.5) */
+        await page.locator('[data-act="trStudents"][aria-label="Подопечные"]').click();
+        await page.locator('.tr-res').first().click();
+        await page.locator('.arow', { hasText: 'Доступ подопечного к записям' }).click();
+        await page.locator('#trAccSel').selectOption('view_edit');
+        await page.locator('[data-act="trAccApply"]').click();
+        await pb.reload();
+        await pb.locator('.pcard').first().click();
+        await expect(pb.locator('.ex-addset')).toBeVisible({ timeout: 5000 });
+        await pb.locator('.ex-addset').first().click();
+        await expect(pb.locator('#mWeight')).toBeVisible({ timeout: 5000 });
+        await pb.locator('#mWeight').fill('45');
+        await pb.locator('#mSets').fill('2');
+        await pb.locator('#mReps').fill('12');
+        await pb.locator('[data-act="saveEntry"]').click();
+        await expect(pb.locator('.entry').first()).toContainText('45', { timeout: 5000 });
+        /* [П.5] удаление при view_edit: backbar «Удалить» есть и работает */
+        await expect(pb.locator('.bb-del')).toBeVisible({ timeout: 5000 });
+        await pb.locator('.bb-del').click();
+        await pb.locator('[data-act="confirmYes"]').click();
+        await expect(pb.locator('.pcard')).toHaveCount(0, { timeout: 5000 });
+        await ctxB.close();
+    });
+
 /* [TRN v6 dobor, revyu 7] 320px: anketa, forma kartochki i dobro-stroki bez overflow */
     test('320px: анкета, форма карточки и добро-строки без overflow', async ({ page, browser, request }) => {
         await request.post('/api/reset', { data: {} });
