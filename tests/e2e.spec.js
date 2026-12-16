@@ -8649,6 +8649,15 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('[aria-label="Календарь"]').click();
         await expect(page.locator('.cal-grid')).toBeVisible({ timeout: 5000 });
         await expect(page.locator('.topbar .tb-active', { hasText: 'Тренировка' })).toBeVisible({ timeout: 5000 });
+        /* [DEPLOY_BLOCKED 16.12] полный заголовок без ellipsis-обрезки: tb-midflex
+           делили свободное место (заголовку ~80px → «Календ…» даже на desktop 536px).
+           innerText/textContent CSS-обрезку НЕ отражают — честный признак ellipsis:
+           scrollWidth > clientWidth на элементе заголовка */
+        const calTitle = await page.locator('.topbar .tb-title').evaluate(function (el) {
+            return { clipped: el.scrollWidth > el.clientWidth + 1, text: el.textContent };
+        });
+        if (calTitle.text !== 'Календарь') throw new Error('заголовок календаря не «Календарь»: «' + calTitle.text + '»');
+        if (calTitle.clipped) throw new Error('заголовок календаря обрезан ellipsis (ширина ' + await page.locator('.topbar .tb-title').evaluate(function (el) { return el.clientWidth; }) + 'px)');
         await page.locator('.topbar .tb-active').click();
         await expect(page.locator('.cal-grid')).toHaveCount(0); /* календарь закрыт */
         await expect(page.locator('.topbar .tb-title')).toHaveText('История'); /* карточка = История */
@@ -8659,6 +8668,11 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('[aria-label="Настройки"]').click();
         await expect(page.locator('.topbar .tb-title')).toHaveText('Настройки');
         await expect(page.locator('.topbar .tb-active', { hasText: 'Тренировка' })).toBeVisible({ timeout: 5000 });
+        /* [DEPLOY_BLOCKED 16.12] симметрично календарю: полный «Настройки» без обрезки */
+        const setTitle = await page.locator('.topbar .tb-title').evaluate(function (el) {
+            return el.scrollWidth > el.clientWidth + 1;
+        });
+        if (setTitle) throw new Error('заголовок «Настройки» обрезан ellipsis');
         await page.locator('.topbar .tb-active').click();
         await expect(page.locator('.topbar .tb-title')).toHaveText('История');
         await expect(page.locator('.wchead')).toBeVisible({ timeout: 5000 });

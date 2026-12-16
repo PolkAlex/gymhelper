@@ -2196,13 +2196,13 @@ function topbarHtml() {
     /* [UX-T27] экран Настроек: «←» слева (возврат на вкладку-источник), справа пусто [UX-S4 §3];
        приоритет выше подэкранов Целей/мастера — «←» Настроек возвращает на подэкран.
        [фидбек 16.12] [П.7] пилюля «Тренировка» — тап закрывает Настройки и открывает
-       карточку активной (UX-T27: подэкран закрывается; автосейв — потерь правок нет) */
+       карточку активной (UX-T27: подэкран закрывается; автосейв — потерь правок нет).
+       [DEPLOY_BLOCKED 16.12] как на календаре — пилюля без tb-midflex: на ширине
+       iPhone (~390px) три слота flex:1 оставляли заголовку ~54px → «Настро…» */
     if (settingsOpen) {
         const setW = trLed ? null : activeWorkout(); /* [TRN v7] в led пилюля скрыта — дневник подопечного */
         const setAct = setW ?
-            '<span class="tb-midflex"></span>' +
-            '<button class="tb-active" data-act="setActiveW" data-a="' + setW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' +
-            '<span class="tb-midflex"></span>' : '';
+            '<button class="tb-active" data-act="setActiveW" data-a="' + setW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' : '';
         return '<div class="topbar"><button class="tb-user" data-act="closeSettings" title="Назад" aria-label="Назад">' + ICONS.back + '</button>' +
             '<span class="tb-title tb-title-grow">Настройки</span>' + setAct + '</div>';
     }
@@ -2222,13 +2222,15 @@ function topbarHtml() {
        в .tbpair [§3.2]; [П.7] пилюля «Тренировка» — тап закрывает календарь и открывает
        карточку активной; кнопки 📅 при открытом календаре нет — он уже открыт.
        [UX-I17 §2.5/§9.1] кнопка-«тюнеры» перед шестерёнкой — пикер вида; заголовок
-       и ⚙ не меняются — e2e-локаторы целы */
+       и ⚙ не меняются — e2e-локаторы целы.
+       [DEPLOY_BLOCKED 16.12] пилюля БЕЗ tb-midflex-распорок: три слота flex:1 делили
+       свободное место — заголовку доставалось ~80px и «Календ…» резалось ellipsis
+       даже на desktop 536px; пилюля обычным потоком, свободное место целиком в
+       заголовке (tb-title-grow) */
     if (calOpen && !(tab === 'history' && viewWid)) {
         const calW = activeWorkout();
         const calAct = (calW && !viewWid) ?
-            '<span class="tb-midflex"></span>' +
-            '<button class="tb-active" data-act="calActiveW" data-a="' + calW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' +
-            '<span class="tb-midflex"></span>' : '';
+            '<button class="tb-active" data-act="calActiveW" data-a="' + calW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' : '';
         return '<div class="topbar"><button class="tb-user" data-act="closeCal" title="Назад" aria-label="Назад">' + ICONS.back + '</button>' +
             '<span class="tb-title tb-title-grow">Календарь</span>' + calAct +
             '<span class="tbpair">' +
