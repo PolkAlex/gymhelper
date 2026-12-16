@@ -2198,7 +2198,7 @@ function topbarHtml() {
        [фидбек 16.12] [П.7] пилюля «Тренировка» — тап закрывает Настройки и открывает
        карточку активной (UX-T27: подэкран закрывается; автосейв — потерь правок нет) */
     if (settingsOpen) {
-        const setW = activeWorkout();
+        const setW = trLed ? null : activeWorkout(); /* [TRN v7] в led пилюля скрыта — дневник подопечного */
         const setAct = setW ?
             '<span class="tb-midflex"></span>' +
             '<button class="tb-active" data-act="setActiveW" data-a="' + setW.id + '" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></button>' +
