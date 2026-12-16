@@ -1516,6 +1516,7 @@ const ACTIONS = {
     /* [П.5 15.12] вид тренировки: сам / с тренером */
     modePickTrainer: function () { modeGo('with_trainer'); },
     modePickSelf: function () { modeGo(''); },
+    modeCancel: function () { __modeCont = null; closeModal(); },
     newRepeat: function () { newRepeatLast(); },
     newRepeatFrom: function (a) { newRepeatFrom(+a); },
     conflictKeep: function () { conflictKeep(); },
@@ -6083,7 +6084,7 @@ function modeAsk(cont) {
     openModal('<p class="mtitle">Вид тренировки</p>' +
         '<div class="btnrow"><button class="btn prime wide" data-act="modePickTrainer">🤝 С тренером</button></div>' +
         '<div class="btnrow"><button class="btn sec wide" data-act="modePickSelf">🏋 Сам</button></div>' +
-        '<div class="btnrow"><button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
+        '<div class="btnrow"><button class="btn sec wide" data-act="modeCancel">Отмена</button></div>');
 }
 function modeGo(mode) {
     pendingMode = mode;
@@ -6258,12 +6259,14 @@ function tplStart(id) {
     createFromList(t);
 }
 function newRepeatLast() {
+    pendingMode = ''; /* «Повторить» — самостоятельное намерение, устаревший вид сбрасываем */
     const last = lastFinished();
     if (!last) return;
     closeModal();
     createFromList({ exercises: tplFromWorkout(last) }, true);
 }
 function newRepeatFrom(id) {
+    pendingMode = ''; /* «Повторить» — самостоятельное намерение, устаревший вид сбрасываем */
     const w = findW(id);
     if (!w || !w.finished) return;
     createFromList({ exercises: tplFromWorkout(w) }, true);
