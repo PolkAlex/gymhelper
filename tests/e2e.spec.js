@@ -8409,14 +8409,24 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await page.locator('#pickerList .excard').first().click();
         /* pickCatEx сразу открывает модалку записи — «Новая запись» */
         await expect(page.locator('.mtitle', { hasText: 'Новая запись' })).toBeVisible({ timeout: 8000 });
-        /* [П.1/П.1-бис] вес (первый fglass): +2/+10/+15 убраны; фикс 40/70/90 добавлены */
-        const wLabels = await page.locator('.modal.open .fglass').first().locator('.keyrow .k').allTextContents();
-        const wAll = wLabels.join('|');
-        if (wLabels.includes('+2') || wLabels.includes('+10') || wLabels.includes('+15')) {
-            throw new Error('чипы +2/+10/+15 остались в весе: ' + wAll);
-        }
+        /* [фидбек 16.12] вес (первый fglass) — ровно 2 ряда: фиксированные сверху,
+           100/200 + плюсы в последнем ряду; +2/+10/+15 не возвращаем [П.1 15.12] */
+        const wRows = page.locator('.modal.open .fglass').first().locator('.keyrow');
+        const wRowCnt = await wRows.count();
+        if (wRowCnt !== 2) throw new Error('у веса не 2 ряда, а ' + wRowCnt);
+        const wFirst = (await wRows.nth(0).locator('.k').allTextContents()).join('|');
+        const wLast = (await wRows.nth(1).locator('.k').allTextContents()).join('|');
+        const wLabels = (wFirst + '|' + wLast).split('|');
+        if (wFirst.includes('+')) throw new Error('в первом ряду веса плюсы, не фиксированные: ' + wFirst);
+        if (wLast.indexOf('+') === -1) throw new Error('в последнем ряду веса нет плюсов: ' + wLast);
+        ['+2', '+10', '+15'].forEach(function (n) {
+            if (wLabels.includes(n)) throw new Error('чип ' + n + ' остался в весе: ' + wLabels.join('|'));
+        });
         ['40', '70', '90'].forEach(function (n) {
-            if (!wLabels.includes(n)) throw new Error('нет фиксированного веса ' + n + ': ' + wAll);
+            if (!wLabels.includes(n)) throw new Error('нет фиксированного веса ' + n + ': ' + wLabels.join('|'));
+        });
+        ['+0,25', '+5', '+50'].forEach(function (n) {
+            if (!wLabels.includes(n)) throw new Error('нет плюс-чипа ' + n + ' в последнем ряду: ' + wLast);
         });
         /* [П.2] повторения (второй ряд блока Повторения): фикс 15 есть; быстрого +2 нет */
         const repsLabels = await page.locator('.modal.open .fglass', { hasText: 'Повторения' })
@@ -8462,14 +8472,15 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await pb.locator('[data-act="trCodeApply"]').click();
         await pb.locator('.modal.open [data-act="trCodeConfirm"]').click();
         await pb.waitForTimeout(800);
-        /* [П.5] подопечный со связкой: «+» → (если есть старт-модалка — «С пустого
-           списка») → выбор вида → «С тренером» → бейдж */
+        /* [П.5] подопечный со связкой: «+» → СРАЗУ «Вид тренировки» → «С тренером» →
+           старт-модалка («С пустого списка», если есть выбор) → каталог;
+           вид спрашивается до выбора способа [фидбек 16.12] */
         await pb.locator('.nav .nfab').click();
+        await expect(pb.locator('.modal.open', { hasText: 'Вид тренировки' })).toBeVisible({ timeout: 5000 });
+        await pb.locator('[data-act="modePickTrainer"]').click();
         await pb.locator('.modal.open').first().waitFor({ state: 'visible', timeout: 4000 }).catch(function () { });
         const startBtn = pb.locator('.modal.open button', { hasText: 'С пустого списка' });
         if (await startBtn.count()) await startBtn.first().click();
-        await expect(pb.locator('.modal.open', { hasText: 'Вид тренировки' })).toBeVisible({ timeout: 5000 });
-        await pb.locator('[data-act="modePickTrainer"]').click();
         /* пикер дефолтно «★ Любимые» (пусто) → чип «Все» → каталог */
         await expect(pb.locator('.modal.open #pickerSections .chip', { hasText: 'Все' })).toBeVisible({ timeout: 8000 });
         await pb.locator('.modal.open #pickerSections .chip', { hasText: 'Все' }).first().click();
@@ -8499,6 +8510,33 @@ test.describe('[TRN v6] Тренер — минимум', function () {
         await pb.locator('.bb-del').click();
         await pb.locator('[data-act="confirmYes"]').click();
         await expect(pb.locator('.pcard')).toHaveCount(0, { timeout: 5000 });
+        /* [фидбек 16.12] путь через ШАБЛОН тоже применяет выбранный вид:
+           сеем шаблон (+ завершённая для истории) → «+» → «С тренером» → карточка шаблона */
+        const todayT = isoDate(new Date());
+        await request.post('/api/save', { data: { initData: '', rev: 1, data: {
+            nextId: 2, del: [],
+            workouts: [doneWorkout(1, todayT, 'Тяга блока', '60', 3)],
+            templates: [{ id: 1, name: 'Спина и блок', createdAt: todayT + 'T10:35:00',
+                exercises: [{ name: 'Тяга блока', w: '60', s: 3, r: '10' }] }]
+        } } });
+        await pb.reload();
+        await pb.locator('.nav .nfab').click();
+        await expect(pb.locator('.modal.open', { hasText: 'Вид тренировки' })).toBeVisible({ timeout: 5000 });
+        await pb.locator('[data-act="modePickTrainer"]').click();
+        /* есть выбор (шаблон + история) → старт-модалка; тап по карточке шаблона */
+        const tplCard = pb.locator('.modal.open .tcard', { hasText: 'Спина и блок' });
+        await expect(tplCard).toBeVisible({ timeout: 5000 });
+        await tplCard.click();
+        await expect(pb.locator('.toast.show')).toContainText('Шаблон применён', { timeout: 5000 });
+        await expect(pb.locator('.bb-back')).toBeVisible({ timeout: 5000 });
+        await pb.locator('.bb-back').click();
+        /* бейдж «с тренером» на месте, mode доехал до сервера */
+        await expect(pb.locator('.pcard', { hasText: 'с тренером' }).first()).toBeVisible({ timeout: 5000 });
+        const stT = await (await request.get('/api/state')).json();
+        const freshT = (stT.workouts || []).filter(function (w) { return !w.finished; })[0];
+        if (!freshT || freshT.mode !== 'with_trainer') {
+            throw new Error('шаблон применился без вида «с тренером»: ' + JSON.stringify(freshT));
+        }
         await ctxB.close();
     });
 

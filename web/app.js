@@ -1493,6 +1493,7 @@ const ACTIONS = {
         /* [фидбек владельца 15.12, Э-6] «+» в режиме тренера → выбор подопечного:
            один — сразу ведение с новой тренировкой; несколько — экран выбора */
         closeModal();
+        pendingMode = ''; /* [фидбек 16.12] свой выбор вида не протекает в тренировку подопечного */
         const list = (trMe().linksAsTrainer || []);
         if (!list.length) { toast('Сначала добавьте подопечного — код приглашения в разделе «Подопечные»', true); return; }
         if (list.length === 1) { trPickGo(list[0].student); return; }
@@ -6051,9 +6052,19 @@ function saveProfile() {
 }
 
 /* ---------- действия тренировки ---------- */
+/* [фидбек 16.12] выбранный вид тренировки («Сам / С тренером») спрашивается ДО
+   старт-модалки и применяется ко всем путям создания (пустой список / повтор
+   прошлой / шаблон); '' — вид не выбран (новичок без связки) */
+let pendingMode = '';
+let __modeCont = null;
 function startWorkout() {
     const active = activeW();
     if (active) { openHistory(active.id); openPicker(active.id); return; }
+    /* [фидбек 16.12] у подопечного со связкой вид спрашивается сразу, до выбора способа */
+    if (haveTrainerNow()) { modeAsk(function () { startFlow(); }); return; }
+    startFlow();
+}
+function startFlow() {
     /* [UX-T7 §4.7]: модалка «Новая тренировка» — только когда есть выбор (шаблоны или история);
        у новичка без того и другого — прежний мгновенный старт */
     const hasChoice = (G.templates || []).length > 0 || G.workouts.some(w => w.finished);
@@ -6062,25 +6073,28 @@ function startWorkout() {
 }
 function startBlank() {
     /* [UX-B7] при активной тренировке вторая не создаётся — диалог как в боте */
-    activeConflictAsk(function () {
-        /* [П.5 15.12] вид тренировки: подопечный со связкой выбирает «Сам / С тренером» */
-        if (haveTrainerNow()) { modeAsk(); return; }
-        createBlank('');
-    });
+    activeConflictAsk(function () { createBlank(); });
 }
 /* [П.5 15.12] выбор вида тренировки (подопечный со связкой): с тренером —
    помечается (w.mode='with_trainer'), тренер видит пометку в дневнике */
-function modeAsk() {
+function modeAsk(cont) {
+    pendingMode = ''; /* свежий вопрос — прежний выбор не протекает */
+    __modeCont = cont || null;
     openModal('<p class="mtitle">Вид тренировки</p>' +
         '<div class="btnrow"><button class="btn prime wide" data-act="modePickTrainer">🤝 С тренером</button></div>' +
         '<div class="btnrow"><button class="btn sec wide" data-act="modePickSelf">🏋 Сам</button></div>' +
         '<div class="btnrow"><button class="btn sec wide" data-act="closeModal">Отмена</button></div>');
 }
 function modeGo(mode) {
+    pendingMode = mode;
     closeModal();
-    createBlank(mode);
+    const cont = __modeCont;
+    __modeCont = null;
+    if (cont) cont();
 }
 function createBlank(mode) {
+    if (mode === undefined) mode = pendingMode;
+    pendingMode = ''; /* выбор израсходован */
     scrollDropAll(); /* [UX-I22] в истории появилась активная карточка */
     const w = { id: G.nextId++, date: todayISO(), started: nowLocalISO(), ended: '', finished: false, title: '', nutrition: '', exercises: [] };
     if (mode === 'with_trainer') w.mode = 'with_trainer';
@@ -6223,6 +6237,9 @@ function createFromList(t, isRepeat) {
         const w = { id: G.nextId++, date: todayISO(), started: nowLocalISO(), ended: '', finished: false, title: '', nutrition: '',
             exercises: (t.exercises || []).slice(0, 20).map(e => ({ name: e.name, sets: [], st: nowLocalISO(), en: '',
                 pw: e.w || '', ps: (+e.s || 0) >= 1 ? +e.s : 0, pr: e.r || '' })) };
+        /* [фидбек 16.12] выбранный до старт-модалки вид действует и для шаблона/повтора */
+        if (pendingMode === 'with_trainer') w.mode = 'with_trainer';
+        pendingMode = ''; /* выбор израсходован */
         if (G.nextId < 1) G.nextId = 1;
         G.workouts.push(w);
         save().then(function (r) {
@@ -6876,22 +6893,20 @@ function openEntryModalIdx(w, exIdx, setIdx) {
         /* [UX-E5] пилюля плана — пока у упражнения нет записей */
         entryPillHtml(e, isNew) +
         '<div class="keyrow">' +
-        /* [UX-T26] мелкий инкремент веса 0,25 кг (был 0,5) — точность под шаг 1,25 кг.
-           [П.1 15.12] убраны +2/+10/+15 (владелец: редко нужны) */
+        /* [фидбек 16.12] вес — два ряда, как у повторений: фиксированные сверху,
+           плюсы снизу; [П.1 15.12] +2/+10/+15 не возвращаем (владелец: редко нужны) */
+        ['10', '20', '30', '40', '50', '60', '70', '80', '90'].map(function (n) {
+            return '<button class="k" data-act="wSet" data-a="' + n + '">' + n + '</button>';
+        }).join('') +
+        '</div>' +
+        '<div class="keyrow">' +
+        ['100', '200'].map(function (n) {
+            return '<button class="k" data-act="wSet" data-a="' + n + '">' + n + '</button>';
+        }).join('') +
+        /* [UX-T26] мелкий инкремент веса 0,25 кг (был 0,5) — точность под шаг 1,25 кг */
         ['0.25', '1', '5', '20', '50'].map(function (n) {
             const label = n === '0.25' ? '+0,25' : '+' + n;
             return '<button class="k plus" data-act="wAdd" data-a="' + n + '">' + label + '</button>';
-        }).join('') +
-        '</div>' +
-        '<div class="keyrow">' +
-        /* [П.1-бис 15.12] фиксированные 40/70/90 добавлены (два ряда по 6/5 — читаемость) */
-        ['10', '20', '30', '40', '50', '60'].map(function (n) {
-            return '<button class="k" data-act="wSet" data-a="' + n + '">' + n + '</button>';
-        }).join('') +
-        '</div>' +
-        '<div class="keyrow">' +
-        ['70', '80', '90', '100', '200'].map(function (n) {
-            return '<button class="k" data-act="wSet" data-a="' + n + '">' + n + '</button>';
         }).join('') +
         '</div>' +
         '</div>' +
