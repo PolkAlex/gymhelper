@@ -3,690 +3,1368 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[TRN-S1] #111 · Вертикаль «Тренер» · макет v6 (добро на доступ) · Amber Glass</title>
+<title>[TRN-S1] #111 · Вертикаль «Тренер» · макет v8 (как в коде: раунды фидбека 15–16.12 + лимит подопечных 10) · Amber Glass</title>
 <style>
-/* ============ страница-презентация ============ */
+/* =====================================================================
+   [TRN-S1] макет v8 — «как в коде» (ветка feature/trn-restore, HEAD ce45ba7,
+   app.js v83 / style.css v68) + новое: лимит подопечных 10 (решение владельца 23.12).
+   Токены — из web/style.css (Amber Glass), новых цветов нет.
+   Единственное исключение — палитра точек подопечных в календаре тренера (код, §9.4 спеки).
+   ===================================================================== */
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+
+/* ---------- токены: тёмная тема (базовая) ---------- */
+body {
+    --bg:#101114; --text:#f2f3f5; --muted:#9aa0aa;
+    --accent:#ffc220; --accent-deep:#ffb000; --on-accent:#14120a; --danger:#ff6b5e;
+    --glass:rgba(255,255,255,.055); --glass-brd:rgba(255,255,255,.10);
+    --glow-brd:rgba(255,194,32,.28); --glow:rgba(255,194,32,.08); --glow-2:rgba(255,194,32,.14);
+    --blik:rgba(255,255,255,.06); --card-shadow:rgba(0,0,0,.28);
+    --cta-shadow:rgba(255,194,32,.22); --fab-shadow:rgba(255,194,32,.35);
+    --pill-a:rgba(255,255,255,.085); --pill-b:rgba(255,255,255,.04); --pill-brd:rgba(255,255,255,.14);
+    --blik-strong:rgba(255,255,255,.12); --float-shadow:rgba(0,0,0,.40); --tab-on:rgba(255,194,32,.13);
+    --nested:rgba(0,0,0,.18); --nested-brd:rgba(255,255,255,.05);
+    --btn:rgba(255,255,255,.07); --btn-pressed:rgba(255,255,255,.12); --btn-brd:rgba(255,255,255,.08);
+    --field:rgba(0,0,0,.22); --field-brd:rgba(255,255,255,.12);
+    --sheet:rgba(30,32,38,.92); --backdrop:rgba(8,9,11,.55); --toast-bg:rgba(36,39,45,.94); --nav-idle:#6d737d;
+    --amb1:rgba(255,178,32,.15); --amb2:rgba(255,138,60,.09); --amb3:rgba(150,92,25,.18);
+    --chrome-a:rgba(16,17,20,.8); --chrome-b:rgba(16,17,20,.96);
+    --sw-track-off:rgba(0,0,0,.35); --sw-track-brd:rgba(255,255,255,.10); --sw-knob:rgba(255,255,255,.92); --sw-knob-brd:rgba(255,255,255,.25);
+}
+/* ---------- токены: светлая тема ---------- */
+body[data-theme="light"] {
+    --bg:#f6f6f4; --text:#16181b; --muted:#8a9099;
+    --accent:#ffb000; --accent-deep:#e09000; --on-accent:#14120a; --danger:#e25548;
+    --glass:rgba(255,255,255,.6); --glass-brd:rgba(22,24,27,.08);
+    --glow-brd:rgba(255,176,0,.40); --glow:rgba(255,176,0,.10); --glow-2:rgba(255,176,0,.16);
+    --blik:rgba(255,255,255,.60); --card-shadow:rgba(22,24,27,.10);
+    --cta-shadow:rgba(255,176,0,.28); --fab-shadow:rgba(255,176,0,.38);
+    --pill-a:rgba(255,255,255,.74); --pill-b:rgba(255,255,255,.55); --pill-brd:rgba(22,24,27,.10);
+    --blik-strong:rgba(255,255,255,.85); --float-shadow:rgba(22,24,27,.16); --tab-on:rgba(255,176,0,.15);
+    --nested:rgba(22,24,27,.05); --nested-brd:rgba(22,24,27,.05);
+    --btn:rgba(255,255,255,.70); --btn-pressed:rgba(22,24,27,.06); --btn-brd:rgba(22,24,27,.08);
+    --field:rgba(255,255,255,.72); --field-brd:rgba(22,24,27,.12);
+    --sheet:rgba(250,250,248,.92); --backdrop:rgba(22,24,27,.35); --toast-bg:rgba(255,255,255,.94); --nav-idle:rgba(22,24,27,.48);
+    --amb1:rgba(255,176,0,.10); --amb2:rgba(255,138,60,.06); --amb3:rgba(150,92,25,.08);
+    --chrome-a:rgba(246,246,244,.8); --chrome-b:rgba(246,246,244,.96);
+    --sw-track-off:rgba(22,24,27,.14); --sw-track-brd:rgba(22,24,27,.10); --sw-knob:#ffffff; --sw-knob-brd:rgba(22,24,27,.12);
+}
+
+/* ---------- страница-презентация (доска всегда тёмная) ---------- */
 body.page {
-    background: #08090b;
-    font-family: -apple-system, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
-    color: #c9ccd2;
-    padding: 28px 12px 90px;
+    background:#08090b; color:#c9ccd2; padding:28px 12px 90px;
+    font-family:-apple-system,'SF Pro Display','Segoe UI Variable Display','Segoe UI',Roboto,sans-serif;
 }
-.stage { max-width: 520px; margin: 0 auto; }
-.caption { margin: 46px auto 12px; max-width: 520px; font-size: 15px; font-weight: 700; color: #f2f3f5; }
-.caption span { color: #ffc220; font-weight: 600; font-size: 12px; margin-left: 10px; letter-spacing: 1px; text-transform: uppercase; }
-.note { margin: -6px auto 14px; max-width: 520px; font-size: 12.5px; color: #7d838e; line-height: 1.6; }
-.note b { color: #a9aeb8; font-weight: 600; }
-.note code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #ffc220; background: rgba(255,194,32,.08); border-radius: 4px; padding: 1px 4px; }
-.headblock { max-width: 520px; margin: 6px auto 0; }
-.headblock h1 { font-size: 21px; color: #f2f3f5; margin: 0 0 6px; }
-.headblock h1 em { color: #ffc220; font-style: normal; }
-.headblock p { font-size: 13px; color: #8a9099; line-height: 1.6; margin: 4px 0; }
+.stage { max-width:560px; margin:0 auto; }
+.headblock h1 { font-size:21px; line-height:1.35; color:#f2f3f5; margin:4px 0 8px; }
+.headblock h1 em { color:#ffc220; font-style:normal; }
+.headblock p { font-size:13px; color:#8a9099; line-height:1.6; margin:6px 0; }
+.headblock b { color:#a9aeb8; }
+code { font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:#ffc220; background:rgba(255,194,32,.08); border-radius:4px; padding:0 4px; }
+.controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:14px 0 4px; }
+.controls .lbl { font-size:12.5px; color:#7d838e; margin-right:2px; }
+.cbtn { padding:7px 16px; border-radius:999px; border:1px solid #2a2d34; cursor:pointer; background:rgba(255,255,255,.04); color:#c9ccd2; font-size:13px; font-weight:600; font-family:inherit; }
+.cbtn.on { background:#ffc220; border-color:#ffc220; color:#14120a; }
+.toc { margin:12px 0 0; padding:12px 14px; border:1px solid #23262c; border-radius:14px; background:rgba(255,255,255,.03); font-size:12.5px; color:#8f95a0; line-height:1.8; }
+.toc a { color:#c9ccd2; text-decoration:none; border-bottom:1px dotted #4a4f58; }
+.toc b { color:#ffc220; font-weight:700; margin-right:4px; }
+.caption { margin:46px auto 8px; font-size:15px; font-weight:700; color:#f2f3f5; line-height:1.45; }
+.caption span { color:#ffc220; font-weight:600; font-size:12px; margin-left:8px; letter-spacing:1px; text-transform:uppercase; }
+.caption span.new { color:#14120a; background:#ffc220; padding:2px 9px; border-radius:999px; letter-spacing:.4px; }
+.note { margin:0 auto 14px; font-size:12.5px; color:#7d838e; line-height:1.6; }
+.note b { color:#a9aeb8; font-weight:600; }
+.note i { font-style:normal; color:#e0c98a; }
+.foot { margin:44px auto 0; border:1px solid #23262c; border-radius:14px; background:rgba(255,255,255,.03); padding:14px 16px; font-size:13px; color:#8f95a0; line-height:1.65; }
+.foot .t { font-size:14px; font-weight:700; color:#f2f3f5; margin-bottom:8px; }
+.foot b { color:#a9aeb8; }
 
-/* ============ телефон 390px (компакт — 320px) ============ */
+/* ---------- телефон ---------- */
 .phone {
-    position: relative; width: 100%; max-width: 390px; margin: 0 auto;
-    height: 780px; border-radius: 36px; border: 1px solid #23262c;
-    overflow: hidden; background: #101114; box-shadow: 0 24px 70px rgba(0,0,0,.55);
+    position:relative; width:100%; max-width:390px; margin:0 auto; min-height:720px;
+    border-radius:36px; border:1px solid #23262c; overflow:hidden; background:var(--bg);
+    box-shadow:0 24px 70px rgba(0,0,0,.55);
 }
-.phone.small { max-width: 320px; height: 700px; border-radius: 30px; }
+.phone.small { max-width:320px; min-height:640px; border-radius:30px; }
+.phone.wide { max-width:536px; }
+.phone.hauto, .phone.hauto .p { min-height:0; }
 .p {
-    --bg: #101114; --text: #f2f3f5; --muted: #9aa0aa;
-    --accent: #ffc220; --accent-deep: #ffb000; --on-accent: #14120a;
-    --danger: #ff6b5e;
-    --glass: rgba(255,255,255,.055); --glassbrd: rgba(255,255,255,.10);
-    --glowbrd: rgba(255,194,32,.28); --glow: rgba(255,194,32,.08);
-    --nested: rgba(0,0,0,.18); --nestedbrd: rgba(255,255,255,.05);
-    --btn: rgba(255,255,255,.07); --btnbrd: rgba(255,255,255,.08);
-    --field: rgba(0,0,0,.22); --fieldbrd: rgba(255,255,255,.12);
-    --cardshadow: rgba(0,0,0,.28); --blik: rgba(255,255,255,.06);
-    --sheet: rgba(30,32,38,.96);
-    position: relative;
-    height: 100%; overflow-y: auto; overflow-x: hidden; background: var(--bg); color: var(--text);
-    font-family: -apple-system, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
-    font-size: 15px; line-height: 1.45;
-    scrollbar-width: none;
+    position:relative; min-height:718px; color:var(--text); font-size:15px; line-height:1.45;
+    font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased;
+    padding:10px 12px calc(92px + env(safe-area-inset-bottom));
 }
-.p.light {
-    --bg: #f6f6f4; --text: #16181b; --muted: #8a9099;
-    --accent: #ffb000; --accent-deep: #e09000; --on-accent: #14120a;
-    --danger: #e25548;
-    --glass: rgba(255,255,255,.6); --glassbrd: rgba(22,24,27,.08);
-    --glowbrd: rgba(255,176,0,.40); --glow: rgba(255,176,0,.10);
-    --nested: rgba(22,24,27,.05); --nestedbrd: rgba(22,24,27,.05);
-    --btn: rgba(255,255,255,.70); --btnbrd: rgba(22,24,27,.08);
-    --field: rgba(255,255,255,.72); --fieldbrd: rgba(22,24,27,.12);
-    --cardshadow: rgba(22,24,27,.10); --blik: rgba(255,255,255,.60);
-    --sheet: rgba(250,250,248,.96);
-}
-.p::before {
-    content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
-    background:
-        radial-gradient(420px 300px at 85% -40px, rgba(255,178,32,.15), transparent 70%),
-        radial-gradient(380px 320px at -60px 30%, rgba(255,138,60,.09), transparent 70%),
-        radial-gradient(460px 360px at 110% 80%, rgba(150,92,25,.18), transparent 72%);
-}
-.p.light::before { opacity: .6; }
-.p > * { position: relative; z-index: 1; }
-.p::-webkit-scrollbar { display: none; }
+.phone.small .p { min-height:638px; padding-left:10px; padding-right:10px; }
+.p > * { position:relative; z-index:1; }
+.pbg { position:absolute; inset:0; z-index:0; pointer-events:none;
+    background:radial-gradient(420px 300px at 85% -40px,var(--amb1),transparent 70%),
+               radial-gradient(380px 320px at -60px 30%,var(--amb2),transparent 70%),
+               radial-gradient(460px 360px at 110% 80%,var(--amb3),transparent 72%); }
+.p.hasback { padding-bottom:180px; }
+.ic { display:inline-flex; line-height:1; }
+.ic svg { width:18px; height:18px; display:block; }
 
-/* ============ каркас экрана ============ */
+/* ---------- шапка (topbar) ---------- */
 .topbar {
-    position: sticky; top: 0; z-index: 30;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: linear-gradient(180deg, rgba(16,17,20,.96) 62%, rgba(16,17,20,.8));
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    border: 1px solid var(--glassbrd); border-radius: 16px;
-    padding: 10px 12px; margin: 4px 12px 12px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    background:linear-gradient(180deg,var(--chrome-b) 62%,var(--chrome-a));
+    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+    border:1px solid var(--glass-brd); border-radius:16px; padding:10px 12px; margin:4px 0 12px;
 }
-.p.light .topbar { background: linear-gradient(180deg, rgba(246,246,244,.96) 62%, rgba(246,246,244,.8)); }
-.tb-title { font-weight: 700; font-size: 17px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0; }
-.tbtn {
-    width: 32px; height: 32px; border-radius: 9px; border: none; flex: none; cursor: pointer;
-    background: var(--btn); color: var(--muted);
-    display: inline-flex; align-items: center; justify-content: center; padding: 0;
+.tb-title { font-weight:700; font-size:17px; letter-spacing:.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; min-width:0; }
+.tb-title.grow { flex:1 1 0; }
+.tb-midflex { flex:1 1 0; }
+.tb-user {
+    width:32px; height:32px; border-radius:9px; border:none; background:var(--btn); color:var(--muted);
+    display:inline-flex; align-items:center; justify-content:center; flex:none; padding:0;
 }
-.tbtn svg { width: 18px; height: 18px; }
-.tbpill {
-    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .4px;
-    color: var(--accent); background: var(--glow); border: 1px solid var(--glowbrd);
-    border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+.tb-user .ic svg { width:18px; height:18px; }
+.tb-user.red { color:var(--danger); }
+.tb-user.red .ic svg { width:19px; height:19px; }
+.tbpair { display:inline-flex; gap:8px; align-items:center; flex:none; }
+/* пилюля активной тренировки: в коде фон — литерал rgba(255,194,32,.14) = --glow-2 тёмной темы */
+.tb-active {
+    flex:none; height:32px; padding:0 14px; border-radius:999px; border:1px solid var(--accent);
+    background:rgba(255,194,32,.14); color:var(--accent); font-size:13px; font-weight:700; white-space:nowrap;
+    display:inline-flex; align-items:center; font-family:inherit;
 }
-.content { padding: 0 12px 120px; }
+/* телефон ≤430px — только иконка (в продукте: @media (max-width:430px)) */
+.p.m .tb-active { padding:0 10px; }
+.p.m .tb-albl { display:none; }
 
-.nav {
-    position: sticky; bottom: 0; z-index: 40;
-    margin: 0 -12px; padding: 8px 14px 12px;
-    background: linear-gradient(180deg, rgba(16,17,20,.2), rgba(16,17,20,.94) 40%);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    display: flex; align-items: flex-end;
+/* ---------- нижняя пилюля-навигация [DSN-I1] ---------- */
+.pill {
+    position:absolute; left:12px; right:12px; bottom:10px; z-index:40; height:52px;
+    display:flex; align-items:center; padding:0 5px; border-radius:999px;
+    border:1px solid var(--pill-brd); background:linear-gradient(180deg,var(--pill-a),var(--pill-b));
+    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+    box-shadow:inset 0 1px 0 var(--blik-strong),0 10px 28px var(--float-shadow),0 2px 6px var(--card-shadow);
 }
-.p.light .nav { background: linear-gradient(180deg, rgba(246,246,244,.2), rgba(246,246,244,.94) 40%); }
-.nav .nbtn {
-    flex: 1; background: none; border: none; cursor: pointer; min-width: 0;
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    color: #6d737d; font-size: 10px; font-weight: 600; padding: 2px 0; font-family: inherit;
+.phone.small .pill { left:10px; right:10px; }
+.pill .nbtn {
+    flex:1; min-width:0; height:44px; margin:0 1px; border-radius:999px; border:none; background:none;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    color:var(--nav-idle); font-size:10px; font-weight:600; font-family:inherit; padding:0;
 }
-.p.light .nav .nbtn { color: rgba(22,24,27,.42); }
-.nav .nbtn.on { color: var(--text); }
-.nav .nbtn.on .nic { color: var(--accent); }
-.nav .nic { display: inline-flex; line-height: 1; }
-.nav .nic svg { width: 20px; height: 20px; color: inherit; }
-.nav .nfab {
-    flex: none; width: 52px; height: 52px; margin: 0 6px;
-    border-radius: 50%; border: none; cursor: pointer;
-    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
-    color: var(--on-accent);
-    display: inline-flex; align-items: center; justify-content: center;
-    box-shadow: 0 8px 24px rgba(255,194,32,.35);
+.pill .nbtn .nlabel { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.pill .nbtn .ic svg { width:18px; height:18px; }
+.pill .nbtn.on { color:var(--text); background:var(--tab-on); box-shadow:inset 0 0 0 1px var(--glow-brd),0 0 14px var(--glow); }
+.pill .nbtn.on .ic { color:var(--accent); }
+.pill .nfab {
+    position:relative; flex:none; width:40px; height:40px; margin:0 5px; border-radius:50%; border:none;
+    background:linear-gradient(135deg,var(--accent-deep),var(--accent)); color:var(--on-accent);
+    display:inline-flex; align-items:center; justify-content:center;
+    box-shadow:0 5px 16px var(--fab-shadow),inset 0 1px 0 rgba(255,255,255,.30);
 }
-.nav .nfab svg { width: 24px; height: 24px; }
+.pill .nfab .ic svg { width:20px; height:20px; stroke-width:2.2; }
 
-/* ============ карточки / текст / кнопки ============ */
-.glass {
-    background: var(--glass); border: 1px solid var(--glassbrd);
-    border-radius: 20px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    padding: 14px; margin-bottom: 10px;
-    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--cardshadow);
+/* ---------- карточки и текст ---------- */
+.card {
+    background:var(--glass); border:1px solid var(--glass-brd); border-radius:20px; padding:14px; margin-bottom:10px;
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    box-shadow:inset 0 1px 0 var(--blik),0 10px 30px var(--card-shadow);
 }
-.glass.glow { border-color: var(--glowbrd); box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--cardshadow), 0 0 26px var(--glow); }
-.t1 { font-size: 18px; font-weight: 700; margin: 0 0 2px; letter-spacing: .2px; }
-.meta { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
-.muted { color: var(--muted); font-size: 13px; }
-.hr { border-top: 1px solid var(--nestedbrd); margin: 13px 0 12px; }
-.flabel { font-size: 12.5px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
-label { display: block; font-size: 12.5px; color: var(--muted); margin: 8px 0 3px; font-weight: 600; }
-input, textarea {
-    width: 100%; box-sizing: border-box;
-    border: 1px solid var(--fieldbrd); border-radius: 12px;
-    padding: 10px 12px; font-size: 15px;
-    background: var(--field); color: var(--text); outline: none; font-family: inherit;
-}
-input:focus, textarea:focus { border-color: var(--accent); }
-textarea { min-height: 64px; resize: none; }
+.card.glow { border-color:var(--glow-brd); box-shadow:inset 0 1px 0 var(--blik),0 10px 30px var(--card-shadow),0 0 26px var(--glow); }
+.prof .card { padding:12px; margin-bottom:8px; }
+.t1 { font-size:18px; font-weight:700; margin:0 0 2px; letter-spacing:.2px; }
+.meta { font-size:13px; color:var(--muted); margin:4px 0 0; }
+.empty { text-align:center; color:var(--muted); margin:34px 12px; }
+.hr { border-top:1px solid var(--nested-brd); margin:13px 0 12px; }
+.exhead { display:flex; align-items:center; gap:8px; }
+.exhead .t1 { flex:1; min-width:0; overflow-wrap:break-word; margin:0; }
+
+/* ---------- кнопки, чипы ---------- */
+.btnrow { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; margin-bottom:2px; }
 .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    border: 1px solid var(--btnbrd); border-radius: 12px; background: var(--btn);
-    color: var(--text); font-family: inherit; font-size: 14px; font-weight: 600;
-    padding: 10px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    border:none; border-radius:14px; padding:9px 14px; font-size:14px; font-weight:600;
+    background:var(--btn); border:1px solid var(--btn-brd); color:var(--text); font-family:inherit;
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
 }
-.btn.prime {
-    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
-    border-color: transparent; color: var(--on-accent); font-weight: 700; padding: 12px;
-    font-size: 15px; box-shadow: 0 8px 26px rgba(255,194,32,.22);
-}
-.btn.dangertxt { color: var(--danger); }
-.btn:disabled, .btn.dim { opacity: .45; cursor: default; }
-.btnrow { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
-.btnrow .wide { flex: 1 1 100%; }
-.split2 { display: flex; gap: 8px; margin-top: 10px; }
-.split2 .btn { flex: 1 1 0; min-width: 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0; }
-.chip {
-    border: 1px solid var(--btnbrd); color: var(--text); background: var(--btn);
-    border-radius: 999px; padding: 8px 13px; font-size: 13px; font-weight: 600;
-    cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent;
-}
-.chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.hint {
-    display: flex; gap: 8px; align-items: flex-start;
-    background: var(--glow); border: 1px solid var(--glowbrd);
-    border-radius: 12px; padding: 9px 11px; margin-top: 10px;
-    font-size: 12.5px; color: var(--text); line-height: 1.4;
-}
+.btn.sec { background:var(--btn); color:var(--text); }
+.btn.prime { background:linear-gradient(135deg,var(--accent-deep),var(--accent)); border-color:transparent; color:var(--on-accent); font-weight:700; padding:11px; font-size:15px; box-shadow:0 8px 26px var(--cta-shadow); }
+.btn.danger { background:var(--danger); border-color:transparent; color:#fff; }
+.btn.wide { flex:1 1 100%; }
+.btn .ic svg { width:16px; height:16px; }
+.prof .btn.wide { padding:9px 12px; font-size:13.5px; }
+.expill .btn.sec { padding:7px 10px; font-size:12.5px; }
+.chips { display:flex; flex-wrap:wrap; gap:7px; margin:8px 0; }
+.chip { border:1px solid var(--btn-brd); color:var(--text); background:var(--btn); border-radius:999px; padding:8px 13px; font-size:13px; font-weight:600; font-family:inherit; white-space:nowrap; }
+.chip.on { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+
+/* ---------- строки-«arow» (Настройки/Профиль/Подопечные) ---------- */
 .arow {
-    display: flex; align-items: center; gap: 10px; width: 100%;
-    background: none; border: none; color: var(--text); font-family: inherit;
-    font-size: 14px; font-weight: 600; padding: 11px 2px; cursor: pointer;
-    text-align: left; -webkit-tap-highlight-color: transparent;
+    display:flex; align-items:center; gap:10px; width:100%; background:none; border:none; color:var(--text);
+    font-family:inherit; font-size:14px; font-weight:600; padding:11px 2px; text-align:left;
 }
-.arow + .arow { border-top: 1px solid var(--nestedbrd); }
-.arow .aico { width: 18px; height: 18px; color: var(--muted); flex: none; }
-.arow .aico svg { width: 18px; height: 18px; display: block; }
-.arow .chevr { margin-left: auto; width: 16px; height: 16px; color: var(--muted); flex: none; }
-.arow .chevr svg { width: 16px; height: 16px; display: block; }
-.arow.red { color: var(--danger); }
-.arow .sub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+.arow + .arow { border-top:1px solid var(--nested-brd); }
+.arow .aico { width:18px; height:18px; color:var(--muted); flex:none; font-size:14px; line-height:18px; text-align:center; }
+.arow .atxt { flex:1; min-width:0; }
+.arow .chevr { margin-left:auto; width:16px; height:16px; color:var(--muted); flex:none; }
+.arow .chevr .ic svg { width:16px; height:16px; }
+.arow .newpill { flex:none; font-size:10px; font-weight:700; letter-spacing:.4px; color:var(--accent); background:var(--glow); border:1px solid var(--glow-brd); border-radius:999px; padding:2px 8px; white-space:nowrap; }
 
-/* ============ тогл [UX-S4] ============ */
-.setrow { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
-.setrow:first-of-type { margin-top: 4px; }
-.setrow .lbl { flex: 1; min-width: 0; }
-.setrow .lbl b { display: block; font-size: 14px; font-weight: 600; }
-.setrow .lbl span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
-.switch {
-    width: 66px; height: 44px; padding: 0; border: none; background: none;
-    display: inline-flex; align-items: center; justify-content: flex-end;
-    cursor: pointer; flex: none; font-family: inherit; -webkit-tap-highlight-color: transparent;
-}
-.sw-track {
-    position: relative; width: 56px; height: 32px; border-radius: 999px;
-    box-sizing: border-box; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.10);
-}
-.p.light .sw-track { background: rgba(22,24,27,.14); border-color: rgba(22,24,27,.10); }
-.switch.on .sw-track { background: linear-gradient(135deg, var(--accent-deep), var(--accent)); border-color: transparent; }
-.sw-knob {
-    position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%;
-    background: rgba(255,255,255,.92); border: 1px solid rgba(255,255,255,.25);
-    box-shadow: 0 2px 8px rgba(0,0,0,.28); transition: transform .22s cubic-bezier(.2,.8,.25,1);
-}
-.p.light .sw-knob { background: #fff; border-color: rgba(22,24,27,.12); }
-.switch.on .sw-knob { transform: translateX(24px); background: #fff; border-color: transparent; }
+/* ---------- тогл [UX-S4] ---------- */
+.setrow { display:flex; align-items:center; gap:8px; margin-top:12px; }
+.setrow .lbl { flex:1; font-size:14px; font-weight:600; min-width:0; }
+.setrow .lbl > span, .trhead .lbl > span { display:block; font-size:12.5px; font-weight:500; color:var(--muted); margin-top:2px; }
+.switch { width:53px; height:35px; padding:0; border:none; background:none; display:inline-flex; align-items:center; justify-content:flex-end; flex:none; }
+.sw-track { position:relative; width:45px; height:26px; border-radius:999px; background:var(--sw-track-off); border:1px solid var(--sw-track-brd); }
+.switch.on .sw-track { background:linear-gradient(135deg,var(--accent-deep),var(--accent)); border-color:transparent; }
+.sw-knob { position:absolute; top:1px; left:2px; width:21px; height:21px; border-radius:50%; background:var(--sw-knob); border:1px solid var(--sw-knob-brd); box-shadow:0 2px 8px var(--card-shadow),inset 0 1px 0 var(--blik); }
+.switch.on .sw-knob { transform:translateX(18px); background:#fff; border-color:transparent; }
+.trhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; }
 
-/* ============ TRN-компоненты ============ */
-.avatar {
-    width: 52px; height: 52px; border-radius: 50%; flex: none;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 18px; font-weight: 800; color: var(--on-accent);
-    background: linear-gradient(135deg, var(--accent-deep), var(--accent));
-    border: 1px solid var(--glowbrd);
+/* ---------- формы ---------- */
+.flabel { font-size:12.5px; color:var(--muted); margin:0 0 4px; font-weight:600; }
+/* норма дизайн-системы: лейбл над полем — 12px сверху → 4px снизу (в коде у анкеты и карточки тренера сверху 0) */
+.frm .flabel { margin-top:12px; }
+.p input, .p select, .p textarea, .sheet input, .sheet select, .sheet textarea {
+    width:100%; border:1px solid var(--field-brd); border-radius:12px; padding:10px 12px; font-size:15px;
+    background:var(--field); color:var(--text); outline:none; font-family:inherit; margin:0;
 }
-.avatar.sm { width: 40px; height: 40px; font-size: 14px; }
-.vbadge {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 11px; font-weight: 700; letter-spacing: .3px;
-    color: var(--accent); background: var(--glow); border: 1px solid var(--glowbrd);
-    border-radius: 999px; padding: 4px 10px; white-space: nowrap;
+.p textarea { min-height:70px; resize:none; }
+.prow { display:flex; flex-wrap:wrap; align-items:flex-end; gap:6px; }
+.prow .pf { flex:1 1 0; min-width:58px; }
+.prow .pf input { padding:8px; height:40px; text-align:center; font-size:15px; }
+.prow .pfsave { flex:0 0 auto; margin-left:auto; height:40px; padding:8px 12px; font-size:13px; font-weight:700; }
+.prow .pf select { height:40px; padding:8px; font-size:14px; border-radius:10px; }
+
+/* ---------- тренерские компоненты (TRN) ---------- */
+.tr-res { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border:0; color:inherit; padding:10px 2px; font-family:inherit; }
+.tr-res + .tr-res { border-top:1px solid var(--nested-brd); }
+.tr-ava {
+    flex:none; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+    background:var(--nested); border:1px solid var(--nested-brd); font-weight:700; font-size:14px; color:var(--accent);
 }
-.vbadge.wait { color: var(--muted); background: var(--btn); border-color: var(--btnbrd); }
-.vbadge.no { color: var(--danger); background: rgba(255,107,94,.10); border-color: rgba(255,107,94,.35); }
-.phead { display: flex; align-items: center; gap: 12px; }
-.phead .pt { flex: 1; min-width: 0; }
-.phead .pt .t1 { font-size: 17px; }
-.gchip {
-    display: inline-flex; align-items: center; gap: 4px;
-    font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
-    border-radius: 999px; padding: 4px 10px; white-space: nowrap;
-    color: var(--accent); background: var(--glow); border: 1px solid var(--glowbrd);
+.tr-nm { display:block; font-weight:700; font-size:14.5px; }
+.tr-sub { display:block; font-size:12.5px; color:var(--muted); margin-top:1px; }
+.tr-minis { display:flex; flex-wrap:wrap; gap:5px; }
+/* норма дизайн-системы (UX-B19): длинные строки не вылезают за край — пилюля переносится.
+   В коде у .tr-mini white-space:nowrap — на 320px длинная специализация и статус
+   «запрос отправлен — ждём добро тренера» вылезают из карточки (дефект-кандидат, см. отчёт) */
+.tr-mini { display:inline-block; max-width:100%; font-size:11px; padding:2px 9px; border-radius:999px; border:1px solid var(--nested-brd); color:var(--muted); white-space:normal; overflow-wrap:anywhere; line-height:1.5; vertical-align:middle; }
+.t1 .tr-mini, .wctitles .tr-mini { vertical-align:middle; line-height:1.4; margin-left:4px; }
+.tr-mini.acc { color:var(--accent); border-color:var(--accent); }
+/* НОВОЕ (лимит 10): счётчик подопечных в шапке списка — нейтральная пилюля, при полном лимите — янтарная */
+.tr-mini.cap { font-size:12px; padding:3px 10px; }
+.tr-code { font-size:26px; font-weight:800; letter-spacing:4px; text-align:center; background:var(--nested); border:1px dashed var(--accent); border-radius:14px; padding:10px 12px; margin:6px 0; color:var(--accent); }
+
+/* ---------- упражнение / подходы ---------- */
+.ico { width:32px; height:32px; border-radius:10px; background:var(--btn); border:1px solid var(--btn-brd); color:var(--muted); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.ico .ic svg { width:19px; height:19px; }
+.expill { background:var(--nested); border:1px solid var(--nested-brd); border-radius:12px; padding:8px; margin-top:8px; }
+.expill:first-of-type { margin-top:10px; }
+.expill .exhead { display:flex; align-items:center; gap:8px; }
+.expill .exname { flex:1 1 auto; min-width:0; font-size:14px; font-weight:700; line-height:1.25; overflow-wrap:break-word; }
+.expill .entry { background:transparent; margin-top:2px; padding:3px 2px; border-radius:8px; font-size:13.5px; display:flex; align-items:center; gap:6px; border:none; width:100%; color:inherit; text-align:left; }
+.rectext { flex:1; min-width:0; }
+.prtag { flex:none; margin-left:auto; background:rgba(255,194,32,.12); border:1px solid var(--glow-brd); color:var(--accent); border-radius:9px; padding:2px 8px; font-size:11.5px; font-weight:600; white-space:nowrap; }
+.ex-addset { display:flex; width:100%; align-items:center; justify-content:center; gap:8px; margin:8px 0 0; padding:10px 14px; border-radius:999px; background:var(--nested); border:1px solid var(--nested-brd); color:var(--muted); font-size:14px; font-weight:600; font-family:inherit; }
+.ex-addset .ic svg { width:16px; height:16px; }
+.expill .btnrow { margin-top:6px; margin-bottom:0; }
+
+/* ---------- карточка тренировки ---------- */
+.wchead { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.wchead .wcicons { display:flex; align-items:center; gap:2px; flex:none; padding-top:4px; }
+.wchead .wcicons .tb-user { width:28px; height:28px; }
+.wctitles { flex:1; min-width:0; padding-top:4px; }
+.wctitles .t1 { font-size:15.5px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:0; }
+.wcpill { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:6px; width:100%; background:var(--nested); border:1px solid var(--nested-brd); border-radius:12px; padding:7px 12px; margin:8px 0 2px; }
+.wpill { display:inline-flex; align-items:center; gap:4px; color:var(--muted); font-size:11.5px; font-weight:600; white-space:nowrap; }
+.wpill.k { color:var(--accent); } .wpill.s { color:var(--text); }
+.p textarea.notefield { margin-top:12px; min-height:0; resize:none; overflow-y:hidden; line-height:1.45; }
+.notefield::placeholder { color:var(--muted); opacity:.55; }
+
+/* ---------- превью-карточка истории ---------- */
+.pcard {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; padding:10px; border-radius:20px;
+    background:var(--glass); border:1px solid var(--glass-brd); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    box-shadow:inset 0 1px 0 var(--blik),0 10px 30px var(--card-shadow); margin-top:8px;
 }
-.gchip.off { color: var(--muted); background: var(--btn); border: 1px solid var(--btnbrd); }
-.gchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.resultcard {
-    display: flex; align-items: center; gap: 12px; width: 100%;
-    background: var(--glass); border: 1px solid var(--glassbrd); border-radius: 18px;
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--cardshadow);
-    padding: 12px; margin-bottom: 8px; cursor: pointer; text-align: left;
-    color: var(--text); font-family: inherit;
+.pcard.glow { border-color:var(--glow-brd); box-shadow:inset 0 1px 0 var(--blik),0 10px 30px var(--card-shadow),0 0 26px var(--glow); }
+.pc-daterow { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:2px; grid-column:1; grid-row:1; min-width:0; }
+.pc-date { font-size:15px; font-weight:700; color:var(--text); }
+.pc-pill { display:inline-flex; align-items:center; gap:4px; padding:3px 12px; border-radius:999px; background:var(--btn); border:1px solid var(--btn-brd); color:var(--muted); font-size:11.5px; white-space:nowrap; }
+.pc-dow { font-size:12px; font-weight:700; letter-spacing:1.5px; color:var(--muted); margin-top:3.5px; grid-column:2; grid-row:1; justify-self:center; white-space:nowrap; }
+.pc-ex { font-size:12.5px; color:var(--muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pc-main { display:flex; flex-direction:column; justify-content:center; min-width:0; min-height:56px; grid-column:1; grid-row:2; }
+.pc-right { display:flex; flex-direction:column; justify-content:center; gap:2px; align-items:flex-start; white-space:nowrap; background:var(--nested); border:1px solid var(--nested-brd); border-radius:12px; padding:5px 9px; align-self:center; grid-column:2; grid-row:2; }
+
+/* ---------- модалка записи: поля и ряды кнопок-значений ---------- */
+.fglass { background:var(--glass); border:1px solid var(--glass-brd); border-radius:20px; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:inset 0 1px 0 var(--blik); padding:10px; margin-top:8px; }
+.fglass .flabel { margin:0 0 4px; }
+.fglass input { font-size:18px; font-weight:700; border-radius:14px; padding:6px 12px; }
+.inwrap { position:relative; display:flex; align-items:center; }
+.inwrap input { padding-right:84px; }
+.inwrap .clr { position:absolute; right:10px; background:none; border:none; color:var(--muted); font-size:12px; padding:8px 2px; font-family:inherit; }
+.keyrow { display:flex; gap:4px; margin-top:5px; }
+.keyrow .k {
+    flex:1 1 0; min-width:0; border:1px solid var(--btn-brd); background:var(--btn); color:var(--text); border-radius:10px;
+    padding:6px 0; font-size:13px; font-weight:700; font-family:inherit; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap;
 }
-.resultcard .rn { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
-.resultcard .rv { display: inline-block; color: var(--accent); font-size: 12px; }
-.resultcard .rt { font-size: 11px; color: var(--muted); margin-top: 2px; }
-.resultcard .rchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-.mini {
-    font-size: 10.5px; font-weight: 600; color: var(--muted);
-    background: var(--btn); border: 1px solid var(--btnbrd);
-    border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+.keyrow .k.plus { border-color:var(--accent); color:var(--accent); }
+/* ≤379px (в продукте — @media): чипы компактнее */
+.p.xs .keyrow .k { font-size:12px; padding:7px 0; border-radius:9px; }
+/* узкое окно страницы: рамки масштабируются целиком (скрипт fitPhones), внутренняя
+   раскладка остаётся раскладкой 390 / 320 / 536. Без поддержки zoom — предохранитель:
+   рамки сжимаются ниже реальной ширины телефона, чипы переносятся строкой, а не режутся */
+@media (max-width: 379px) {
+    body.nozoom .keyrow { flex-wrap:wrap; }
+    body.nozoom .keyrow .k { flex:1 1 64px; }
 }
-.mini.acc { color: var(--accent); background: var(--glow); border-color: var(--glowbrd); }
-.lockrow {
-    display: flex; align-items: center; gap: 10px;
-    background: var(--nested); border: 1px solid var(--nestedbrd);
-    border-radius: 14px; padding: 11px 12px; margin-top: 8px;
-}
-.lockrow .lico { font-size: 16px; flex: none; }
-.lockrow .lt { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
-.lockrow .lt span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; margin-top: 1px; }
-.lockrow .ask {
-    flex: none; border: 1px solid var(--glowbrd); background: var(--glow); color: var(--accent);
-    border-radius: 10px; font-family: inherit; font-size: 11.5px; font-weight: 700;
-    padding: 7px 10px; cursor: pointer; white-space: nowrap;
-}
-.goalrow { margin-top: 10px; }
-.goalrow:first-of-type { margin-top: 4px; }
-.goalrow .gh { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 700; }
-.goalrow .gh .gp { color: var(--accent); font-variant-numeric: tabular-nums; }
-.rec-bar { height: 8px; border-radius: 999px; background: var(--btn); margin-top: 6px; overflow: hidden; }
-.rec-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-deep), var(--accent)); }
-.goalrow .gsub { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--muted); font-weight: 600; }
-.statgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.statgrid .sg {
-    background: var(--nested); border: 1px solid var(--nestedbrd); border-radius: 12px;
-    padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0;
-}
-.statgrid .sg b { font-size: 17px; font-weight: 800; color: var(--accent); line-height: 1.25; font-variant-numeric: tabular-nums; }
-.statgrid .sg span { font-size: 10.5px; color: var(--muted); font-weight: 600; }
-.reqcard {
-    background: var(--nested); border: 1px solid var(--nestedbrd);
-    border-radius: 16px; padding: 12px; margin-top: 10px;
-}
-.reqcard:first-of-type { margin-top: 12px; }
-.reqcard .rq { display: flex; align-items: center; gap: 10px; }
-.reqcard .rq .rn { font-size: 14px; font-weight: 700; }
-.reqcard .rq .rd { font-size: 11.5px; color: var(--muted); }
-.reqcard .rc { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
-.memberrow {
-    display: flex; align-items: center; gap: 10px; width: 100%;
-    background: var(--btn); border: 1px solid var(--btnbrd); border-radius: 14px;
-    padding: 10px 11px; margin-top: 8px; cursor: pointer; text-align: left;
-    color: var(--text); font-family: inherit;
-}
-.memberrow .mn { display: block; font-size: 13.5px; font-weight: 700; }
-.memberrow .mg { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
-.codepill {
-    display: inline-flex; align-items: center; gap: 8px;
-    border: 1px dashed var(--glowbrd); background: var(--glow);
-    color: var(--accent); border-radius: 12px; padding: 9px 14px;
-    font-size: 15px; font-weight: 800; letter-spacing: 2.5px;
-    font-variant-numeric: tabular-nums; font-family: inherit; cursor: pointer;
-}
-.sheet-demo {
-    background: var(--sheet); border: 1px solid var(--glassbrd); border-bottom: none;
-    border-radius: 22px 22px 0 0; padding: 14px 14px 16px;
-    margin: 12px -12px 0; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-}
-.mtitle { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
-/* v7: модалка «Добавить тренера» — тёмная карточка по центру, фон затемнён */
-.modal-demo {
-    position: absolute; inset: 0; z-index: 20;
-    background: rgba(0,0,0,.58);
-    display: flex; align-items: center; justify-content: center; padding: 16px;
-}
-.modal-card {
-    background: var(--sheet); color: var(--text);
-    border: 1px solid var(--glassbrd); border-radius: 18px;
-    padding: 14px; width: 100%; max-width: 340px;
-    max-height: 92%; overflow-y: auto; scrollbar-width: none;
-    box-shadow: 0 18px 44px rgba(0,0,0,.55);
-    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-}
-.modal-card::-webkit-scrollbar { display: none; }
-.mtitle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mclose {
-    background: var(--btn); border: 1px solid var(--btnbrd); color: var(--muted);
-    border-radius: 10px; width: 30px; height: 30px; font-size: 15px; line-height: 1;
-    cursor: pointer; flex: none; font-family: inherit;
-}
-.seg { display: flex; border: 1px solid var(--btnbrd); border-radius: 12px; overflow: hidden; background: var(--field); margin-top: 8px; }
-.seg .seg-btn {
-    flex: 1 1 0; min-width: 0; height: 40px; border: none; background: none; color: var(--muted);
-    font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
-    border-left: 1px solid var(--btnbrd);
-}
-.seg .seg-btn:first-child { border-left: none; }
-.seg .seg-btn.on { background: linear-gradient(135deg, var(--accent-deep), var(--accent)); color: var(--on-accent); font-weight: 700; }
-.chiprow { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
-.brow { display: flex; gap: 6px; }
-.brow > div { flex: 1 1 0; min-width: 0; }
-.classcard {
-    background: var(--glass); border: 1px solid var(--glassbrd); border-radius: 18px;
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 var(--blik); padding: 13px; margin-bottom: 8px;
-}
-.classcard .ch { font-size: 15px; font-weight: 700; }
-.classcard .cm { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.classcard .cfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
-/* ============ v3: подопечные у тренера (минимум) ============ */
-.daybtn {
-    display: flex; align-items: center; gap: 10px; width: 100%;
-    background: var(--glass); border: 1px solid var(--glassbrd); border-radius: 16px;
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 var(--blik), 0 10px 30px var(--cardshadow);
-    padding: 12px; margin-bottom: 8px; cursor: pointer; text-align: left;
-    color: var(--text); font-family: inherit;
-}
-.daybtn .dn { font-size: 14px; font-weight: 700; }
-.daybtn .dd { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
-.exrow { display: flex; align-items: baseline; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--nestedbrd); }
-.exrow:first-of-type { border-top: none; }
-.exrow .en { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
-.exrow .es { flex: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rotag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .4px;
-    color: var(--muted); background: var(--btn); border: 1px solid var(--btnbrd);
-    border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+
+/* ---------- модалки (нижний шит), тост, backbar ---------- */
+.modal { position:absolute; inset:0; z-index:50; background:var(--backdrop); display:flex; align-items:flex-end; justify-content:center; }
+/* рамка с шитом не может быть ниже самого шита — иначе шит обрезается сверху */
+.phone.hauto:has(.modal) { min-height:680px; }
+.phone.hauto:has(.modal) .p { min-height:678px; }
+.phone.small.hauto:has(.modal) { min-height:640px; }
+.phone.small.hauto:has(.modal) .p { min-height:638px; }
+.modal-box { width:100%; background:var(--sheet); color:var(--text); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); border:1px solid var(--glass-brd); border-bottom:none; border-radius:22px 22px 0 0; padding:12px 14px 14px; }
+.mtitle { font-size:17px; font-weight:700; margin:0 0 6px; }
+.mtitle-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.mtitle-row .mtitle { flex:1; min-width:0; margin:0; }
+.mtitle-row .tb-user + .tb-user { margin-left:-2px; }
+.msub { color:var(--accent); font-size:12.5px; font-weight:600; margin:0 0 2px; }
+.sheet .modal-box { position:relative; border-bottom:1px solid var(--glass-brd); border-radius:22px; }
+.toast { position:absolute; left:50%; bottom:96px; z-index:90; transform:translateX(-50%); max-width:86%; background:var(--toast-bg); color:var(--text); border:1px solid var(--glass-brd); border-radius:14px; padding:10px 18px; font-size:14px; font-weight:600; box-shadow:0 8px 28px var(--card-shadow); backdrop-filter:blur(14px); text-align:center; }
+.toast.err { background:var(--danger); color:#fff; border-color:transparent; }
+.backbar { position:absolute; left:12px; right:12px; bottom:88px; z-index:39; }
+.phone.small .backbar { left:10px; right:10px; }
+.ab-row { display:flex; gap:8px; }
+.ab-row .btn { flex:1 1 0; min-width:0; width:100%; padding:11px 8px; font-size:13px; }
+.backbar .btn.sec { background:var(--sheet); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:0 8px 28px var(--card-shadow); }
+.backbar .del { color:var(--danger); gap:6px; }
+.backbar .back { gap:6px; background:var(--btn); border-radius:12px; backdrop-filter:none; -webkit-backdrop-filter:none; }
+
+/* ---------- календарь тренера ---------- */
+.cal { padding:10px 12px 12px; }
+.cal-nav { display:flex; align-items:center; gap:6px; }
+.cal-navbtn { width:32px; height:32px; border-radius:9px; border:1px solid var(--btn-brd); background:var(--btn); color:var(--text); display:inline-flex; align-items:center; justify-content:center; flex:none; padding:0; }
+.cal-title { flex:1; text-align:center; font-size:15px; font-weight:700; letter-spacing:.2px; white-space:nowrap; }
+.cal-filter { padding:0 10px 8px; }
+.cal-filter .chips { gap:5px; margin:0; }
+.cal-filter .chip { padding:7px 12px; }
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; margin-top:9px; }
+.cal-dow { font-size:10.5px; font-weight:700; color:var(--muted); text-align:center; letter-spacing:.5px; padding:3px 0 4px; }
+.cal-d, .cal-blank { position:relative; min-height:38px; }
+.cal-d { border:1px solid transparent; border-radius:9px; background:transparent; color:var(--text); font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center; padding:0; }
+.cal-d.today { background:var(--glow); border-color:var(--glow-brd); }
+.cal-d.today .n { color:var(--accent); font-weight:700; }
+.cal-d.sel { background:var(--nested); border-color:var(--btn-brd); }
+.cal-students { position:absolute; left:0; right:0; top:2px; display:flex; justify-content:center; align-items:center; gap:2px; }
+.stdot { width:4px; height:4px; border-radius:50%; display:block; flex:none; }
+.cal-dots { position:absolute; left:0; right:0; bottom:2px; display:flex; justify-content:center; gap:3px; }
+.dot { width:5px; height:5px; border-radius:50%; background:var(--accent); display:block; }
+.dot.hollow { width:7px; height:7px; background:transparent; border:1.5px solid var(--accent); }
+.daypanel { background:var(--nested); border:1px solid var(--nested-brd); border-radius:14px; padding:10px 11px 11px; margin-top:10px; }
+.dph { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12.5px; font-weight:700; color:var(--muted); }
+.dph .cnt { color:var(--accent); font-size:12px; white-space:nowrap; }
+.drow { display:flex; align-items:center; gap:10px; width:100%; background:none; border:none; color:inherit; font-family:inherit; padding:9px 4px; font-size:13.5px; }
+.drow .tm { color:var(--muted); font-size:12.5px; flex:none; width:46px; }
+.drow .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.drow .st { color:var(--accent); font-size:12.5px; font-weight:700; white-space:nowrap; }
+.dp-students { margin-top:8px; padding-top:8px; border-top:1px solid var(--nested-brd); }
+.dph2 { font-size:12.5px; color:var(--muted); margin-bottom:4px; }
+.dpst { display:flex; align-items:center; gap:6px; padding:4px 0; font-size:13.5px; }
+.dpst .stdot { width:6px; height:6px; }
+.dpnm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dpst .cnt { color:var(--muted); font-size:12px; flex:none; }
+
+/* ---------- старт-модалка: подзаголовок кнопки и карточки шаблонов ---------- */
+.btn .bsub { display:block; font-size:11.5px; font-weight:600; opacity:.72; margin-top:2px; }
+.tcard { background:var(--glass); border:1px solid var(--glass-brd); border-radius:16px; padding:11px 12px; margin-top:8px; }
+.tchead { display:flex; align-items:center; gap:10px; }
+.tname { font-size:14px; font-weight:700; }
+.tmeta { font-size:12px; color:var(--muted); }
+.tdel { margin-left:auto; background:none; border:none; color:var(--muted); font-size:15px; }
+/* «голая» иконка ⏱ в шапке карточки — в коде не в рамке (вне ревизии «Назад») */
+.barebtn { width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; color:var(--muted); }
+.barebtn .ic svg { width:18px; height:18px; }
+.wpill.r { color:var(--muted); }
+
+/* ---------- галереи компонентов ---------- */
+.sheet .demo { margin-top:14px; }
+.sheet .demo:first-of-type { margin-top:4px; }
+.demo .dl { font-size:12.5px; font-weight:600; color:var(--muted); margin:0 2px 6px; line-height:1.4; }
+.demo .ctx { background:var(--glass); border:1px solid var(--glass-brd); border-radius:20px; padding:12px; backdrop-filter:blur(18px); box-shadow:inset 0 1px 0 var(--blik),0 10px 30px var(--card-shadow); }
+.demo .ctx.topbarlike { background:linear-gradient(180deg,var(--chrome-b) 62%,var(--chrome-a)); border-radius:16px; padding:10px 12px; }
+.strip { display:flex; align-items:center; gap:8px; }
+.strip .t1 { flex:1; min-width:0; margin:0; font-size:17px; }
+.strip .tb-user { margin-left:auto; flex:none; }
+.was { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; color:var(--muted); }
+.cmp { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.cmp .cell { background:var(--glass); border:1px solid var(--glass-brd); border-radius:16px; padding:10px 12px; display:flex; align-items:center; gap:10px; min-width:0; }
+.cmp .cell small { font-size:12px; color:var(--muted); }
 </style>
 </head>
-<body class="page">
+<body class="page" data-theme="dark">
 <div class="stage">
-    <div class="headblock">
-        <h1>[TRN-S1] · Вертикаль <em>«Тренер»</em> — макет v7 <span style="color:#8a9099;font-size:14px;font-weight:600;">модалка «Добавить тренера», фидбек 14.12</span></h1>
-        <p>Issue <b>#111</b> · <b>v7:</b> «Добавить тренера» — отдельное модальное окно: анкета (Твое имя + TG, Цель, Пожелания) + код тренера + «Связать». После связки в Профиле — «Мой тренер» и «Разорвать связь» (кнопка скрыта, пока тренер есть). Выключение режима — только тоглом OFF. Экраны тренер-режима v6 — реализованы в коде, в макете не повторяются. Спецификация: <code>docs/spec-trn-s1-trainer.md</code> (ред. v7).</p>
-        <p>Дизайн-система <b>Amber Glass</b> (токены <code>web/style.css</code>), 390px + регресс 320px; spacing тогла «Я тренер» — норма v2 (замеры 320/360/390). Тексты — на «Вы».</p>
-    </div>
-<!-- ================= Э-1 ================= -->
-<div class="caption">Э-1 · Профиль тренера: тогл + карточка + подопечные <span>v7</span></div>
-<div class="note">Карточка упрощённая: имя, специализация одной строкой, короткое «о себе». <b>Без достижений</b> и без блока «Необязательно» (город/залы/стаж/расписание — §18б). <b>Без проверки владельцем</b> — активна сразу после включения тогла, кнопка — «Сохранить». На карточке — «+ Добавить подопечного» (код приглашения, Э-2).</div> Выключение режима — только тоглом OFF (с подтверждением); строки «Выключить режим» в интерфейсе нет (удалена, раунд 3cac38f).
-<div class="phone"><div class="p">
-    <div class="topbar"><span class="tb-title">Профиль</span>
-        <span class="tbpill">РЕЖИМ ТРЕНЕРА ВКЛ</span>
-    </div>
-    <div class="content">
-        <div class="glass">
-            <p class="t1">Профиль</p>
-            <p class="meta">Аня Ковалёва</p>
-            <p class="meta">Ж · 28 лет · 168 см · 62 кг</p>
-        </div>
-        <div class="glass glow">
-            <div class="setrow"><span class="lbl"><b>🧑‍🏫 Я тренер</b>
-                <span>Вы ведёте подопечных</span></span>
-                <button class="switch on" role="switch" aria-checked="true" aria-label="Я тренер"><span class="sw-track"><span class="sw-knob"></span></span></button>
-            </div>
-            <div class="hr"></div>
-            <label for="trName">Отображаемое имя</label>
-            <input id="trName" value="Игорь Соколов">
-            <label for="trSpec">Специализация · одной строкой</label>
-            <input id="trSpec" value="Реабилитация и восстановление после травм">
-            <label for="trBio">О себе · коротко</label>
-            <textarea id="trBio">Работаю с грыжами и восстановлением после операций. Люблю терпеливых новичков.</textarea>
-            <div class="btnrow">
-                <button class="btn wide">Сохранить</button>
-            </div>
-            <div class="hr"></div>
-            <button class="btn prime wide">+ Добавить подопечного</button>
-            <p class="flabel" style="margin-top:10px;">Подопечные · 2</p>
-            <button class="memberrow">
-                <span class="avatar sm">ДК</span>
-                <span style="flex:1;min-width:0;"><span class="mn">Даша Ким</span><span class="mg">с 01.12</span></span>
-                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
-            </button>
-            <button class="memberrow">
-                <span class="avatar sm">ВР</span>
-                <span style="flex:1;min-width:0;"><span class="mn">Витя Рог</span><span class="mg">с 05.12</span></span>
-                <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
-            </button>
-        </div>
-        <div class="glass">
-            <p class="t1">⭐ Любимые упражнения</p>
-            <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
-        </div>
-    </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab" title="Начать тренировку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
-</div></div>
 
-<!-- ================= Э-2 ================= -->
-<div class="caption">Э-2 · Код приглашения <span>v7 · добавление подопечного</span></div>
-<div class="note">Кнопка «+ Добавить подопечного» показывает код: подопечный вводит его в своём приложении (Э-3→Э-4). Код — одноразовый, 6 символов (алфавит без похожих), «Новый код» гасит старый. Связка создаётся сразу, обе стороны получают уведомление.</div>
-<div class="phone"><div class="p">
-    <div class="topbar">
-        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <span class="tb-title">Добавить подопечного</span>
-        <span style="width:32px;flex:none;"></span>
-    </div>
-    <div class="content">
-        <div class="glass glow">
-            <p class="t1">Код приглашения</p>
-            <p class="meta">Подопечный вводит код в своём приложении: Профиль → Тренер → «Добавить тренера».</p>
-            <div class="btnrow">
-                <span class="codepill">K7RM2X</span>
-                <button class="btn">Новый код</button>
-            </div>
-            <div class="hint"><span>ℹ</span><span>Код одноразовый: после ввода подопечным он гаснет, и вы можете выпустить новый.</span></div>
-        </div>
-    </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
-</div></div>
+<div class="headblock">
+    <h1>[TRN-S1] · Вертикаль <em>«Тренер»</em> — макет v8 <span style="color:#8a9099;font-size:14px;font-weight:600;">как в коде: раунды фидбека 15–16.12 + лимит подопечных 10</span></h1>
+    <p>Issue <b>#111</b>. Спека: <code>docs/spec-trn-s1-trainer.md</code> (ред. v8). Экраны с меткой <b>«в коде»</b> нарисованы по коду ветки <code>feature/trn-restore</code> (HEAD ce45ba7, app.js v83 / style.css v68) — тексты и структура один в один. Метка <b>«новое»</b> — лимит подопечных 10 (решение владельца 23.12): эти экраны кодер реализует по макету и текстам спеки (§14.7).</p>
+    <p>Дизайн-система <b>Amber Glass</b>, токены <code>web/style.css</code>, новых цветов нет. 390px — телефон; экраны <b>320</b> — регресс на узких. На телефоне (≤430px) пилюля «Тренировка» — только иконка, на десктопе — с текстом. <i>Жёлтая строка</i> в подписи — расхождение макета с кодом; все расхождения перечислены в отчёте дизайнера.</p>
+</div>
 
-<!-- ================= Э-3 ================= -->
-<div class="caption">Э-3 · Профиль подопечного: кнопка «Добавить тренера» <span>v7 · только кнопка</span></div>
-<div class="note">В Профиле подопечного — только кнопка «+ Добавить тренера»: тап открывает модальное окно (Э-4) с анкетой и вводом кода. Инлайн-развёртывания анкеты в Профиле больше нет (v7). Связка создаётся сразу после «Связать».</div>
-<div class="phone"><div class="p">
+<div class="controls">
+    <span class="lbl">Тема:</span>
+    <button class="cbtn on" id="btd" type="button" onclick="setTheme('dark')">Тёмная</button>
+    <button class="cbtn" id="btl" type="button" onclick="setTheme('light')">Светлая</button>
+</div>
+
+<div class="toc">
+    <b>А</b><a href="#a">Подопечный: анкета, связка, «Мой тренер», «Мои тренеры»</a><br>
+    <b>Б</b><a href="#b">Тренер: режим и карточка</a><br>
+    <b>В</b><a href="#c">Подопечные: список, счётчик, лимит, код, экран подопечного, добро</a><br>
+    <b>Г</b><a href="#d">Создание тренировки: «+», «Кому тренировка?», «Вид тренировки»</a><br>
+    <b>Д</b><a href="#e">Ведение: экран тренировки подопечного, пикеры веса и повторений</a><br>
+    <b>Е</b><a href="#f">Дневник подопечного при добре, «Чей дневник»</a><br>
+    <b>Ж</b><a href="#g">Пилюля «Тренировка», шапки Календаря и Настроек</a><br>
+    <b>З</b><a href="#h">«Назад» и иконки шапок — единый стиль, галерея подтверждений</a>
+</div>
+
+<!-- ==================== А. ПОДОПЕЧНЫЙ ==================== -->
+<div class="caption" id="a">А · Подопечный</div>
+
+<div class="caption">Э-1 · Профиль без тренера: карточка «Тренер», тогл OFF, строка «Добавить тренера» <span>в коде</span></div>
+<div class="note">Карточка «🧑‍🏫 Тренер» стоит после «⭐ Любимые упражнения». Тогл выключен: «Я тренер» + подпись. Ниже — разделитель и <b>свёрнутая строка-аккордеон</b> «➕ Добавить тренера ›»: тап разворачивает анкету прямо в Профиле (Э-2), повторный тап сворачивает. В шапке Профиля — [📅][⚙]; кнопка «Подопечные» появляется только в режиме тренера.</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
     <div class="topbar"><span class="tb-title">Профиль</span>
-        <span style="width:32px;flex:none;"></span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
     </div>
-    <div class="content">
-        <div class="glass glow">
+    <div class="prof">
+        <div class="card"><p class="t1">Профиль</p><p class="meta">Аня Ковалёва · Ж · 28 лет</p></div>
+        <div class="card"><p class="t1">⭐ Любимые упражнения</p><p class="meta">Упражнения, отмеченные ★ — каталог и свои</p><div class="btnrow"><span class="btn sec wide">Открыть в технике</span></div></div>
+        <div class="card">
             <p class="t1">🧑‍🏫 Тренер</p>
-            <p class="meta">Занимаетесь с тренером? Заполните короткую анкету и введите его код.</p>
-            <div class="btnrow">
-                <button class="btn prime wide">+ Добавить тренера</button>
-            </div>
-            <p class="meta" style="margin-top:8px;">Код даёт тренер: он видит список ваших тренировок (read-only, без изменений).</p>
-        </div>
-        <div class="glass">
-            <p class="t1">⭐ Любимые упражнения</p>
-            <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
+            <div class="setrow"><span class="lbl"><b>Я тренер</b><span>Включите, чтобы вести тренировки подопечных. Карточка активна сразу.</span></span>
+                <span class="switch"><span class="sw-track"><span class="sw-knob"></span></span></span></div>
+            <div class="hr"></div>
+            <span class="arow"><span class="aico">➕</span>Добавить тренера<span class="chevr"><i class="ic" data-ic="chevR"></i></span></span>
         </div>
     </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab" title="Начать тренировку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
+    <div class="pill" data-on="profile"></div>
 </div></div>
-<!-- ================= Э-4 ================= -->
-<div class="caption">Э-4 · «Добавить тренера» — модальное окно: анкета + код <span>v7 · состав — на решение владельца</span></div>
-<div class="note">Кнопка «+ Добавить тренера» (Э-3) открывает модальное окно — тёмная карточка по центру, фон затемнён (паттерн модалок продукта). В окне — анкета (Твое имя + «Взять имя из Telegram», Цель, Пожелания — по желанию), код тренера и «Связать». После успешной связки окно закрывается: в Профиле появляется «Мой тренер» (Э-6); кнопка «Добавить тренера» скрыта, пока тренер есть.</div>
-<div class="phone"><div class="p">
+
+<div class="caption">Э-2 · Анкета «Добавить тренера» развёрнута — аккордеон в Профиле <span>в коде</span></div>
+<div class="note">В v7 анкета была записана как модальное окно — <b>в коде её нет, есть инлайн-аккордеон</b>: заголовок-кнопка остаётся сверху (шеврон вниз), повторный тап сворачивает. «Цель тренировок» обязательна. «Применить» сверяет код и открывает согласие (Э-3). <i>Отступ над лейблами показан по норме дизайн-системы (12px); в коде лейблы прижаты к полю сверху.</i></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
     <div class="topbar"><span class="tb-title">Профиль</span>
-        <span style="width:32px;flex:none;"></span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
     </div>
-    <div class="content">
-        <div class="glass glow">
+    <div class="prof">
+        <div class="card">
             <p class="t1">🧑‍🏫 Тренер</p>
-            <p class="meta">Занимаетесь с тренером? Заполните короткую анкету и введите его код.</p>
-            <div class="btnrow">
-                <button class="btn prime wide">+ Добавить тренера</button>
-            </div>
-        </div>
-        <div class="glass">
-            <p class="t1">⭐ Любимые упражнения</p>
-            <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
-        </div>
-    </div>
-    <div class="modal-demo">
-        <div class="modal-card">
-            <div class="mtitle-row">
-                <p class="mtitle">Добавить тренера</p>
-                <button class="mclose" title="Закрыть">×</button>
-            </div>
-            <p class="meta" style="margin:0 0 8px;">Короткая анкета + код тренера — всё в одном окне.</p>
-            <label for="stNameM">Твое имя</label>
-            <input id="stNameM" value="Аня Ковалёва">
-            <button class="btn" style="margin-top:6px;padding:8px 12px;font-size:13px;">Взять имя из Telegram</button>
-            <label for="stGoalM">Цель тренировок · одной строкой</label>
-            <input id="stGoalM" value="Похудеть к лету">
-            <label for="stWishM">Пожелания · по желанию</label>
-            <textarea id="stWishM" rows="2">Грыжа L5 — щадящие нагрузки.</textarea>
+            <div class="setrow"><span class="lbl"><b>Я тренер</b><span>Включите, чтобы вести тренировки подопечных. Карточка активна сразу.</span></span>
+                <span class="switch"><span class="sw-track"><span class="sw-knob"></span></span></span></div>
             <div class="hr"></div>
-            <label for="stCodeM">Код тренера</label>
-            <input id="stCodeM" value="K7RM2X" style="letter-spacing:3px;font-weight:700;">
-            <div class="hint"><span>👁️</span><span>После связки тренер видит список ваших тренировок (read-only). Анкета — только ему.</span></div>
-            <div class="btnrow" style="flex-direction:column;align-items:stretch;">
-                <button class="btn prime wide">Связать</button>
-                <button class="btn wide">Отмена</button>
+            <div class="frm">
+            <span class="arow"><span class="aico">➕</span>Добавить тренера<span class="chevr"><i class="ic" data-ic="chevD"></i></span></span>
+            <div class="flabel">Твое имя</div>
+            <div class="prow"><div class="pf" style="flex:2 1 120px;"><input value="Аня Ковалёва"></div><span class="btn pfsave">Из Telegram</span></div>
+            <div class="flabel">Цель тренировок</div>
+            <input placeholder="Например: вернуться к бегу после травмы" value="Похудеть к лету">
+            <div class="flabel">Пожелания и особенности здоровья</div>
+            <textarea rows="3" placeholder="По желанию — это видит только ваш тренер">Грыжа L5 — щадящие нагрузки.</textarea>
+            <div class="flabel">Код тренера</div>
+            <div class="prow"><div class="pf" style="flex:2 1 120px;"><input maxlength="6" style="text-transform:uppercase;" value="K7RM2X"></div><span class="btn pfsave">Применить</span></div>
             </div>
+            <p class="meta">Код даёт тренер. Связка создаётся сразу; записи тренера будут скрыты, пока он не даст добро.</p>
         </div>
     </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
+    <div class="pill" data-on="profile"></div>
 </div></div>
 
-<div class="caption">Э-5 · Связаны: тренер ведёт тренировки подопечного <span>создание и редактирование · v7</span></div>
-<div class="note">Тренер создаёт тренировки подопечному («+ Тренировка» — тот же флоу, что в своём дневнике: упражнения, подходы, повторения) и редактирует/дополняет их. Записи видны подопечному только при его добре (§8); по умолчанию — скрыты.</div>
-<div class="phone"><div class="p">
-    <div class="topbar">
-        <button class="tbtn" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <span class="tb-title">Аня Ковалёва</span>
-        <span class="rotag">ВЕДЕНИЕ</span>
-    </div>
-    <div class="content">
-        <div class="btnrow" style="margin-bottom:10px;">
-            <button class="btn prime wide">+ Тренировка</button>
-        </div>
-        <div class="daybtn">
-            <span style="flex:1;min-width:0;"><span class="dn">Спина + грудь</span><span class="dd" style="display:block;">10.12 · 4 упражнения · 60 мин · <span style="color:var(--accent);">от тренера</span></span></span>
-            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
-        </div>
-        <div class="daybtn">
-            <span style="flex:1;min-width:0;"><span class="dn">Ноги</span><span class="dd" style="display:block;">08.12 · 3 упражнения · 45 мин</span></span>
-            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
-        </div>
-        <div class="daybtn">
-            <span style="flex:1;min-width:0;"><span class="dn">Плечи и руки</span><span class="dd" style="display:block;">05.12 · 4 упражнения · 50 мин</span></span>
-            <span class="chevr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;color:var(--muted);"><path d="M9 18l6-6-6-6"/></svg></span>
-        </div>
-        <div class="glass">
-            <p class="t1">Спина + грудь <span class="rotag" style="margin-left:6px;">ОТ ТРЕНЕРА</span></p>
-            <p class="meta">10.12 · 60 мин</p>
-            <div class="hr"></div>
-            <div class="exrow"><span class="en">Подтягивания</span><span class="es">4 × 8</span></div>
-            <div class="exrow"><span class="en">Тяга верхнего блока</span><span class="es">3 × 12 × 55 кг</span></div>
-            <div class="exrow"><span class="en">Жим штанги лёжа</span><span class="es">4 × 10 × 60 кг</span></div>
-            <div class="exrow"><span class="en">Скручивания лёжа</span><span class="es">3 × 20</span></div>
-            <div class="btnrow">
-                <button class="btn wide">✏️ Редактировать</button>
-                <button class="btn wide">+ Упражнение</button>
-            </div>
-            <p class="meta" style="margin-top:6px;">Записи «от тренера» видны подопечному в его дневнике; он логирует результаты.</p>
-        </div>
-    </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
-</div></div>
-
-<div class="caption">Э-6 · Профиль подопечного после связки: «Мой тренер» + разрыв <span>v7</span></div>
-<div class="note">После успешной связки модалка (Э-4) закрывается — в Профиле появляется блок «Мой тренер: [имя]» и «Разорвать связь». Кнопка «Добавить тренера» скрыта, пока тренер есть. Записи тренера скрыты по умолчанию — видны после подтверждения тренера (§8; модель реализована в коде, макет v6).</div>
-<div class="phone"><div class="p">
+<div class="caption">Э-3 · Согласие: «Подтвердите связку» <span>в коде</span></div>
+<div class="note">«Применить» → код сверяется (подсмотр имени тренера) → нижний шит согласия. «Подтвердить» создаёт связку сразу: шит и анкета закрываются, тост «Готово — тренер добавлен». Отказы — красные тосты: «Код не найден — проверьте с тренером», «Код тренера: 6 символов», «Укажите цель тренировок».</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
     <div class="topbar"><span class="tb-title">Профиль</span>
-        <span class="tbpill">У ВАС ЕСТЬ ТРЕНЕР</span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
     </div>
-    <div class="content">
-        <div class="glass glow">
-            <div class="phead">
-                <span class="avatar">ИС</span>
-                <span class="pt">
-                    <p class="t1">Мой тренер: Игорь Соколов</p>
-                    <p class="meta">связаны с 12.12</p>
-                </span>
-            </div>
-            <p class="meta" style="margin-top:2px;">Тренер ведёт ваши тренировки.</p>
-            <div class="btnrow" style="flex-direction:column;align-items:stretch;">
-                <button class="btn prime wide">Запросить у тренера</button>
-                <button class="btn wide" style="color:var(--danger);">Разорвать связь</button>
-            </div>
-        </div>
-        <div class="glass">
-            <p class="t1">Тренировки</p>
-            <div class="lockrow">
-                <span class="lico">🔒</span>
-                <span class="lt">Записи тренера скрыты<span>Для отображения ваших тренировок — запросите у тренера</span></span>
-            </div>
-            <p class="meta" style="margin-top:8px;">Свои тренировки (если ведёте сами) — в общем списке дневника.</p>
-        </div>
-        <div class="glass">
-            <p class="t1">⭐ Любимые упражнения</p>
-            <p class="meta">Упражнения, отмеченные ★ в каталоге и пикере</p>
-        </div>
+    <div class="prof">
+        <div class="card"><p class="t1">🧑‍🏫 Тренер</p><p class="meta">Анкета остаётся развёрнутой под шитом согласия.</p><p class="meta">Код даёт тренер. Связка создаётся сразу; записи тренера будут скрыты, пока он не даст добро.</p></div>
     </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
+    <div class="modal"><div class="modal-box">
+        <p class="mtitle">Подтвердите связку</p>
+        <p class="msub">Тренер: Игорь Соколов</p>
+        <p class="meta">Тренер Игорь Соколов получит доступ к просмотру ваших тренировок.</p>
+        <p class="meta">Цель: Похудеть к лету</p>
+        <div class="btnrow"><span class="btn prime wide">Подтвердить</span><span class="btn sec wide">Отмена</span></div>
+    </div></div>
+    <div class="pill" data-on="profile"></div>
 </div></div>
 
-<div class="caption">Э-7 · 320px-регресс: модалка «Добавить тренера» <span>аудит полей</span></div>
-<div class="note">Модалка на 320px: карточка во всю ширину (минус отступы), поля во всю ширину, textarea сжимается. Spacing тогла «Я тренер» (Э-1) проверен замерами на 320/360/390 — в отчёте раунда.</div>
-<div class="phone small"><div class="p">
+<div class="caption">Э-4 · Отказ по лимиту: у тренера заняты все 10 мест <span class="new">новое · лимит 10</span></div>
+<div class="note">Связка не создаётся, <b>код не сгорает</b>. Анкета остаётся развёрнутой с введёнными данными — можно повторить позже, когда тренер освободит место. Красный тост — тот же паттерн, что остальные отказы кода. Текст — §14.7 спеки.</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
     <div class="topbar"><span class="tb-title">Профиль</span>
-        <span style="width:32px;flex:none;"></span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
     </div>
-    <div class="content">
-        <div class="glass glow">
+    <div class="prof">
+        <div class="card">
             <p class="t1">🧑‍🏫 Тренер</p>
-            <p class="meta">Занимаетесь с тренером? Заполните короткую анкету и введите его код.</p>
-        </div>
-    </div>
-    <div class="modal-demo">
-        <div class="modal-card">
-            <div class="mtitle-row">
-                <p class="mtitle">Добавить тренера</p>
-                <button class="mclose" title="Закрыть">×</button>
-            </div>
-            <label for="stNameS">Твое имя</label>
-            <input id="stNameS" value="Аня Ковалёва">
-            <button class="btn" style="margin-top:6px;padding:8px 12px;font-size:13px;">Взять имя из Telegram</button>
-            <label for="stGoalS">Цель тренировок · одной строкой</label>
-            <input id="stGoalS" value="Похудеть к лету">
-            <label for="stWishS">Пожелания · по желанию</label>
-            <textarea id="stWishS" rows="2">Грыжа L5 — щадящие нагрузки.</textarea>
             <div class="hr"></div>
-            <label for="stCodeS">Код тренера</label>
-            <input id="stCodeS" value="K7RM2X" style="letter-spacing:3px;font-weight:700;">
-            <div class="btnrow" style="flex-direction:column;align-items:stretch;margin-top:8px;">
-                <button class="btn prime wide">Связать</button>
+            <div class="frm">
+            <span class="arow"><span class="aico">➕</span>Добавить тренера<span class="chevr"><i class="ic" data-ic="chevD"></i></span></span>
+            <div class="flabel">Твое имя</div>
+            <div class="prow"><div class="pf" style="flex:2 1 120px;"><input value="Аня Ковалёва"></div><span class="btn pfsave">Из Telegram</span></div>
+            <div class="flabel">Цель тренировок</div>
+            <input value="Похудеть к лету">
+            <div class="flabel">Пожелания и особенности здоровья</div>
+            <textarea rows="3">Грыжа L5 — щадящие нагрузки.</textarea>
+            <div class="flabel">Код тренера</div>
+            <div class="prow"><div class="pf" style="flex:2 1 120px;"><input maxlength="6" style="text-transform:uppercase;" value="K7RM2X"></div><span class="btn pfsave">Применить</span></div>
+            </div>
+            <p class="meta">Код даёт тренер. Связка создаётся сразу; записи тренера будут скрыты, пока он не даст добро.</p>
+        </div>
+    </div>
+    <div class="toast err">У тренера исчерпан лимит подопечных (10)</div>
+    <div class="pill" data-on="profile"></div>
+</div></div>
+
+<div class="caption">Э-5 · После связки: «Мой тренер» — записи скрыты по умолчанию <span>в коде</span></div>
+<div class="note">Строка «Добавить тренера» скрыта, пока есть тренер. Вложенная карточка на каждую связку: имя и специализация, дата, цель (из анкеты), статус доступа. Кнопки по состоянию: «Запросить у тренера» (скрыто) → тост «Запрос отправлен тренеру»; при «просмотр» — «Запросить + редактирование»; «Разорвать связь» — с подтверждением.</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Профиль</span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="prof">
+        <div class="card">
+            <p class="t1">🧑‍🏫 Тренер</p>
+            <div class="setrow"><span class="lbl"><b>Я тренер</b><span>Включите, чтобы вести тренировки подопечных. Карточка активна сразу.</span></span>
+                <span class="switch"><span class="sw-track"><span class="sw-knob"></span></span></span></div>
+            <div class="hr"></div>
+            <div class="trhead"><span class="lbl"><b>Мой тренер</b></span></div>
+            <div class="card" style="margin-top:8px;">
+                <p class="t1" style="font-size:17px;">🧑‍🏫 Игорь Соколов <span class="tr-mini">Реабилитация</span></p>
+                <p class="meta">с 16.12.2026</p>
+                <p class="meta">Цель: Похудеть к лету</p>
+                <p class="meta">Записи тренера: скрыты (по умолчанию)</p>
+                <div class="btnrow"><span class="btn sec wide">Запросить у тренера</span></div>
+                <div class="btnrow"><span class="btn sec wide">Разорвать связь</span></div>
             </div>
         </div>
     </div>
-    <div class="nav">
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>История</button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Статистика</button>
-        <button class="nfab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-        <button class="nbtn"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h3M19 12h3M6 8v8M18 8v8M9 10v4M15 10v4M6 12h12"/></svg></span>Техника</button>
-        <button class="nbtn on"><span class="nic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>Профиль</button>
-    </div>
+    <div class="pill" data-on="profile"></div>
 </div></div>
-<div class="caption" style="margin-top:40px;">Что дальше</div>
-<div class="note">Макет v7 (14.12, четвёртая итерация): «Добавить тренера» — отдельное модальное окно (анкета + код + «Связать»); после связки в Профиле — «Мой тренер» и «Разорвать связь», кнопка скрыта, пока тренер есть. Выключение режима тренера — только тоглом OFF (строка «Выключить режим» удалена). Экраны тренер-режима v6 (пилюля «+», «Подопечные», модель добра, календарь) — реализованы в коде и в v7 не повторяются. Карточка/биография/гранулярность — «Отложено на будущее» (§18б). Ревью владельца — гейт. Спека: <code>docs/spec-trn-s1-trainer.md</code> (ред. v7).</div>
+
+<div class="caption">Э-6 · «Мои тренеры»: несколько связок <span>в коде · решение владельца 23.12 — да</span></div>
+<div class="note">Сервер разрешает несколько тренеров (повторная связка с тем же тренером — отказ). Заголовок «Мои тренеры» появляется при двух и более связках. Доступ к записям считается <b>максимальным</b> по всем тренерам: если один дал «просмотр + редактирование» — действует оно. Запрос добра уходит конкретному тренеру. <i>Пилюля специализации здесь переносится (норма дизайн-системы); в коде она однострочная и на 320px вылезает из карточки.</i></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Профиль</span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="prof">
+        <div class="card">
+            <p class="t1">🧑‍🏫 Тренер</p>
+            <div class="setrow"><span class="lbl"><b>Я тренер</b><span>Включите, чтобы вести тренировки подопечных. Карточка активна сразу.</span></span>
+                <span class="switch"><span class="sw-track"><span class="sw-knob"></span></span></span></div>
+            <div class="hr"></div>
+            <div class="trhead"><span class="lbl"><b>Мои тренеры</b></span></div>
+            <div class="card" style="margin-top:8px;">
+                <p class="t1" style="font-size:17px;">🧑‍🏫 Игорь Соколов <span class="tr-mini">Реабилитация и восстановление после травм</span></p>
+                <p class="meta">с 16.12.2026</p>
+                <p class="meta">Цель: Похудеть к лету</p>
+                <p class="meta">Записи тренера: просмотр + редактирование</p>
+                <div class="btnrow"><span class="btn sec wide">Разорвать связь</span></div>
+            </div>
+            <div class="card" style="margin-top:8px;">
+                <p class="t1" style="font-size:17px;">🧑‍🏫 Марина Волкова <span class="tr-mini">Похудение</span></p>
+                <p class="meta">с 21.12.2026</p>
+                <p class="meta">Записи тренера: запрос отправлен — ждём добро тренера</p>
+                <div class="btnrow"><span class="btn sec wide">Разорвать связь</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="pill" data-on="profile"></div>
+</div></div>
+
+<!-- ==================== Б. ТРЕНЕР ==================== -->
+<div class="caption" id="b">Б · Тренер: режим и карточка</div>
+
+<div class="caption">Э-7 · Профиль тренера: режим ON, карточка свёрнута, строка «Подопечные» <span>в коде</span></div>
+<div class="note">Тогл виден и во включённом состоянии: «Режим тренера» + подпись. Тап по ON-тоглу — подтверждение выключения (Э-15), строки «Выключить режим» в интерфейсе нет. Карточка свёрнута в кнопку «✏️ Карточка тренера»; ниже — строка «👥 Подопечные» со счётчиком. В шапке появляется кнопка «Подопечные». <i>В коде после строки остаётся висячий разделитель, если у тренера нет своего тренера, — здесь не показан.</i></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Профиль</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="prof">
+        <div class="card"><p class="t1">Профиль</p><p class="meta">Игорь Соколов · М · 34 года</p></div>
+        <div class="card"><p class="t1">⭐ Любимые упражнения</p><p class="meta">Упражнения, отмеченные ★ — каталог и свои</p><div class="btnrow"><span class="btn sec wide">Открыть в технике</span></div></div>
+        <div class="card">
+            <p class="t1">🧑‍🏫 Тренер</p>
+            <div class="setrow"><span class="lbl"><b>Режим тренера</b><span>Карточка активна — вы ведёте тренировки подопечных</span></span>
+                <span class="switch on"><span class="sw-track"><span class="sw-knob"></span></span></span></div>
+            <div class="btnrow"><span class="btn sec wide">✏️ Карточка тренера</span></div>
+            <div class="hr"></div>
+            <span class="arow"><span class="aico">👥</span>Подопечные<span class="newpill">2</span><span class="chevr"><i class="ic" data-ic="chevR"></i></span></span>
+            <p class="meta">Подопечные (2) останутся связанными — вернутся при включении режима.</p>
+        </div>
+    </div>
+    <div class="pill" data-on="profile"></div>
+</div></div>
+
+<div class="caption">Э-8 · Карточка тренера: форма + пилюля «Тренировка» в шапке вкладки <span>в коде</span></div>
+<div class="note">Три поля: имя (обязательно), специализация одной строкой (обязательно), «о себе». Одна кнопка «Сохранить» — карточка активна сразу, тост «Карточка сохранена — режим тренера активен». В шапке — пилюля активной тренировки: на телефоне только 🏋 (Э-24). Выключение — только тоглом; повторное выключение без карточки сервер отвечает «ок» (идемпотентно).</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Профиль</span><span class="tb-midflex"></span>
+        <span class="tb-active" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></span>
+        <span class="tb-midflex"></span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="prof">
+        <div class="card">
+            <p class="t1">🧑‍🏫 Тренер</p>
+            <div class="setrow"><span class="lbl"><b>Режим тренера</b><span>Карточка активна — вы ведёте тренировки подопечных</span></span>
+                <span class="switch on"><span class="sw-track"><span class="sw-knob"></span></span></span></div>
+            <div class="frm">
+            <div class="hr"></div>
+            <div class="flabel" style="margin-top:0;">Отображаемое имя</div>
+            <input maxlength="40" value="Игорь Соколов" placeholder="Как Вас видит подопечный">
+            <div class="flabel">Специализация</div>
+            <input maxlength="60" value="Реабилитация и восстановление" placeholder="Например: реабилитация и восстановление">
+            <div class="flabel">О себе</div>
+            <textarea maxlength="300" rows="3" placeholder="Коротко: чем занимаетесь, подход">Работаю с грыжами и восстановлением после операций. Люблю терпеливых новичков.</textarea>
+            </div>
+            <div class="btnrow"><span class="btn prime wide">Сохранить</span></div>
+        </div>
+    </div>
+    <div class="pill" data-on="profile"></div>
+</div></div>
+
+<!-- ==================== В. ПОДОПЕЧНЫЕ ==================== -->
+<div class="caption" id="c">В · Подопечные: список, лимит, код, экран подопечного, добро</div>
+
+<div class="caption">Э-9 · «Подопечные»: список и счётчик «3 из 10» <span class="new">счётчик — новое</span></div>
+<div class="note">Вход — кнопка «👥» в шапке или строка в Профиле. Список «как в коде»: инициала, имя, «с …» и число тренировок, статус добра. <b>Новое:</b> счётчик «3 из 10» в шапке списка — нейтральная пилюля; число 10 клиент берёт с сервера, а не из своей константы. Строка «➕ Добавить подопечного» открывает шит с кодом (Э-12).</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">👥 Подопечные</p><span class="tr-mini cap">3 из 10</span><span class="tb-user" title="К Профилю"><i class="ic" data-ic="back"></i></span></div>
+        <span class="arow"><span class="aico">➕</span>Добавить подопечного<span class="chevr"><i class="ic" data-ic="chevR"></i></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">А</span><span style="flex:1;min-width:0;"><span class="tr-nm">Аня Ковалёва</span><span class="tr-sub">с 05.12.2026 · 12 тренировок</span><span class="tr-minis"><span class="tr-mini acc">просмотр + редактирование</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Б</span><span style="flex:1;min-width:0;"><span class="tr-nm">Борис Громов</span><span class="tr-sub">с 12.12.2026 · 1 тренировка</span><span class="tr-minis"><span class="tr-mini acc">скрыты (по умолчанию)</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">В</span><span style="flex:1;min-width:0;"><span class="tr-nm">Витя Рог</span><span class="tr-sub">с 15.12.2026 · 0 тренировок</span><span class="tr-minis"><span class="tr-mini acc">просмотр</span></span></span></span>
+    </div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-10 · «Подопечные»: пусто — «0 из 10» <span>пустое состояние</span></div>
+<div class="note">Список пуст: честный текст и путь к действию — код приглашения. Счётчик показывается всегда, в том числе на нуле.</div>
+<div class="phone hauto"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">👥 Подопечные</p><span class="tr-mini cap">0 из 10</span><span class="tb-user" title="К Профилю"><i class="ic" data-ic="back"></i></span></div>
+        <span class="arow"><span class="aico">➕</span>Добавить подопечного<span class="chevr"><i class="ic" data-ic="chevR"></i></span></span>
+        <div class="empty">Пока никого.<br>Дайте подопечному код приглашения — связка создастся сразу.</div>
+    </div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-11 · «Подопечные»: лимит достигнут — «10 из 10» <span class="new">новое · лимит 10</span></div>
+<div class="note">При 10 активных подопечных строка «➕ Добавить подопечного» заменяется на <b>неактивную строку</b> «Лимит подопечных достигнут (10)» с подсказкой, счётчик становится янтарным. Место освобождает разрыв связи с любой стороны. Существующих подопечных ведём как раньше. Тексты — §14.7 спеки. <i>Пилюля статуса переносится (норма дизайн-системы); в коде она однострочная и на 320px выходит за край карточки.</i></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">👥 Подопечные</p><span class="tr-mini cap acc">10 из 10</span><span class="tb-user" title="К Профилю"><i class="ic" data-ic="back"></i></span></div>
+        <div class="arow static"><span class="aico">🔒</span><span class="atxt">Лимит подопечных достигнут (10)<span class="tr-sub">Уберите одного из подопечных — место освободится.</span></span></div>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">А</span><span style="flex:1;min-width:0;"><span class="tr-nm">Аня Ковалёва</span><span class="tr-sub">с 05.12.2026 · 12 тренировок</span><span class="tr-minis"><span class="tr-mini acc">просмотр + редактирование</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Б</span><span style="flex:1;min-width:0;"><span class="tr-nm">Борис Громов</span><span class="tr-sub">с 12.12.2026 · 4 тренировки</span><span class="tr-minis"><span class="tr-mini acc">скрыты (по умолчанию)</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">В</span><span style="flex:1;min-width:0;"><span class="tr-nm">Витя Рог</span><span class="tr-sub">с 15.12.2026 · 1 тренировка</span><span class="tr-minis"><span class="tr-mini acc">запрос отправлен — ждём добро тренера</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Д</span><span style="flex:1;min-width:0;"><span class="tr-nm">Даша Ким</span><span class="tr-sub">с 01.12.2026 · 9 тренировок</span><span class="tr-minis"><span class="tr-mini acc">просмотр</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Е</span><span style="flex:1;min-width:0;"><span class="tr-nm">Ева Сокал</span><span class="tr-sub">с 03.12.2026 · 6 тренировок</span><span class="tr-minis"><span class="tr-mini acc">просмотр + редактирование</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Ж</span><span style="flex:1;min-width:0;"><span class="tr-nm">Женя Лий</span><span class="tr-sub">с 08.12.2026 · 2 тренировки</span><span class="tr-minis"><span class="tr-mini acc">скрыты (по умолчанию)</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">З</span><span style="flex:1;min-width:0;"><span class="tr-nm">Зоя Брин</span><span class="tr-sub">с 10.12.2026 · 3 тренировки</span><span class="tr-minis"><span class="tr-mini acc">просмотр</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">И</span><span style="flex:1;min-width:0;"><span class="tr-nm">Илья Круп</span><span class="tr-sub">с 11.12.2026 · 1 тренировка</span><span class="tr-minis"><span class="tr-mini acc">скрыты (по умолчанию)</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">К</span><span style="flex:1;min-width:0;"><span class="tr-nm">Кира Волк</span><span class="tr-sub">с 14.12.2026 · 0 тренировок</span><span class="tr-minis"><span class="tr-mini acc">скрыты (по умолчанию)</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Л</span><span style="flex:1;min-width:0;"><span class="tr-nm">Лев Тихонов</span><span class="tr-sub">с 16.12.2026 · 0 тренировок</span><span class="tr-minis"><span class="tr-mini acc">скрыты (по умолчанию)</span></span></span></span>
+    </div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-11а · 320px: «Подопечные» при полном лимите <span class="new">новое · регресс</span></div>
+<div class="note">Шапка списка, строка лимита с подсказкой и первые подопечные на узком экране: всё в одну колонку, без обрезки; длинный статус «запрос отправлен — ждём добро тренера» — в первой строке.</div>
+<div class="phone small hauto"><div class="p m xs">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">👥 Подопечные</p><span class="tr-mini cap acc">10 из 10</span><span class="tb-user" title="К Профилю"><i class="ic" data-ic="back"></i></span></div>
+        <div class="arow static"><span class="aico">🔒</span><span class="atxt">Лимит подопечных достигнут (10)<span class="tr-sub">Уберите одного из подопечных — место освободится.</span></span></div>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">В</span><span style="flex:1;min-width:0;"><span class="tr-nm">Витя Рог</span><span class="tr-sub">с 15.12.2026 · 1 тренировка</span><span class="tr-minis"><span class="tr-mini acc">запрос отправлен — ждём добро тренера</span></span></span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">А</span><span style="flex:1;min-width:0;"><span class="tr-nm">Аня Ковалёва</span><span class="tr-sub">с 05.12.2026 · 12 тренировок</span><span class="tr-minis"><span class="tr-mini acc">просмотр + редактирование</span></span></span></span>
+    </div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-12 · «Добавить подопечного»: шит с кодом приглашения <span>в коде</span></div>
+<div class="note">Развёрнутого блока с кодом на «Подопечных» больше нет: строка открывает шит. Кода нет — создаётся при открытии. «📋 Копировать код» копирует и закрывает шит (тост «Код скопирован в буфер обмена»). «🎟 Новый код» гасит прежний (тост «Новый код готов — прежний погашен»), «Отозвать» — с подтверждением (Э-15). Код — 6 символов, одноразовый.</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">👥 Подопечные</p><span class="tr-mini cap">2 из 10</span><span class="tb-user" title="К Профилю"><i class="ic" data-ic="back"></i></span></div>
+        <span class="arow"><span class="aico">➕</span>Добавить подопечного<span class="chevr"><i class="ic" data-ic="chevR"></i></span></span>
+        <div class="empty" style="margin:18px 12px;">Пока никого.</div>
+    </div>
+    <div class="modal"><div class="modal-box">
+        <p class="mtitle">Добавить подопечного</p>
+        <p class="msub">Код приглашения</p>
+        <div class="tr-code">K7RM2X</div>
+        <div class="btnrow"><span class="btn prime wide">📋 Копировать код</span></div>
+        <div class="btnrow"><span class="btn sec">🎟 Новый код</span><span class="btn sec">Отозвать</span></div>
+        <p class="meta">Подопечный вводит код в анкете «Добавить тренера» — связка сразу.</p>
+        <div class="btnrow"><span class="btn sec wide">Закрыть</span></div>
+    </div></div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-13 · Экран подопечного: анкета, доступ, тренировки <span>в коде</span></div>
+<div class="note">Тап по подопечному в списке. Шапка сразу, дневник догружается (пока пусто — карточка «Загрузка…»). Строка «🔒 Доступ подопечного к записям» открывает шит добра (Э-14). Кнопки «+ Тренировка подопечного» в списке больше нет — создание через «+» на главной. <i>В коде пустое состояние списка говорит «создайте первую кнопкой ниже», а кнопки ниже нет — текст-кандидат на правку.</i></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><span class="tr-ava" style="width:56px;height:56px;">А</span><span class="t1" style="flex:1;min-width:0;">Аня Ковалёва</span><span class="tb-user" title="К списку"><i class="ic" data-ic="back"></i></span></div>
+        <p class="meta">в подопечных с 05.12.2026</p>
+        <p class="meta">🎯 Цель: Вернуться к бегу после травмы</p>
+        <p class="meta">🩺 Пожелания: Грыжа L5 — щадящие нагрузки</p>
+        <span class="arow"><span class="aico">🔒</span><span class="atxt">Доступ подопечного к записям<span class="tr-sub">Доступ: просмотр · запрос ждёт ответа</span></span><span class="chevr"><i class="ic" data-ic="chevR"></i></span></span>
+        <div class="hr"></div>
+        <div class="btnrow"><span class="btn sec wide">Убрать подопечного</span></div>
+    </div>
+    <div class="card">
+        <p class="t1">🏋️ Тренировки · 3</p>
+        <div class="expill"><div class="exhead"><span class="exname">16.12.2026 · Жим штанги лёжа <span class="tr-mini acc">от тренера</span> <span class="tr-mini">идёт</span></span></div>
+            <div class="btnrow"><span class="btn sec">✏️ Открыть</span><span class="btn sec">🗑</span></div></div>
+        <div class="expill"><div class="exhead"><span class="exname">12.12.2026 · Подтягивания <span class="tr-mini acc">от тренера</span></span></div>
+            <div class="btnrow"><span class="btn sec">✏️ Открыть</span><span class="btn sec">🗑</span></div></div>
+        <div class="expill"><div class="exhead"><span class="exname">05.12.2026 · Приседания со штангой</span></div>
+            <div class="btnrow"><span class="btn sec">✏️ Открыть</span><span class="btn sec">🗑</span></div></div>
+    </div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-14 · «Доступ подопечного к записям»: шит добра <span>в коде · состояние «запрос ждёт ответа»</span></div>
+<div class="note">Инлайнового дропдауна на экране нет — строка открывает шит: имя подопечного, список (Скрыты / Просмотр / Просмотр и редактирование), «Применить», текущий статус. Выдача добра закрывает шит (тост «Добро выдано: просмотр»); «Скрыты» — с подтверждением (Э-15). <i>Показано ожидаемое состояние: статус этого подопечного. В коде шит при открытии читает другую связку — пользователя как подопечного, а не выбранного ученика (кандидат в баги, см. отчёт).</i></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><span class="tr-ava" style="width:56px;height:56px;">В</span><span class="t1" style="flex:1;min-width:0;">Витя Рог</span><span class="tb-user" title="К списку"><i class="ic" data-ic="back"></i></span></div>
+        <p class="meta">в подопечных с 15.12.2026</p>
+        <span class="arow"><span class="aico">🔒</span><span class="atxt">Доступ подопечного к записям<span class="tr-sub">Доступ: запрос отправлен — ждём добро тренера · запрос ждёт ответа</span></span><span class="chevr"><i class="ic" data-ic="chevR"></i></span></span>
+    </div>
+    <div class="modal"><div class="modal-box">
+        <p class="mtitle">Доступ подопечного к записям</p>
+        <p class="msub">Витя Рог</p>
+        <div class="prow"><div class="pf" style="flex:2 1 140px;"><select><option selected>Скрыты</option><option>Просмотр</option><option>Просмотр и редактирование</option></select></div><span class="btn pfsave">Применить</span></div>
+        <p class="meta">Сейчас: запрос отправлен — ждём добро тренера</p>
+        <p class="meta">⏳ Подопечный запросил доступ — выберите режим и «Применить».</p>
+        <div class="btnrow"><span class="btn sec wide">Закрыть</span></div>
+    </div></div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-15 · Подтверждения: один паттерн — «Да» / «Отмена» <span>в коде</span></div>
+<div class="note">Все опасные действия вертикали идут через один шит: заголовок-вопрос, красная «Да», «Отмена». Код не сгорает, данные не удаляются — в текстах это сказано прямо.</div>
+<div class="phone hauto"><div class="p m sheet">
+    <div class="pbg"></div>
+    <div class="modal-box"><p class="mtitle">Выключить режим тренера? Карточка сохранится, подопечные останутся связанными.</p>
+        <div class="btnrow"><span class="btn danger wide">Да</span><span class="btn sec wide">Отмена</span></div></div>
+    <div class="modal-box"><p class="mtitle">Скрыть записи от подопечного? Записи снова станут скрытыми (данные не удаляются).</p>
+        <div class="btnrow"><span class="btn danger wide">Да</span><span class="btn sec wide">Отмена</span></div></div>
+    <div class="modal-box"><p class="mtitle">Отозвать код приглашения? Подопечный не сможет применить прежний код.</p>
+        <div class="btnrow"><span class="btn danger wide">Да</span><span class="btn sec wide">Отмена</span></div></div>
+    <div class="modal-box"><p class="mtitle">Удалить эту тренировку из дневника подопечного?</p>
+        <div class="btnrow"><span class="btn danger wide">Да</span><span class="btn sec wide">Отмена</span></div></div>
+    <div class="modal-box"><p class="mtitle">Убрать подопечного? Связь будет разорвана, записи подопечного останутся у него.</p>
+        <div class="btnrow"><span class="btn danger wide">Да</span><span class="btn sec wide">Отмена</span></div></div>
+    <div class="modal-box"><p class="mtitle">Разорвать связь? Тренер потеряет доступ к записям подопечного (данные не удаляются).</p>
+        <div class="btnrow"><span class="btn danger wide">Да</span><span class="btn sec wide">Отмена</span></div></div>
+</div></div>
+
+<!-- ==================== Г. СОЗДАНИЕ ТРЕНИРОВКИ ==================== -->
+<div class="caption" id="d">Г · Создание тренировки</div>
+
+<div class="caption">Э-16 · «+» в режиме тренера: «Новая тренировка» — сам или подопечный <span>в коде</span></div>
+<div class="note">Тап по «+» открывает выбор. <b>«🏋️ Тренируюсь сам»</b> — обычный флоу своего дневника (у пользователя со связкой — сначала «Вид тренировки», Э-18). <b>«🧑‍🏫 Тренировка подопечного»</b> — выбор подопечного (Э-17): один — сразу ведение с новой тренировкой, несколько — экран «Кому тренировка?», ни одного — красный тост «Сначала добавьте подопечного — код приглашения в разделе «Подопечные»». Без режима тренера модалки нет — сразу свой флоу.</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="t1">Тренировки · 2</p>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">Ноги</span></div><div class="pc-dow">10 дек</div><div class="pc-main"><div class="pc-ex">Приседания со штангой</div><div class="pc-ex">Румынская тяга</div><div class="pc-ex">Выпады</div></div><div class="pc-right"><span class="wpill r">🕐 18:05–18:50</span><span class="wpill s">🏋 9 подх.</span></div></div>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">Спина + грудь</span></div><div class="pc-dow">03 дек</div><div class="pc-main"><div class="pc-ex">Подтягивания</div><div class="pc-ex">Жим штанги лёжа</div></div><div class="pc-right"><span class="wpill r">🕐 19:00–20:05</span><span class="wpill s">🏋 12 подх.</span></div></div>
+    </div>
+    <div class="modal"><div class="modal-box">
+        <p class="mtitle">Новая тренировка</p>
+        <div class="btnrow"><span class="btn prime wide">🏋️ Тренируюсь сам</span></div>
+        <div class="btnrow"><span class="btn sec wide">🧑‍🏫 Тренировка подопечного</span></div>
+        <div class="btnrow"><span class="btn sec wide">Отмена</span></div>
+    </div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<div class="caption">Э-17 · «Кому тренировка?»: выбор подопечного <span>в коде</span></div>
+<div class="note">Несколько подопечных — экран выбора; тап сразу открывает ведение с пустой тренировкой и пикером упражнений. «←» в рамке, как все «Назад» (Э-27). Один подопечный — экран пропускается.</div>
+<div class="phone hauto"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">Кому тренировка?</p><span class="tb-user" title="Отмена"><i class="ic" data-ic="back"></i></span></div>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">А</span><span class="tr-nm">Аня Ковалёва</span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Б</span><span class="tr-nm">Борис Громов</span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">В</span><span class="tr-nm">Витя Рог</span></span>
+    </div>
+    <div class="pill" data-on=""></div>
+</div></div>
+<div class="phone small hauto"><div class="p m xs">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">Подопечные</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">Кому тренировка?</p><span class="tb-user" title="Отмена"><i class="ic" data-ic="back"></i></span></div>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">А</span><span class="tr-nm">Аня Ковалёва</span></span>
+        <span class="tr-res"><span class="tr-ava" style="width:44px;height:44px;">Б</span><span class="tr-nm">Борис Громов</span></span>
+    </div>
+    <div class="pill" data-on=""></div>
+</div></div>
+
+<div class="caption">Э-18 · «Вид тренировки» — до старт-модалки, затем старт-модалка <span>в коде</span></div>
+<div class="note">У пользователя со связкой «+» сначала спрашивает вид: <b>«🤝 С тренером»</b> помечает тренировку (бейдж «с тренером» — Э-23), <b>«🏋 Сам»</b> — без пометки. Выбор действует на все пути создания: пустой список, «🔁 Повторить прошлую», шаблон. «Отмена» ничего не создаёт. У новичка без связки модалки нет — сразу старт. Если тренировка уже идёт — «+» просто открывает её. <i>В коде пометка не сохраняется сервером: у тренировки нет поля для неё, после перезагрузки бейдж пропадает (дефект-кандидат А1, §22 спеки).</i></div>
+<div class="phone hauto"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="t1">Тренировки · 2</p>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">Ноги</span><span class="pc-pill">🤝 с тренером</span></div><div class="pc-dow">10 дек</div><div class="pc-main"><div class="pc-ex">Приседания со штангой</div><div class="pc-ex">Румынская тяга</div></div><div class="pc-right"><span class="wpill r">🕐 18:05–18:50</span><span class="wpill s">🏋 9 подх.</span></div></div>
+    </div>
+    <div class="modal"><div class="modal-box">
+        <p class="mtitle">Вид тренировки</p>
+        <div class="btnrow"><span class="btn prime wide">🤝 С тренером</span></div>
+        <div class="btnrow"><span class="btn sec wide">🏋 Сам</span></div>
+        <div class="btnrow"><span class="btn sec wide">Отмена</span></div>
+    </div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="t1">Тренировки · 2</p><p class="meta">Старт-модалка — только когда есть выбор (шаблоны или завершённые тренировки).</p></div>
+    <div class="modal"><div class="modal-box">
+        <p class="mtitle">Новая тренировка</p>
+        <div class="btnrow"><span class="btn prime wide">🏋️ С пустого списка</span></div>
+        <div class="btnrow"><span class="btn sec wide">🔁 Повторить прошлую<span class="bsub">Ноги · 3 упражнения</span></span></div>
+        <p class="msub" style="margin-top:14px;">📋 Шаблоны · 2 из 20</p>
+        <div class="tcard"><div class="tchead"><span>📋</span><span style="flex:1;min-width:0;"><div class="tname">Спина + грудь</div><div class="tmeta">4 упражнения</div></span><span class="tdel" title="Удалить шаблон">🗑</span></div></div>
+        <div class="btnrow"><span class="btn sec wide">Закрыть</span></div>
+    </div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<!-- ==================== Д. ВЕДЕНИЕ ==================== -->
+<div class="caption" id="e">Д · Ведение: экран тренировки подопечного</div>
+
+<div class="caption">Э-19 · Ведение: полноценный экран тренировки подопечного <span>в коде</span></div>
+<div class="note">Тот же экран, что у своих: пикер, подходы с весом и повторениями, «Добавить подход», «Добавить упражнение», заметка, таймер, «Завершить», «Удалить». Отличия — только контекст: строка «🧑‍🏫 Ведение подопечного: …» в шапке карточки, кнопок календаря и «Подопечные» в шапке нет, пилюли «Тренировка» нет, ккал скрыты. Сохранение уходит в дневник подопечного; «Завершить» и «Удалить» доходят до сервера. «← Назад» возвращает на экран-источник.</div>
+<div class="phone"><div class="p m hasback">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <p class="meta" style="margin-top:0;">🧑‍🏫 Ведение подопечного: Аня Ковалёва</p>
+        <div class="wchead act"><div class="wctitles"><p class="t1">Спина + грудь</p></div><div class="wcicons"><span class="barebtn" title="Время"><i class="ic" data-ic="timer"></i></span></div></div>
+        <div class="wcpill"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Подтягивания</span></div>
+            <div class="entry"><span class="rectext">1 подход по 8 повторений</span></div>
+            <div class="entry"><span class="rectext">1 подход по 8 повторений</span></div>
+            <div class="entry"><span class="rectext">1 подход по 7 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Тяга верхнего блока</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Жим штанги лёжа</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span><span class="prtag">🏆 80</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span></div>
+            <div class="entry"><span class="rectext">62,5 кг, 1 подход по 8 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+        <div class="btnrow"><span class="btn sec wide">➕ Добавить упражнение</span></div>
+        <textarea class="notefield" rows="1" placeholder="Добавить заметку"></textarea>
+    </div>
+    <div class="backbar"><div class="ab-row"><span class="btn sec del"><i class="ic" data-ic="trash"></i>Удалить</span><span class="btn prime">✓ Завершить</span><span class="btn sec back"><i class="ic" data-ic="back"></i>Назад</span></div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<div class="caption">Э-20 · Ведение: список дневника подопечного и «← К подопечному» <span>в коде</span></div>
+<div class="note">Вход из «Открыть ведение» на Истории или Статистике подопечного, тапа по превью. Список превью кликабельный — открывается полноценная карточка (Э-19). Здесь остаётся единственная кнопка «➕ Тренировка подопечного» — с экрана подопечного её убрали, дубля нет. Шапка без календаря и «Подопечных».</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="exhead"><p class="t1">🏋️ Аня Ковалёва · 3</p><span class="tb-user" title="К подопечному"><i class="ic" data-ic="back"></i></span></div>
+        <div class="btnrow"><span class="btn prime wide">➕ Тренировка подопечного</span></div>
+        <div class="pcard glow"><div class="pc-daterow"><span class="pc-date">16.12.2026</span><span class="pc-pill">⚫ идёт</span></div><div class="pc-dow">16 дек</div><div class="pc-main"><div class="pc-ex">Подтягивания</div><div class="pc-ex">Тяга верхнего блока</div><div class="pc-ex">Жим штанги лёжа</div></div><div class="pc-right"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div></div>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">12.12.2026</span></div><div class="pc-dow">12 дек</div><div class="pc-main"><div class="pc-ex">Приседания со штангой</div><div class="pc-ex">Румынская тяга</div></div><div class="pc-right"><span class="wpill r">🕐 18:05–18:50</span><span class="wpill s">🏋 6 подх.</span></div></div>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">05.12.2026</span></div><div class="pc-dow">05 дек</div><div class="pc-main"><div class="pc-ex">Жим гантелей сидя</div><div class="pc-ex">Махи в наклоне</div></div><div class="pc-right"><span class="wpill r">🕐 09:00–09:40</span><span class="wpill s">🏋 8 подх.</span></div></div>
+    </div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<div class="caption">Э-21 · Модалка записи: «Новая запись» и «Изменить запись» — пикеры веса и повторений <span>в коде</span></div>
+<div class="note"><b>Вес — ровно два ряда:</b> сверху фиксированные 10–90, снизу 100 / 200 и плюсы +0,25 / +1 / +5 / +20 / +50; +2 / +10 / +15 не возвращаются. <b>Повторения:</b> ряд 1–8 и ряд 10 / 12 / 15 с +1 / +5 / +10 (без +2). Подходы — 1–8. Иконки шапки в рамке: «← Назад»; у «Изменить запись» — красная корзина и ✕. На 320px (Э-21а) чипы компактнее, оба ряда веса влезают без обрезки.</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="meta" style="margin-top:0;">🧑‍🏫 Ведение подопечного: Аня Ковалёва</p>
+        <div class="wchead act"><div class="wctitles"><p class="t1">Спина + грудь</p></div></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Жим штанги лёжа</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+    </div>
+    <div class="modal"><div class="modal-box">
+        <div class="mtitle-row"><p class="mtitle">Новая запись</p><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span></div>
+        <p class="msub">Жим штанги лёжа</p>
+        <div class="fglass"><div class="flabel">Вес, кг (0 — без веса)</div>
+            <div class="inwrap"><input value="60"><span class="clr">Очистить</span></div>
+            <div class="keyrow" data-fix="10,20,30,40,50,60,70,80,90"></div>
+            <div class="keyrow" data-fix="100,200" data-plus="+0,25;+1;+5;+20;+50"></div></div>
+        <div class="fglass"><div class="flabel">Подходы</div>
+            <div class="inwrap"><input value="4"><span class="clr">Очистить</span></div>
+            <div class="keyrow" data-fix="1,2,3,4,5,6,7,8"></div></div>
+        <div class="fglass"><div class="flabel">Повторения (например 12, 8-10)</div>
+            <div class="inwrap"><input value="10"><span class="clr">Очистить</span></div>
+            <div class="keyrow" data-fix="1,2,3,4,5,6,7,8"></div>
+            <div class="keyrow" data-fix="10,12,15" data-plus="+1;+5;+10"></div></div>
+        <div class="btnrow"><span class="btn prime wide">➕ Добавить</span></div>
+    </div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="meta" style="margin-top:0;">🧑‍🏫 Ведение подопечного: Аня Ковалёва</p>
+        <div class="wchead act"><div class="wctitles"><p class="t1">Спина + грудь</p></div></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Жим штанги лёжа</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span><span class="prtag">🏆 80</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+    </div>
+    <div class="modal"><div class="modal-box">
+        <div class="mtitle-row"><p class="mtitle">Изменить запись</p><span class="tb-user red" title="Удалить запись"><i class="ic" data-ic="trash"></i></span><span class="tb-user" title="Закрыть"><i class="ic" data-ic="cross"></i></span></div>
+        <p class="msub">Жим штанги лёжа</p>
+        <div class="fglass"><div class="flabel">Вес, кг (0 — без веса)</div>
+            <div class="inwrap"><input value="62,5"><span class="clr">Очистить</span></div>
+            <div class="keyrow" data-fix="10,20,30,40,50,60,70,80,90"></div>
+            <div class="keyrow" data-fix="100,200" data-plus="+0,25;+1;+5;+20;+50"></div></div>
+        <div class="btnrow"><span class="btn prime wide">💾 Сохранить</span></div>
+    </div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+<div class="caption">Э-21а · 320px: модалка записи <span>в коде · регресс</span></div>
+<div class="note">Чипы компактнее (12px, радиус 9px): ряд из 9 чипов и ряд 100 / 200 с плюсами — без обрезки подписей, «+0,25» читается. Модалка скроллится внутри.</div>
+<div class="phone small hauto"><div class="p m xs">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="meta" style="margin-top:0;">🧑‍🏫 Ведение подопечного: Аня Ковалёва</p>
+        <div class="wchead act"><div class="wctitles"><p class="t1">Спина + грудь</p></div></div>
+    </div>
+    <div class="modal"><div class="modal-box">
+        <div class="mtitle-row"><p class="mtitle">Новая запись</p><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span></div>
+        <p class="msub">Жим штанги лёжа</p>
+        <div class="fglass"><div class="flabel">Вес, кг (0 — без веса)</div>
+            <div class="inwrap"><input value="60"><span class="clr">Очистить</span></div>
+            <div class="keyrow" data-fix="10,20,30,40,50,60,70,80,90"></div>
+            <div class="keyrow" data-fix="100,200" data-plus="+0,25;+1;+5;+20;+50"></div></div>
+        <div class="fglass"><div class="flabel">Подходы</div>
+            <div class="inwrap"><input value="4"><span class="clr">Очистить</span></div>
+            <div class="keyrow" data-fix="1,2,3,4,5,6,7,8"></div></div>
+        <div class="btnrow"><span class="btn prime wide">➕ Добавить</span></div>
+    </div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<!-- ==================== Е. ДНЕВНИК ПОДОПЕЧНОГО ==================== -->
+<div class="caption" id="f">Е · Дневник подопечного при добре</div>
+
+<div class="caption">Э-22 · Записи тренера в дневнике подопечного: «Просмотр» и «Просмотр + редактирование» <span>в коде</span></div>
+<div class="note">Слева — добро «Просмотр»: состав и подходы видны, но <b>нет</b> «Добавить подход» и «Добавить упражнение» (кнопка упражнения теперь закрыта тем же правилом, что и подход), «Удалить» в нижней панели нет. Справа — «Просмотр + редактирование»: подопечный логирует подходы, добавляет упражнения и может удалить тренировку «от тренера». Название, время и состав в обоих случаях меняет только тренер — элементов правки просто нет.</div>
+<div class="phone"><div class="p m hasback">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="wchead act"><div class="wctitles"><p class="t1">Спина + грудь <span class="tr-mini acc">от тренера</span></p></div></div>
+        <div class="wcpill"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Подтягивания</span></div>
+            <div class="entry"><span class="rectext">1 подход по 8 повторений</span></div>
+            <div class="entry"><span class="rectext">1 подход по 8 повторений</span></div>
+            <div class="entry"><span class="rectext">1 подход по 7 повторений</span></div></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Тяга верхнего блока</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Жим штанги лёжа</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span><span class="prtag">🏆 80</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span></div>
+            <div class="entry"><span class="rectext">62,5 кг, 1 подход по 8 повторений</span></div></div>
+        <textarea class="notefield" rows="1" placeholder="Добавить заметку"></textarea>
+    </div>
+    <div class="backbar"><div class="ab-row"><span class="btn prime">✓ Завершить</span><span class="btn sec back"><i class="ic" data-ic="back"></i>Назад</span></div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+<div class="phone"><div class="p m hasback">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="wchead act"><div class="wctitles"><p class="t1">Спина + грудь <span class="tr-mini acc">от тренера</span></p></div></div>
+        <div class="wcpill"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Подтягивания</span></div>
+            <div class="entry"><span class="rectext">1 подход по 8 повторений</span></div>
+            <div class="entry"><span class="rectext">1 подход по 8 повторений</span></div>
+            <div class="entry"><span class="rectext">1 подход по 7 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Тяга верхнего блока</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <div class="entry"><span class="rectext">55 кг, 1 подход по 12 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Жим штанги лёжа</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span><span class="prtag">🏆 80</span></div>
+            <div class="entry"><span class="rectext">60 кг, 1 подход по 10 повторений</span></div>
+            <div class="entry"><span class="rectext">62,5 кг, 1 подход по 8 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+        <div class="btnrow"><span class="btn sec wide">➕ Добавить упражнение</span></div>
+        <textarea class="notefield" rows="1" placeholder="Добавить заметку"></textarea>
+    </div>
+    <div class="backbar"><div class="ab-row"><span class="btn sec del"><i class="ic" data-ic="trash"></i>Удалить</span><span class="btn prime">✓ Завершить</span><span class="btn sec back"><i class="ic" data-ic="back"></i>Назад</span></div></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<div class="caption">Э-23 · История тренера: «Чей дневник» и вход в ведение <span>в коде</span></div>
+<div class="note">Переключатель над списком: «Мои» и по чипу на каждого подопечного (то же — на Статистике). Превью дневника подопечного — без открытия «в один тап»: тап по превью или «Открыть ведение» заходят в ведение (Э-19, Э-20). <b>Бейджи превью:</b> «🧑‍🏫 от тренера» — запись создана тренером; «🤝 с тренером» — подопечный сам отметил тренировку как занятие с тренером (Э-18).</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><div class="flabel">Чей дневник</div><div class="chips" style="margin-bottom:0;"><span class="chip">Мои</span><span class="chip on">Аня Ковалёва</span><span class="chip">Борис Громов</span></div></div>
+    <div class="card">
+        <p class="t1">🏋️ Тренировки · Аня Ковалёва · 3</p>
+        <div class="btnrow"><span class="btn sec wide">Открыть ведение</span></div>
+        <div class="pcard glow"><div class="pc-daterow"><span class="pc-date">16.12.2026</span><span class="pc-pill">⚫ идёт</span></div><div class="pc-dow">16 дек</div><div class="pc-main"><div class="pc-ex">Подтягивания</div><div class="pc-ex">Тяга верхнего блока</div><div class="pc-ex">Жим штанги лёжа</div></div><div class="pc-right"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div></div>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">12.12.2026</span><span class="pc-pill">🤝 с тренером</span></div><div class="pc-dow">12 дек</div><div class="pc-main"><div class="pc-ex">Приседания со штангой</div><div class="pc-ex">Румынская тяга</div></div><div class="pc-right"><span class="wpill r">🕐 18:05–18:50</span><span class="wpill s">🏋 6 подх.</span></div></div>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">05.12.2026</span><span class="pc-pill">🧑‍🏫 от тренера</span></div><div class="pc-dow">05 дек</div><div class="pc-main"><div class="pc-ex">Жим гантелей сидя</div><div class="pc-ex">Махи в наклоне</div></div><div class="pc-right"><span class="wpill r">🕐 09:00–09:40</span><span class="wpill s">🏋 8 подх.</span></div></div>
+    </div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<!-- ==================== Ж. ПИЛЮЛЯ И ШАПКИ ==================== -->
+<div class="caption" id="g">Ж · Пилюля «Тренировка», шапки Календаря и Настроек</div>
+
+<div class="caption">Э-24 · Пилюля «Тренировка» в шапке: десктоп, телефон, после тапа <span>в коде</span></div>
+<div class="note">Пока есть активная тренировка, в шапке каждой вкладки стоит пилюля «🏋 Тренировка» — по центру, между симметричными распорками. <b>На десктопе</b> — с текстом; <b>на телефоне (≤430px)</b> — только иконка. Тап открывает карточку активной тренировки; на Календаре и Настройках — ещё и закрывает подэкран (Э-25, Э-26). При открытой карточке и в ведении подопечного пилюли нет. Числа в пилюле и подписи «идёт» — по текущим данным.</div>
+<div class="phone wide"><div class="p">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">История</span><span class="tb-midflex"></span>
+        <span class="tb-active" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></span>
+        <span class="tb-midflex"></span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="t1">Тренировки · 2</p>
+        <div class="pcard glow"><div class="pc-daterow"><span class="pc-date">Спина + грудь</span><span class="pc-pill">⚫ идёт</span></div><div class="pc-dow">16 дек</div><div class="pc-main"><div class="pc-ex">Подтягивания</div><div class="pc-ex">Жим штанги лёжа</div></div><div class="pc-right"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div></div>
+        <div class="pcard"><div class="pc-daterow"><span class="pc-date">Ноги</span></div><div class="pc-dow">10 дек</div><div class="pc-main"><div class="pc-ex">Приседания со штангой</div><div class="pc-ex">Румынская тяга</div></div><div class="pc-right"><span class="wpill r">🕐 18:05–18:50</span><span class="wpill s">🏋 9 подх.</span></div></div>
+    </div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+<div class="phone hauto"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-title">История</span><span class="tb-midflex"></span>
+        <span class="tb-active" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></span>
+        <span class="tb-midflex"></span>
+        <span class="tbpair"><span class="tb-user" title="Подопечные" style="font-size:14px;">👥</span><span class="tb-user" title="Календарь"><i class="ic" data-ic="calendar"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card"><p class="t1">Тренировки · 2</p>
+        <div class="pcard glow"><div class="pc-daterow"><span class="pc-date">Спина + грудь</span><span class="pc-pill">⚫ идёт</span></div><div class="pc-dow">16 дек</div><div class="pc-main"><div class="pc-ex">Подтягивания</div><div class="pc-ex">Жим штанги лёжа</div></div><div class="pc-right"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div></div>
+    </div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+<div class="phone hauto"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="tb-title">История</span>
+        <span class="tbpair"><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card">
+        <div class="wchead act"><div class="wctitles"><p class="t1">Спина + грудь</p></div><div class="wcicons"><span class="barebtn" title="Время"><i class="ic" data-ic="timer"></i></span></div></div>
+        <div class="wcpill"><span class="wpill r">🕐 с 18:32</span><span class="wpill s">🏋 9 подх.</span></div>
+        <div class="expill"><div class="exhead"><span class="ico"><i class="ic" data-ic="barbell"></i></span><span class="exname">Подтягивания</span></div>
+            <div class="entry"><span class="rectext">1 подход по 8 повторений</span></div>
+            <span class="ex-addset"><i class="ic" data-ic="plusThin"></i>Добавить подход</span></div>
+    </div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<div class="caption">Э-25 · Шапка Календаря: заголовок слева, [тюнеры][⚙] у правого края, пилюля между ними <span>в коде</span></div>
+<div class="note">Заголовок «Календарь» стоит сразу после «←», пара [вид календаря][⚙] прижата вправо — на всех ширинах заголовок целиком, без «Календ…». Пилюля «Тренировка» показана при активной тренировке (на телефоне — иконка); тап закрывает календарь и открывает карточку. В режиме тренера над сеткой — фильтр подопечных и цветные точки на днях; тап по дню — панель «🧑‍🏫 Подопечные».</div>
+<div class="phone"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span>
+        <span class="tb-title grow">Календарь</span>
+        <span class="tb-active" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></span>
+        <span class="tbpair"><span class="tb-user" title="Вид календаря"><i class="ic" data-ic="tune"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card" style="padding:0;">
+        <div class="cal">
+            <div class="cal-nav"><span class="cal-navbtn"><i class="ic" data-ic="chevL"></i></span><span class="cal-title">Декабрь 2026</span><span class="cal-navbtn"><i class="ic" data-ic="chevR"></i></span></div>
+        </div>
+        <div class="cal-filter"><div class="chips"><span class="chip on">Все</span><span class="chip">Аня Ковалёва</span><span class="chip">Борис Громов</span></div></div>
+        <div class="cal">
+            <div class="cal-grid">
+                <span class="cal-dow">Пн</span><span class="cal-dow">Вт</span><span class="cal-dow">Ср</span><span class="cal-dow">Чт</span><span class="cal-dow">Пт</span><span class="cal-dow">Сб</span><span class="cal-dow">Вс</span>
+                <span class="cal-blank"></span>
+                <span class="cal-d"><span class="n">1</span></span><span class="cal-d"><span class="n">2</span></span>
+                <span class="cal-d has"><span class="n">3</span><span class="cal-dots"><i class="dot"></i></span></span>
+                <span class="cal-d"><span class="n">4</span></span>
+                <span class="cal-d has"><span class="n">5</span><span class="cal-students"><i class="stdot" style="background:#e5484d;"></i></span></span>
+                <span class="cal-d"><span class="n">6</span></span>
+                <span class="cal-d"><span class="n">7</span></span>
+                <span class="cal-d has"><span class="n">8</span><span class="cal-students"><i class="stdot" style="background:#e5484d;"></i></span></span>
+                <span class="cal-d"><span class="n">9</span></span>
+                <span class="cal-d has"><span class="n">10</span><span class="cal-dots"><i class="dot"></i></span></span>
+                <span class="cal-d"><span class="n">11</span></span>
+                <span class="cal-d has"><span class="n">12</span><span class="cal-students"><i class="stdot" style="background:#e5484d;"></i></span></span>
+                <span class="cal-d"><span class="n">13</span></span>
+                <span class="cal-d has"><span class="n">14</span><span class="cal-students"><i class="stdot" style="background:#3b82f6;"></i></span></span>
+                <span class="cal-d"><span class="n">15</span></span>
+                <span class="cal-d has today sel"><span class="n">16</span><span class="cal-dots"><i class="dot hollow"></i></span><span class="cal-students"><i class="stdot" style="background:#e5484d;"></i><i class="stdot" style="background:#3b82f6;"></i></span></span>
+                <span class="cal-d"><span class="n">17</span></span><span class="cal-d"><span class="n">18</span></span><span class="cal-d"><span class="n">19</span></span><span class="cal-d"><span class="n">20</span></span>
+                <span class="cal-d"><span class="n">21</span></span><span class="cal-d"><span class="n">22</span></span><span class="cal-d"><span class="n">23</span></span><span class="cal-d"><span class="n">24</span></span><span class="cal-d"><span class="n">25</span></span><span class="cal-d"><span class="n">26</span></span><span class="cal-d"><span class="n">27</span></span>
+                <span class="cal-d"><span class="n">28</span></span><span class="cal-d"><span class="n">29</span></span><span class="cal-d"><span class="n">30</span></span><span class="cal-d"><span class="n">31</span></span>
+            </div>
+            <div class="daypanel">
+                <div class="dph"><span>Среда, 16 декабря</span><span class="cnt">1 тренировка</span></div>
+                <div class="drow"><span class="tm">с 18:05</span><span class="nm">Спина + грудь</span><span class="st">🏋 9</span></div>
+                <div class="dp-students"><div class="dph2">🧑‍🏫 Подопечные</div>
+                    <div class="dpst"><i class="stdot" style="background:#e5484d;"></i><span class="dpnm">Аня Ковалёва</span><span class="cnt">1 тренировка</span></div>
+                    <div class="dpst"><i class="stdot" style="background:#3b82f6;"></i><span class="dpnm">Борис Громов</span><span class="cnt">1 тренировка</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+<div class="caption">Э-25а · 320px: шапка Календаря <span>в коде · регресс</span></div>
+<div class="note">«←» + «Календарь» + иконка пилюли + [тюнеры][⚙] — в одну строку, заголовок целиком. Ниже — сетка и фильтр подопечных.</div>
+<div class="phone small hauto"><div class="p m xs">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span>
+        <span class="tb-title grow">Календарь</span>
+        <span class="tb-active" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></span>
+        <span class="tbpair"><span class="tb-user" title="Вид календаря"><i class="ic" data-ic="tune"></i></span><span class="tb-user" title="Настройки"><i class="ic" data-ic="gear"></i></span></span>
+    </div>
+    <div class="card" style="padding:0;">
+        <div class="cal">
+            <div class="cal-nav"><span class="cal-navbtn"><i class="ic" data-ic="chevL"></i></span><span class="cal-title">Декабрь 2026</span><span class="cal-navbtn"><i class="ic" data-ic="chevR"></i></span></div>
+        </div>
+        <div class="cal-filter"><div class="chips"><span class="chip on">Все</span><span class="chip">Аня Ковалёва</span><span class="chip">Борис Громов</span></div></div>
+        <div class="cal">
+            <div class="cal-grid">
+                <span class="cal-dow">Пн</span><span class="cal-dow">Вт</span><span class="cal-dow">Ср</span><span class="cal-dow">Чт</span><span class="cal-dow">Пт</span><span class="cal-dow">Сб</span><span class="cal-dow">Вс</span>
+                <span class="cal-blank"></span>
+                <span class="cal-d"><span class="n">1</span></span><span class="cal-d"><span class="n">2</span></span>
+                <span class="cal-d has"><span class="n">3</span><span class="cal-dots"><i class="dot"></i></span></span>
+                <span class="cal-d"><span class="n">4</span></span>
+                <span class="cal-d has"><span class="n">5</span><span class="cal-students"><i class="stdot" style="background:#e5484d;"></i></span></span>
+                <span class="cal-d"><span class="n">6</span></span>
+                <span class="cal-d"><span class="n">7</span></span><span class="cal-d"><span class="n">8</span></span><span class="cal-d"><span class="n">9</span></span><span class="cal-d"><span class="n">10</span></span><span class="cal-d"><span class="n">11</span></span><span class="cal-d"><span class="n">12</span></span><span class="cal-d"><span class="n">13</span></span>
+            </div>
+        </div>
+    </div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<div class="caption">Э-26 · Шапка Настроек: пилюля «Тренировка», в ведении подопечного — без неё <span>в коде</span></div>
+<div class="note">На Настройках пилюля стоит у правого края (пары кнопок там нет). Тап закрывает Настройки и открывает карточку активной тренировки — правки не теряются, там автосохранение. В ведении подопечного пилюлю не показываем: иначе она выдала бы активную тренировку подопечного за вашу.</div>
+<div class="phone hauto"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span>
+        <span class="tb-title grow">Настройки</span>
+        <span class="tb-active" title="Тренировка">🏋<span class="tb-albl"> Тренировка</span></span>
+    </div>
+    <div class="card">
+        <div class="setrow" style="margin-top:0;"><span class="lbl">Тёмная тема</span><span class="switch on"><span class="sw-track"><span class="sw-knob"></span></span></span></div>
+        <div class="flabel" style="margin-top:12px;">Фон приложения</div>
+    </div>
+    <div class="pill" data-on="profile"></div>
+</div></div>
+<div class="phone hauto"><div class="p m">
+    <div class="pbg"></div>
+    <div class="topbar"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span>
+        <span class="tb-title grow">Настройки</span>
+    </div>
+    <div class="card"><p class="meta" style="margin-top:0;">🧑‍🏫 Ведение подопечного: Аня Ковалёва</p><p class="meta">Пилюли нет: активная тренировка здесь — подопечного, не ваша.</p></div>
+    <div class="pill" data-on="history"></div>
+</div></div>
+
+<!-- ==================== З. «НАЗАД» ==================== -->
+<div class="caption" id="h">З · «Назад» и иконки шапок — единый стиль</div>
+
+<div class="caption">Э-27 · Все «Назад» тренерских экранов — в рамке с фоном, как стрелка шапки <span>в коде</span></div>
+<div class="note">Эталон — стрелка шапки: квадрат 32×32, радиус 9px, непрозрачный фон <code>--btn</code>. Ниже — все семь замен ревизии 16.12 и то, что было до неё (голая иконка). Нижняя панель «← Назад» — та же логика, радиус 12px. Не трогали: ⏱ в шапке карточки, ✕ пикера упражнений, шаринга и фильтров техники — они не «Назад» (кандидаты на косметику).</div>
+<div class="phone hauto"><div class="p m sheet">
+    <div class="pbg"></div>
+    <div class="demo"><div class="dl">Шапка подэкрана (Календарь, Настройки) · title «Назад»</div>
+        <div class="ctx topbarlike"><div class="strip"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><span class="t1 grow">Календарь</span></div></div></div>
+    <div class="demo"><div class="dl">Ведение, список дневника подопечного · «К подопечному»</div>
+        <div class="ctx"><div class="strip"><span class="t1">🏋️ Аня Ковалёва · 3</span><span class="tb-user" title="К подопечному"><i class="ic" data-ic="back"></i></span></div></div></div>
+    <div class="demo"><div class="dl">«Подопечные», список · «К Профилю»</div>
+        <div class="ctx"><div class="strip"><span class="t1">👥 Подопечные</span><span class="tb-user" title="К Профилю"><i class="ic" data-ic="back"></i></span></div></div></div>
+    <div class="demo"><div class="dl">Экран подопечного · «К списку»</div>
+        <div class="ctx"><div class="strip"><span class="tr-ava" style="width:44px;height:44px;">А</span><span class="t1 grow">Аня Ковалёва</span><span class="tb-user" title="К списку"><i class="ic" data-ic="back"></i></span></div></div></div>
+    <div class="demo"><div class="dl">«Кому тренировка?» · «Отмена»</div>
+        <div class="ctx"><div class="strip"><span class="t1 grow">Кому тренировка?</span><span class="tb-user" title="Отмена"><i class="ic" data-ic="back"></i></span></div></div></div>
+    <div class="demo"><div class="dl">Карточка тренировки · нижняя панель</div>
+        <div class="ctx"><div class="ab-row"><span class="btn sec del" style="background:var(--sheet);"><i class="ic" data-ic="trash"></i>Удалить</span><span class="btn prime">✓ Завершить</span><span class="btn sec back"><i class="ic" data-ic="back"></i>Назад</span></div></div></div>
+    <div class="demo"><div class="dl">Модалка записи · шапка</div>
+        <div class="modal-box" style="position:relative;">
+            <div class="mtitle-row"><p class="mtitle">Новая запись</p><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span></div>
+            <div class="mtitle-row" style="margin-top:10px;"><p class="mtitle">Изменить запись</p><span class="tb-user red" title="Удалить запись"><i class="ic" data-ic="trash"></i></span><span class="tb-user" title="Закрыть"><i class="ic" data-ic="cross"></i></span></div>
+        </div></div>
+    <div class="demo"><div class="dl">Было → стало</div>
+        <div class="cmp"><div class="cell"><span class="was"><i class="ic" data-ic="back"></i></span><small>до 16.12 — голая иконка</small></div><div class="cell"><span class="tb-user" title="Назад"><i class="ic" data-ic="back"></i></span><small>с 16.12 — в рамке</small></div></div></div>
+</div></div>
+
+<div class="foot">
+    <div class="t">Что в макете отличается от кода</div>
+    Все экраны с меткой «в коде» повторяют реализацию. Отличия — только там, где код расходится с нормами дизайн-системы; каждое помечено в подписи:<br>
+    · <b>Лейблы полей</b> анкеты и карточки тренера — отступ 12px над лейблом (в коде лейбл прижат к предыдущему полю).<br>
+    · <b>Длинные пилюли</b> (специализация тренера, статус «запрос отправлен — ждём добро тренера») переносятся (в коде однострочные — на 320px выходят за карточку).<br>
+    · <b>Висячий разделитель</b> внизу карточки «Тренер» не показан (в коде остаётся, если у тренера нет своего тренера).<br>
+    · <b>Шит добра</b> (Э-14) показан с данными выбранного подопечного — ожидаемое поведение.<br><br>
+    Экраны с меткой «новое» — лимит подопечных 10: реализация pending, тексты в §14.7 спеки. Полный список расхождений и дефектов-кандидатов — §22 спеки и отчёт дизайнера.
+</div>
+
 
 </div>
+<script>
+/* ---------- иконки Amber Glass [UX-I3] — пути из web/catalog.js ---------- */
+var IC = {
+    back: '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>',
+    gear: '<circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.8v3.2M12 18v3.2M2.8 12h3.2M18 12h3.2"/><path d="M5.4 5.4l2.2 2.2M16.4 16.4l2.2 2.2M18.6 5.4l-2.2 2.2M7.6 16.4l-2.2 2.2"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.5h17"/><path d="M8 3v3.5M16 3v3.5"/>',
+    tune: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="1.9"/><circle cx="15" cy="12" r="1.9"/><circle cx="7.5" cy="17" r="1.9"/>',
+    trash: '<path d="M4.5 7h15"/><path d="M9.5 7V5.5A1.5 1.5 0 0111 4h2a1.5 1.5 0 011.5 1.5V7"/><path d="M6.5 7l.8 11.6A2 2 0 009.3 20.5h5.4a2 2 0 002-1.9L17.5 7"/><path d="M10 11v4.5M14 11v4.5"/>',
+    cross: '<path d="M18.5 5.5l-13 13M5.5 5.5l13 13"/>',
+    timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10.2v3.3l2.2 1.6"/><path d="M9.8 3.5h4.4"/><path d="M12 3.5v3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    plusThin: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="M20 6.5L9.5 17 4.5 12"/>',
+    chevR: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
+    chevL: '<path d="M15.5 5.5L9 12l6.5 6.5"/>',
+    chevD: '<path d="M5.5 9.5L12 16l6.5-6.5"/>',
+    user: '<circle cx="12" cy="8" r="3.6"/><path d="M5.5 19.5c1.2-3.6 3.7-5.2 6.5-5.2s5.3 1.6 6.5 5.2"/>',
+    history: '<path d="M12 4.5a7.5 7.5 0 11-7.5 7.5"/><path d="M2.9 13.6L4.5 12l1.6 1.6"/><path d="M12 7.5V12l3 1.8"/>',
+    chart: '<path d="M5.5 19.5V13"/><path d="M12 19.5v-15"/><path d="M18.5 19.5v-9"/><path d="M3 19.5h18"/>',
+    pilates: '<path d="M4.5 17.5c2.2-5.5 4.8-8.5 7.5-8.5s5.3 3 7.5 8.5"/><path d="M4.5 19.5h15"/>',
+    barbell: '<path d="M3 12h18"/><path d="M6.5 8.5v7"/><path d="M9.5 6.5v11"/><path d="M14.5 6.5v11"/><path d="M17.5 8.5v7"/>'
+};
+function svgIcon(inner, sw) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.7) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+}
+function expandIcons(root) {
+    (root || document).querySelectorAll('i.ic[data-ic]').forEach(function (el) {
+        var k = el.getAttribute('data-ic');
+        if (IC[k]) el.innerHTML = svgIcon(IC[k], k === 'plusThin' ? 1.6 : null);
+    });
+}
+expandIcons(document);
+
+/* ---------- пилюля-навигация [DSN-I1]: расставляется в каждую рамку ---------- */
+function navBtn(key, icon, label, on) {
+    return '<span class="nbtn' + (on === key ? ' on' : '') + '"><span class="nico"><i class="ic" data-ic="' + icon + '"></i></span><span class="nlabel">' + label + '</span></span>';
+}
+document.querySelectorAll('div.pill[data-on]').forEach(function (p) {
+    var on = p.getAttribute('data-on');
+    p.innerHTML = navBtn('history', 'history', 'История', on) + navBtn('stats', 'chart', 'Статистика', on) +
+        '<span class="nfab" title="Начать тренировку"><i class="ic" data-ic="plus"></i></span>' +
+        navBtn('tech', 'pilates', 'Техника', on) + navBtn('profile', 'user', 'Профиль', on);
+    expandIcons(p);
+    p.querySelector('.nfab .ic svg').setAttribute('stroke-width', '2.2');
+});
+
+/* ---------- ряды кнопок-значений модалки записи: чипы заданы в data-атрибутах (разделитель «;») ---------- */
+document.querySelectorAll('.keyrow[data-fix], .keyrow[data-plus]').forEach(function (row) {
+    var h = '';
+    (row.getAttribute('data-fix') || '').split(/[;,]/).filter(Boolean).forEach(function (v) { h += '<span class="k">' + v + '</span>'; });
+    (row.getAttribute('data-plus') || '').split(';').filter(Boolean).forEach(function (v) { h += '<span class="k plus">' + v + '</span>'; });
+    row.innerHTML = h;
+});
+
+/* ---------- тема ---------- */
+function setTheme(t) {
+    document.body.setAttribute('data-theme', t);
+    document.getElementById('btd').classList.toggle('on', t === 'dark');
+    document.getElementById('btl').classList.toggle('on', t === 'light');
+}
+
+/* ---------- узкое окно: рамка масштабируется целиком, раскладка внутри не меняется ---------- */
+var zoomOk = !!(window.CSS && CSS.supports && CSS.supports('zoom', '0.5'));
+function fitPhones() {
+    if (!zoomOk) return;
+    var w = window.innerWidth;
+    document.querySelectorAll('.phone').forEach(function (ph) {
+        var base = ph.classList.contains('wide') ? 536 : (ph.classList.contains('small') ? 320 : 390);
+        var z = (w - 24) / base;
+        var v = z < 1 ? String(z) : '';
+        if (ph.style.zoom !== v) ph.style.zoom = v;
+    });
+}
+if (!zoomOk) document.body.classList.add('nozoom');
+else { fitPhones(); window.addEventListener('resize', fitPhones); }
+</script>
 </body>
 </html>
